@@ -1,0 +1,36 @@
+## Code Review Summary
+
+**Mode:** specification (owner-authorized scope revision r8). **Candidate:** `.scratch/token-efficient-tool-responses/ticket06-spec-r8.md`. Anchors inspected: spec, owner-scope artifact, intake, `tools.go`, `direct_execution.go`, `bounded_delivery.go`, `result_handle.go`, `result_paging_integration_test.go`, harness/config tests, `cmd/mcp-bridge` gate tests. **Issues:** 4 (0 CRITICAL, 1 HIGH, 1 MEDIUM, 2 LOW).
+
+### Issues
+
+**[HIGH][task-ledger] T4 contradicts live bytes; required removal unstated; RED unreproducible**
+File: `ticket06-spec-r8.md:141` (T4)
+ID: R8-T4-STATE (new)
+Confidence: HIGH
+Issue: identity is wired on **all** surfaces today — `tools.go:544/550` searchTools, `:702/708` describeTool, `:846/852` exposeTools, `:1145/1149` callTool; `direct_execution.go:83/87`. T4 says callTool "migrates ... at :544" (false: `:544` is inside searchTools; callTool is already wired) and that discovery surfaces "remain ... with NO identity wiring ... :696/:834/:1128-1130 sites are NOT migrated" (false; those lines hold `})`, `Duration:` and a log field). T4's RED ("second call_tool response lacks already_delivered") is already green. T4 also omits deleting the stale oracle `TestDuplicateBridgeGeneratedSurfaceReuse` (`result_paging_integration_test.go:500-518`), which asserts the now-forbidden reference and fails once wiring is removed. Consequence: literal execution can wire the prohibited surface or preserve forbidden behavior; RED/GREEN cannot start.
+Fix: state the real delta — delete the identity blocks in searchTools (~`:544-550`), describeTool (~`:702-708`), exposeTools (~`:846-852`) and `TestDuplicateBridgeGeneratedSurfaceReuse`; keep callTool `:1145-1149` and direct `:83-87`; RED = the new discovery oracle failing before deletion; replace stale anchors with current lines or symbol names.
+
+**[MEDIUM][ac-not-falsifiable] Replacement oracle passes vacuously by default**
+File: `:141`; `internal/service/progressive_projection_test.go:20-33`; `tools.go:1633`
+Confidence: HIGH
+Issue: the harness config has no `retained_results`, and `invocationIdentityForResult` returns nil when `RetainedResults == nil`; a repeated `search_tools` therefore delivers a full payload even with the forbidden wiring. `expose_tools` additionally needs an established session projection (`tools.go:771-786`). Neither precondition is mandated, so the claim that the oracle "pins the gate-failure class" is not falsifiable under defaults (T6's `go test ./...` is only a late backstop).
+Fix: require retention enablement (e.g. `configurePagingTestSurface`, `discovery_paging_test.go:136-146`), an under-ceiling search payload, and a prior projection before `expose_tools`; assert `catalog_revision` **and** `results` on the repeat.
+
+**[LOW][stale-citation] Residual anchor drift**
+Confidence: HIGH. `request_id` `:1078-1084`→`:1094`; `searchPayload` `:1253-1274`→`:1278`; `transformProjectionResult` `:1630-1672`→`:1657+`; T4 direct `:70-88`→`:83-88`; ENVELOPE read path still cites `ticket06-spec-r2.md`. Fix: re-anchor or cite symbols.
+
+**[LOW][statement-contradiction] "AC1–AC14 ... stand unchanged"**
+File: `:110`. AC14 gained "(upstream-execution surfaces only — owner scope r8)"; R12 likewise gained a discovery sentence. Fix: state "AC15 retired; AC14/R12 clarified for the exclusion; all others unchanged".
+
+### Closure Evidence
+Closed/verified: AC15 retired with id preserved, no renumbering (`:110`, `:130`); R7 narrowed to call_tool/direct (`:27`); AD7 retired with consequence (`:43`); §4 discovery-supply and reference-contract bridge clauses removed (`:79`, `:100`); six issue themes still mapped (AC13). Gate causality confirmed: `renderDuplicateReference` emits no `catalog_revision` (`bounded_delivery.go:121-126`), and the cited tests require it (`serve_test.go:265`; `serve_endpoint_rebind_test.go:91`). Preservation: R1-R6/R8-R11 and AC1-AC13/AC16 match r7 (AC14/R12 excepted). Prior L7 (`:52`) is gone; F7 superseded.
+Not closed: T4 narrowing and replacement-oracle falsifiability.
+Limits: no shell/VCS/hash tool, so prior-revision digest pairing (`29f28e3…`) and committed-vs-dirty tree state were not independently verified; no tests executed.
+
+### Positive Observations
+- The scope delta is expressed consistently across R7/§4/AD7/T4/non-goals/§9, and the retirement note preserves the AC id after the table.
+- The gate-failure mechanism claim is accurate and the exclusion is the minimal sufficient change; the new oracle name is package-unique.
+
+### Recommendation
+REQUEST CHANGES

@@ -1,0 +1,51 @@
+## Code Review Summary
+
+**Subject mode / pass:** Specification, repair pass — r7 repairs round seq 126 findings M4, M5, L8, L9.
+**Candidate:** `.scratch/token-efficient-tool-responses/ticket06-spec-r7.md` (271 lines), candidate id `…-r7b`.
+**Inputs inspected:** the r7 spec; r6 and r5 revisions; `finding-ledger.md`; live anchors in `internal/service/bounded_delivery.go`, `result_handle.go`, `tools.go`, `direct_execution.go`, `internal/observe/metrics.go`, `internal/config/bounds.go`.
+**Review limit:** no shell — I could not re-hash the candidate (29f28e39…) or the cited prior files, and ran no tests. Sha claims are checked for internal consistency only.
+
+**Total issues:** 3 (all LOW; none blocking). CRITICAL 0 · HIGH 0 · MEDIUM 0 · LOW 3.
+
+### Closure assessment (supplied findings)
+
+- **M4 — CLOSED.** §1 now carries two correctly labelled bullets: “Assembly (r6)” pairs prior path `ticket06-spec-r5.md` with r5's `ff716bd6…`; “Assembly (r7)” pairs `ticket06-spec-r6.md` with r6's `5ed12e17…`. These match the §1 history shas, r5/r6 exist in `.scratch`, and r6's own bullet (r6:12) shows the defect that was repaired. Every §1 pairing (r4←r3, r5←r4, r6←r5, r7←r6) is consistent.
+- **M5 — CLOSED.** T6 `Files:` now grants `internal/service/result_paging_integration_test.go` with the “ONLY `TestReadmeDuplicateReuseDocumented`” restriction, and its Deliverable names that file; the envelope already lists it in write paths; T4→T6 ordering serializes writes; AC14's oracle names T6. Location is also correct by precedent — `TestReadmeInventoryAndPromise` already lives in that file (`:18`).
+- **L8 — CLOSED.** The ledger C1 oracle now reads `-run 'TestDuplicateChangedResultDeliversFresh|TestDuplicateEpochBumpIsolation'` (unescaped), whose prefix semantics select all four `…Store`/`…Harness` legs. No escaped `\|` remains in any executable command (only descriptive mentions of the r6 defect).
+- **L9 — CLOSED.** T3's validation filter now ends `|TestSessionlessPublisher`, matching its own deliverable `TestSessionlessPublisherNoDuplicateReuse` and AC11's session-less leg.
+- **Prior closures intact.** F1 (AD5/AC1 degradation), F2 (R8/AD3/AC8 pinned predicate), F3 (compile-closure + package-unique names), F4 (sweep-free lookup), F5 (AD9/AC16), F6–F12 (renamed store legs, AC15, AD1 order, `call_tool` literal, `total_bytes`, six themes, F12 fixture) all stand; the r7 delta is confined to status/tasks/critic/ledger, so §2–§5/§7/§8 are untouched as claimed.
+- **Mappings/grants.** R1–R12 → AC1–AC16 all covered with named oracles; T1–T6 grants cover every named deliverable (T5's `TestReuseMetricsAndLogEvent` has `bounded_delivery_test.go`); H1 (no new observe symbol in `commitWithIdentity`; `RecordResultsPaged` at result_handle.go:188 / metrics.go:334) and H2 (pointer-receiver memoized `key()`, honest sweep restatement) verified against live code.
+
+### Issues
+
+[LOW][stale-citation] `request_id` anchor points at the wrong lines
+File: ticket06-spec-r7.md:64 (R7), :82 (§4 golden-oracle bullet)
+ID: L10 (new)
+Confidence: HIGH
+Issue: Both cite `internal/service/tools.go:1078-1084` for the fresh `request_id`; the construct is at `internal/service/tools.go:1076` (`"request_id": newRequestID(),`). The cited range holds the encode/log block.
+Fix: change both citations to `internal/service/tools.go:1076`.
+
+[LOW][stale-citation] §3 evidence ranges do not contain the cited constructs
+File: ticket06-spec-r7.md:22
+ID: L11 (new)
+Confidence: HIGH
+Issue: `deliverBoundedResult` is declared at `bounded_delivery.go:20` and its ≤-ceiling pass-through is `:30-31`, both outside the cited `:36-57`; `boundedResultPrefix` is declared at `:214`, not `:190`. (`:53`, `:336-353`, `:425` are correct.)
+Fix: cite `:20-58` and `:214-243`.
+
+[LOW][stale-citation] `lookup` sweep citation names `sweepLocked`'s body, not the call site
+File: ticket06-spec-r7.md:23 (§3), :47 (AD6), :66 (R9)
+ID: L12 (new)
+Confidence: HIGH
+Issue: `lookup` is at `result_handle.go:193` and calls `sweepLocked(now)` at `:204`; `:377-395` is the `sweepLocked` body. The substantive claim (retrieval sweeps) is true, so the H2 accepted-cost contract is unaffected — only the anchor is imprecise.
+Fix: cite `result_handle.go:204` for the call, keeping `:377-395` for the implementation.
+
+### Open Questions (low-confidence, non-blocking)
+Concurrent identical misses in one session both reach `commitWithIdentity`, so `state.identities[digest]` is last-writer-wins and the earlier entry stays live but identity-unreachable. No R/AC is violated and the 16-entry cap bounds the cost, but §4/§9 do not walk this schedule. Confidence: MEDIUM that it is intentional; suggest one sentence in §4 stating the overwrite is benign.
+
+### Positive Observations
+- M4's repair correctly distinguishes “prior linkage” from “own revision”, ending the L5 own-path/prior-sha recurrence pattern and adding an explicit per-revision pairing target for the round-7 reviewer.
+- M5's grant fix matches existing repository placement rather than inventing a new test file.
+- Both `-run` repairs state the failure mode they prevent (zero-test exit 0), making the oracles re-checkable.
+
+### Recommendation
+APPROVE

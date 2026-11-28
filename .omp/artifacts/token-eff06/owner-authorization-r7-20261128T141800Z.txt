@@ -1,0 +1,5 @@
+Milestone authorization — ticket #120, spec ticket06-duplicate-reuse r7 (CodeReviewer APPROVE seq 128; Critic PASS).
+
+Owner answer to the authorization form: auth=implement.
+
+Authorized: T1-T6 implementation, explicitly including the ticket-01 R1/AC1 amendment that byte-identical repeats of live same-session results may be answered with a reference plus bounded preview, with under-ceiling session-ful results retained under the existing bounded store and protected small-entry eviction.

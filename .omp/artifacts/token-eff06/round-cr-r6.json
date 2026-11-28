@@ -1,0 +1,15 @@
+{
+  "candidateId": "token-efficient-tool-responses-ticket06-spec-r6",
+  "revision": "r6",
+  "reviewerId": "code-reviewer",
+  "verdict": "APPROVE",
+  "findings": [
+    {"id": "M4", "class": "stale-citation", "severity": "MEDIUM"},
+    {"id": "M5", "class": "ledger-state-drift", "severity": "MEDIUM"},
+    {"id": "L8", "class": "ac-not-falsifiable", "severity": "LOW"},
+    {"id": "L9", "class": "ac-not-falsifiable", "severity": "LOW"}
+  ],
+  "sourcePath": ".omp/artifacts/token-eff06/review-cr-r6-source-0ecfe266-20261128T140204Z.txt",
+  "dispatchName": "ReviewTicket120SpecR6",
+  "format": "installed"
+}

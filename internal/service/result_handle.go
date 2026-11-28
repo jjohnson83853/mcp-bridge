@@ -40,6 +40,7 @@ type resultEntry struct {
 	handle               string
 	owner                resultNamespace
 	payload              []byte
+	identity             string
 	upstreamCode         string
 	isError              bool
 	createdAt            time.Time
@@ -52,7 +53,6 @@ type resultEntry struct {
 	reservation          bool
 	projection           *projectionDecision
 }
-
 type resultMarker struct {
 	handle     string
 	owner      resultNamespace
@@ -69,6 +69,7 @@ type resultTombstone struct {
 type resultNamespaceState struct {
 	entries      []*resultEntry
 	markers      []*resultMarker
+	identities   map[string]*resultEntry
 	tombstone    *resultTombstone
 	payloadBytes uint64
 }
@@ -114,6 +115,10 @@ func newResultStore(bounds config.RetainedResultBounds, logger *observe.Logger, 
 }
 
 func (s *resultStore) commit(owner resultNamespace, resolver resultOwnerResolver, payload []byte, upstreamCode string, isError bool, projection ...projectionDecision) resultCommit {
+	return s.commitWithIdentity(owner, resolver, payload, upstreamCode, isError, nil, projection...)
+}
+
+func (s *resultStore) commitWithIdentity(owner resultNamespace, resolver resultOwnerResolver, payload []byte, upstreamCode string, isError bool, identity *resultInvocationIdentity, projection ...projectionDecision) resultCommit {
 	var disclosure *projectionDecision
 	if len(projection) > 0 {
 		decision := projection[0]
@@ -138,13 +143,14 @@ func (s *resultStore) commit(owner resultNamespace, resolver resultOwnerResolver
 	}
 
 	payloadBytes := uint64(len(payload))
+	smallPayload := payloadBytes <= s.bounds.DeliveryCeilingBytes
 	for state != nil && (uint64(len(state.entries)) >= s.bounds.MaxEntriesPerNamespace ||
 		state.payloadBytes+payloadBytes > s.bounds.MaxBytesPerNamespace) {
-		s.evictOldestEntryLocked(state, now)
+		s.evictOldestEntryLocked(state, now, smallPayload)
 		state = s.namespaces[owner]
 	}
 	for state != nil && exceedsAggregate(s.aggregateBytes, payloadBytes+resultRecordCharge, s.bounds.MaxBytesAggregate) && len(state.entries) != 0 {
-		s.evictOldestEntryLocked(state, now)
+		s.evictOldestEntryLocked(state, now, smallPayload)
 		state = s.namespaces[owner]
 	}
 	if exceedsAggregate(s.aggregateBytes, payloadBytes+resultRecordCharge, s.bounds.MaxBytesAggregate) {
@@ -182,12 +188,40 @@ func (s *resultStore) commit(owner resultNamespace, resolver resultOwnerResolver
 	}
 	state.entries = append(state.entries, entry)
 	state.payloadBytes += payloadBytes
+	if identity != nil && owner.sessionID != "" && !owner.publisher {
+		entry.identity = identity.key()
+		if state.identities == nil {
+			state.identities = make(map[string]*resultEntry)
+		}
+		state.identities[entry.identity] = entry
+	}
 	s.entries[handle] = entry
 	s.aggregateBytes += payloadBytes + resultRecordCharge
-	if s.metrics != nil {
+	if s.metrics != nil && payloadBytes > s.bounds.DeliveryCeilingBytes {
 		s.metrics.RecordResultsPaged()
 	}
 	return resultCommit{handle: handle}
+}
+func (s *resultStore) lookupIdentity(owner resultNamespace, resolver resultOwnerResolver, identity *resultInvocationIdentity) *resultEntry {
+	if identity == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	resolved, ok := resolveResultOwner(owner, resolver)
+	if !ok || resolved != owner || resolved.sessionID == "" || resolved.publisher {
+		return nil
+	}
+	state := s.namespaces[resolved]
+	if state == nil {
+		return nil
+	}
+	entry := state.identities[identity.key()]
+	if entry == nil || !entry.live || entry.owner != resolved || !s.now().Before(entry.expiresAt) {
+		return nil
+	}
+	return entry
 }
 
 func (s *resultStore) lookup(handle string, owner resultNamespace, resolver resultOwnerResolver, page int) resultLookup {
@@ -252,6 +286,7 @@ func (s *resultStore) retire(owner resultNamespace) {
 	state.entries = nil
 	state.markers = nil
 	state.payloadBytes = 0
+	state.identities = nil
 	state.tombstone = &resultTombstone{createdAt: now, deadline: now.Add(s.bounds.TombstoneTTL)}
 	s.aggregateBytes += resultRecordCharge
 }
@@ -307,12 +342,21 @@ func (s *resultStore) newHandleLocked() (string, bool) {
 	return "", false
 }
 
-func (s *resultStore) evictOldestEntryLocked(state *resultNamespaceState, now time.Time) {
+func (s *resultStore) evictOldestEntryLocked(state *resultNamespaceState, now time.Time, protectSmall bool) {
 	if len(state.entries) == 0 {
 		return
 	}
-	entry := state.entries[0]
-	s.removeEntryLocked(state, 0, entry, "result_evicted", now)
+	index := 0
+	if protectSmall {
+		for i, entry := range state.entries {
+			if uint64(len(entry.payload)) <= s.bounds.DeliveryCeilingBytes {
+				index = i
+				break
+			}
+		}
+	}
+	entry := state.entries[index]
+	s.removeEntryLocked(state, index, entry, "result_evicted", now)
 	if s.metrics != nil {
 		s.metrics.RecordRetentionEviction()
 	}
@@ -323,6 +367,9 @@ func (s *resultStore) removeEntryLocked(state *resultNamespaceState, index int, 
 	state.entries[len(state.entries)-1] = nil
 	state.entries = state.entries[:len(state.entries)-1]
 	delete(s.entries, entry.handle)
+	if entry.identity != "" && state.identities[entry.identity] == entry {
+		delete(state.identities, entry.identity)
+	}
 	if entry.live {
 		state.payloadBytes -= uint64(len(entry.payload))
 		entry.live = false

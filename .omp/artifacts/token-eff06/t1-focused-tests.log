@@ -1,0 +1,5 @@
+$ go test ./internal/service -run 'TestInvocationIdentityKeyDomains|TestInvocationIdentityKeyMemoized' -count=1
+ok  	github.com/jjohnson83853/mcp-bridge/internal/service	0.019s
+$ go vet ./internal/service
+(no output)
+exit 0

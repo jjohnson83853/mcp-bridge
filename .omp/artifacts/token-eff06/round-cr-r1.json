@@ -1,0 +1,23 @@
+{
+  "candidateId": "token-efficient-tool-responses-ticket06-spec-r1",
+  "revision": "r1",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "findings": [
+    {"id": "F1", "class": "contract-contradiction", "severity": "HIGH"},
+    {"id": "F2", "class": "retention-regression", "severity": "HIGH"},
+    {"id": "F3", "class": "task-ledger", "severity": "MEDIUM"},
+    {"id": "F4", "class": "performance", "severity": "MEDIUM"},
+    {"id": "F5", "class": "identity", "severity": "MEDIUM"},
+    {"id": "F6", "class": "oracle-defect", "severity": "MEDIUM"},
+    {"id": "F7", "class": "coverage-gap", "severity": "LOW"},
+    {"id": "F8", "class": "normative-order-drift", "severity": "LOW"},
+    {"id": "F9", "class": "undefined-log-value", "severity": "LOW"},
+    {"id": "F10", "class": "ambiguous-oracle", "severity": "LOW"},
+    {"id": "F11", "class": "coverage-gap", "severity": "LOW"},
+    {"id": "F12", "class": "oracle-defect", "severity": "LOW"}
+  ],
+  "sourcePath": ".omp/artifacts/token-eff06/review-cr-r1-source-bcf4c2f5-20261128T130118Z.txt",
+  "dispatchName": "ReviewTicket120SpecR1",
+  "format": "installed"
+}

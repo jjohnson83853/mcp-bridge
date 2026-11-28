@@ -1,0 +1,14 @@
+{
+  "candidateId": "token-efficient-tool-responses-ticket06-spec-r3",
+  "revision": "r3",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "findings": [
+    {"id": "M1", "class": "statement-contradiction", "severity": "MEDIUM"},
+    {"id": "L5", "class": "stale-citation", "severity": "LOW"},
+    {"id": "L6", "class": "statement-contradiction", "severity": "LOW"}
+  ],
+  "sourcePath": ".omp/artifacts/token-eff06/review-cr-r3-source-5ea9a4c4-20261128T133045Z.txt",
+  "dispatchName": "ReviewTicket120SpecR3",
+  "format": "installed"
+}

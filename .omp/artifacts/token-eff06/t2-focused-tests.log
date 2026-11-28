@@ -1,0 +1,7 @@
+$ go test ./internal/service -run 'TestDuplicateIdentityMatchAndMiss|TestSmallResultRetainedForReuse|TestDuplicateChangedResultDeliversFreshStore|TestDuplicateEpochBumpIsolationStore' -count=1
+ok  	github.com/jjohnson83853/mcp-bridge/internal/service	0.021s
+$ go test ./internal/service -count=1
+ok  	github.com/jjohnson83853/mcp-bridge/internal/service	4.397s
+$ go vet ./internal/service
+(no output)
+exit 0

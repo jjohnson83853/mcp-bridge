@@ -39,6 +39,8 @@ var retentionCodes = map[string]struct{}{
 	"result_epoch_unresolved":            {},
 }
 
+var resultReuseOutcomes = map[string]struct{}{"hit": {}, "miss": {}}
+
 // requestOperations and requestOutcomes bound inbound metric labels to their
 // finite vocabularies, so unrecognized values cannot create metric series.
 var (
@@ -147,6 +149,8 @@ type Metrics struct {
 	resultPagesServed      prometheus.Counter
 	retentionEvictions     prometheus.Counter
 	logOperationViolations prometheus.Counter
+	resultReuseTotal        *prometheus.CounterVec
+	smallResultsRetained    prometheus.Counter
 }
 
 // NewMetrics builds the bridge's metric surface. The collectors live in a
@@ -192,6 +196,10 @@ func NewMetrics(serverIDs []string) *Metrics {
 			Name: "bridge_projection_total",
 			Help: "Tool projection decisions by server, tool class, and outcome.",
 		}, []string{"server", "tool", "outcome"}),
+		resultReuseTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "bridge_result_reuse_total",
+			Help: "Retained tool results reused by identity lookup outcome.",
+		}, []string{"outcome"}),
 		resultsPaged: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "bridge_results_paged_total",
 			Help: "Results retained and delivered using paging.",
@@ -199,6 +207,10 @@ func NewMetrics(serverIDs []string) *Metrics {
 		resultPagesServed: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "bridge_result_pages_served_total",
 			Help: "Retained result pages served.",
+		}),
+		smallResultsRetained: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "bridge_small_results_retained_total",
+			Help: "Under-ceiling tool results successfully retained.",
 		}),
 		retentionEvictions: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "bridge_retention_evictions_total",
@@ -223,6 +235,8 @@ func NewMetrics(serverIDs []string) *Metrics {
 		m.resultPagesServed,
 		m.retentionEvictions,
 		m.logOperationViolations,
+		m.resultReuseTotal,
+		m.smallResultsRetained,
 	)
 	return m
 }
@@ -309,6 +323,20 @@ func (m *Metrics) RecordRetentionRejection(retention string) bool {
 	}
 	m.retentionRejections.WithLabelValues(retention).Inc()
 	return true
+}
+
+// RecordResultReuse counts an identity lookup with a closed outcome label.
+func (m *Metrics) RecordResultReuse(outcome string) bool {
+	if _, ok := resultReuseOutcomes[outcome]; !ok {
+		return false
+	}
+	m.resultReuseTotal.WithLabelValues(outcome).Inc()
+	return true
+}
+
+// RecordSmallResultRetained counts one successful under-ceiling retention.
+func (m *Metrics) RecordSmallResultRetained() {
+	m.smallResultsRetained.Inc()
 }
 
 // RecordProjection counts one projection decision with bounded labels.

@@ -1,0 +1,36 @@
+## Code Review Summary
+
+Specification mode, **repair pass (r3)** — candidate `.scratch/token-efficient-tool-responses/ticket06-spec-r3.md` (sha256 `658a306a…`), issue #120. Inputs: the spec plus live anchors (`result_handle.go:17,27-31,116-194,287-293,225-400`; `bounded_delivery.go:20-70,336-374,437`; `config/validate_edge_test.go:279-340`; `observe/metrics.go:212,305-334`). Read-only: no commands run.
+
+### Closure (supplied findings)
+- **H1 CLOSED.** `commitWithIdentity` now references only pre-existing observe symbols; T2 compiles without `metrics.go` in grants; T5 owns both counters' definitions + registration + sole call sites; the seam observes the outcome via `resultCommit.retention == ""` (verified `:27-31`, `:287-293`). Residual wording → NC1.
+- **H2 CLOSED.** AD6/§4/R9/§7/§9 all restate the accepted sweep cost; `sweepLocked` genuinely iterates namespaces×(entries+markers) under `s.mu`, per-namespace bounded (16/16); memoized `key()` (T1 deliverable, §4, §7) yields one digest per delivery with instances per-request, single-goroutine. Lookup stays sweep-free/side-effect-free (F4 lookup closure intact).
+- **L1 CLOSED** (AC1/AC7 subtests; AC5/AC10 one annotated expiry criterion). **L2 CLOSED** (NEW-handle assertion pinned to T2 store leg; T4 third-repeat proves the record). **L3 CLOSED** (predicate pinned identically in R8/§4/AD3/AC8 to `len(victim.payload) ≤ s.bounds.DeliveryCeilingBytes`, current commit snapshot; reload consequence stated). **L4 CLOSED** (compile RED → nil-identity stub → behavioral RED → GREEN).
+- **Preserved:** F1 (floor re-derived: 210+11+6 = 227 admissible; padded duplicate base > 227 forces degradation; degraded base ≤ 222 keeps `Content` non-empty; `validate_edge_test` 728-check confirms base 210), F2 (large commits keep absolute FIFO ⇒ `TestAggregateAdmissionHard` intact), F5–F12 unchanged; F3 satisfied.
+
+### Issues
+**[1][MEDIUM][statement-contradiction] Grant/ownership rule contradicts T2's and T3's actual calls**
+File: spec:61 (R11), spec:126 (§6 preamble), T2 entry
+Confidence: HIGH
+Issue: both clauses state absolutely that no task calls an observability symbol its own grants do not define, yet the same sentence cites T2 as compliant while T2 calls pre-existing `RecordResultsPaged` (`result_handle.go:188`; defined `observe/metrics.go:334`, outside T2's grants), and T3 retains `logPagingEvent` (`bounded_delivery.go:52`; `observe/log.go`). A literal reading blocks T2's stated deliverable — under P04 an engineer can halt and demand a `metrics.go` grant, the exact churn H1 caused. Compile-closure itself does hold.
+Fix: qualify both clauses as "new/introduced symbol; symbols shipped by ticket-01 are exempt", naming these two call sites as exempt.
+
+**[2][LOW][stale-citation] Prior-revision path is self-referential**
+File: spec:9 — cites `ticket06-spec-r3.md` as the prior path while carrying r2's sha; `ticket06-spec-r2.md` exists.
+Fix: path → `.scratch/token-efficient-tool-responses/ticket06-spec-r2.md`.
+
+**[3][LOW][statement-contradiction] §9 claims render holds "store lock"**
+File: spec:164; `bounded_delivery.go:336-353`
+Issue: the render runs after `store.lookup` releases `s.mu`; the real exclusion is `t.resultMu` (commit `:340`, retire `:369-374`, sweep `:356-359`, retrieve `:437` all take it). No hazard found — all store mutators are serialized — but the wording misleads the critic.
+Fix: say "under `t.resultMu`".
+
+### Positive Observations
+- H1 repairs ownership without perturbing `bridge_results_paged_total` semantics (conditionalizes an existing symbol; no ticket-01 oracle changes).
+- H2 chose honest restatement over a suppression path that would risk unbounded expired-entry accumulation.
+- L3's pinned predicate is identical across all four anchors, with its reload consequence stated in R8 and §4.
+
+### Review limits
+No build/test/race run; AC oracles assessed for constructibility only. Delta assembly checks (verify-revision, spec-lint) reported unrun by the planner; milestone authorization for the ticket-01 R1/AC1 carve-out remains absent from this packet (admission prerequisite, not a finding).
+
+### Recommendation
+REQUEST CHANGES

@@ -1,0 +1,28 @@
+### Verdict
+PASS
+
+Spec ID: ticket06-duplicate-reuse
+Revision: r7
+Findings by ID: C4
+
+**C4 — MINOR; stale historical citation (CodeReviewer N1).**  
+Anchor: candidate §1, “r7 repairs” bullet. It describes M4’s defective prior path as `ticket06-spec-r7.md`; the original r6 assembly actually cited `ticket06-spec-r6.md` (independently checked at r6:12). Consequence: inaccurate repair history only; operative assembly pairings are correct. Confidence: high. Minimal amendment: replace that single r7 path with r6. New instance of the citation-consistency class, not reopening the operative M4 repair.
+
+**Closures independently verified**
+- **M4:** §1’s operative assembly bullets correctly pair r5’s path/digest and r6’s path/digest.
+- **M5:** T6 grants the integration-test file, restricts its change to the README oracle, and depends on T4 to serialize writes.
+- **L8:** ledger C1’s unescaped alternation selects all four Store/Harness names.
+- **L9:** T3’s filter includes `TestSessionlessPublisher`.
+- Prior **C1–C3:** package-unique Store/Harness names; pointer-receiver memoization with a discriminating mutation oracle; corrected `logPagingEvent` definition location.
+- Prior **F1–F12, H1/H2, L1–L7 and M1:** substantive dispositions remain preserved in requirements, design, ACs and task grants. Historical citation closure retains C4’s minor qualification.
+
+**Coverage and spot-checks**
+R1–R12 → AC1–AC16 → T1–T6 is complete. Task grants are compile-closed on paper; deterministic RED/GREEN, refusal, expiry, namespace isolation, projection exclusion and non-nesting oracles are specified.
+
+Independently checked pre-decoration identity against `tools.go:1078–1130`; render exclusion against `bounded_delivery.go:336–448`; sweep, accounting and removal against `result_handle.go:116–223,310–395`; feasibility/degradation premises against `config/bounds.go:348–392`. Counterexamples considered include changed results, foreign aggregate saturation, expired unswept entries, competing eviction and epoch changes.
+
+§7/AC12/T5 uses existing logging/scraping, bounded labels and payload-free events, with justified operational exceptions. Rollback is reversible. No unresolved blocking security, integrity or compatibility defect identified.
+
+**Limits:** read-only specification assessment; no builds, tests, hash recomputation or runtime sizing proof. GREEN remains an implementation obligation. References include the candidate, intake decisions and `review-cr-r7-source-9229c47c-20261128T140749Z.txt`.
+
+No tasks invalidated. PASS is technical only: milestone authorization must explicitly cover ticket-01 R1/AC1’s repeat-delivery amendment before implementation dispatch.

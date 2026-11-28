@@ -1,0 +1,7 @@
+$ go test ./internal/service -run 'TestDuplicateReferenceDelivery|TestDuplicateRetentionRefusalDeliversFull|TestDuplicateUnderCeilingFirstDeliveryByteIdentical|TestSessionlessPublisherNoDuplicateReuse|TestDuplicateNonNestingWithPaging|TestDuplicateProjectionGating' -count=1
+ok  	github.com/jjohnson83853/mcp-bridge/internal/service	0.024s
+$ go test ./internal/service -count=1
+ok  	github.com/jjohnson83853/mcp-bridge/internal/service	3.815s
+$ go vet ./internal/service
+(no output)
+exit 0

@@ -457,12 +457,12 @@ func TestLogLabelEnumeration(t *testing.T) {
 	}
 
 	newEvents := []string{
-		"result_paged", "result_page_served", "result_expired", "result_evicted",
-		"invalid_handle", "invalid_arguments", "result_capacity_exceeded",
-		"result_aggregate_capacity_exceeded", "result_namespace_retired",
-		"result_entropy_unavailable", "result_epoch_unresolved", "log_vocabulary_violation",
-		"projection_skipped", "projection_rejected",
-	}
+	"result_reused", "result_paged", "result_page_served", "result_expired", "result_evicted",
+	"invalid_handle", "invalid_arguments", "result_capacity_exceeded",
+	"result_aggregate_capacity_exceeded", "result_namespace_retired",
+	"result_entropy_unavailable", "result_epoch_unresolved", "log_vocabulary_violation",
+	"projection_skipped", "projection_rejected",
+}
 	for _, event := range newEvents {
 		if eventMessage(event) == "" {
 			t.Errorf("new event %q has no registered message", event)

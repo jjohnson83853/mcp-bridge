@@ -1,0 +1,22 @@
+{
+  "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "token-efficient-tool-responses-ticket06-r5b",
+  "revision": "r5",
+  "requests": [
+    {
+      "name": "CriticTicket120SpecR5",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/token-efficient-tool-responses/ticket06-spec-r5.md"
+        ]
+      },
+      "targetCandidateId": "token-efficient-tool-responses-ticket06-spec-r5",
+      "targetRevision": "r5"
+    }
+  ]
+}

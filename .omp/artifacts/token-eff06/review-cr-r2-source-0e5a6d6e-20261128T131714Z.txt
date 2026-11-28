@@ -1,0 +1,43 @@
+## Code Review Summary
+
+Subject: **specification mode, repair pass** — candidate `token-efficient-tool-responses-ticket06-spec-r2` (sha256 `c06b7ec4…`), repairing round seq 121 findings F1–F12. Files reviewed: 1 spec + 10 live anchors. Issues: **2 HIGH, 0 MEDIUM, 4 LOW**.
+
+### Closure assessment (F1–F12)
+- **F1 CLOSED.** Re-derived: empty-code preview base 210; duplicate base at max code 11 = 210+11−10+25 = 236 ≥ 227 floor ⇒ degradation triggers, degraded base 206 < 227 ⇒ non-empty Content. §4's 204–222 bound matches. AC1's floor fixture is constructible (preview 227 / max code 11 / delivery ≥315).
+- **F2 CLOSED.** Large commits keep absolute FIFO, so `TestAggregateAdmissionHard` (payloads > 512) and `TestRetentionBounded` (all-small: oldest-small ≡ absolute oldest) stay green. Residual all-large corner stated.
+- **F3 NOT CLOSED** → new H1.
+- **F4 PARTIALLY CLOSED** → new H2.
+- **F5 CLOSED.** Zero-decision predicate achievable: projection is passed only when `projectionDecisionDisclosed` (`tools.go:1128`, `direct_execution.go:83`); plain path passes none.
+- **F6, F7, F8, F9, F10, F11, F12 CLOSED.** F10 verified: preview/page `total_bytes` = `len(entry.payload)` (`bounded_delivery.go:88,132`).
+
+### Issues
+
+**[HIGH][task-ledger] T2 cannot compile within its grants (F3 recurrence)**
+Files: §4 "Counter disposition inside commitWithIdentity"; §6 T2/T5; `internal/service/result_handle.go:188`; `internal/observe/metrics.go:196-206,334`
+Confidence: HIGH
+Issue: `commitWithIdentity` must call `RecordSmallResultRetained()`, but that method, its Metrics field and registration are defined only by T5 (`metrics.go`). T2's grants are `result_handle.go`+test and it precedes T3/T4/T5; its validation `go test ./internal/service` fails on `undefined: RecordSmallResultRetained`. No task both defines and calls it, contradicting "each task's grants are compile-closed (F3)".
+Fix: give T2 both counter definitions + registration (T5 keeps emission only), or move the small-retention increment to T5's seam and remove it from `commitWithIdentity`.
+
+**[HIGH][contract-contradiction / performance] F4's "no store-wide scan" invariant is re-broken on the under-ceiling miss path**
+Files: `internal/service/result_handle.go:127`; §4 delivery-flow step 2; §7 cost claim; AD6
+Confidence: HIGH
+Issue: every session-ful under-ceiling **miss** now calls `commitWithIdentity`, whose body runs `sweepLocked(now)` over all namespaces/entries/markers under `s.mu`. Ticket-01 under-ceiling delivery previously never touched the store, so §7's "no store-wide sweep … on the delivery path" is false, and `key()` is recomputed at insert and lookup (≥2 SHA-256, not "ONE"). This is the same invariant F4 was raised against.
+Fix: state in R9/§7/AD6 that the commit sweep now runs on the dominant delivery path (with its bound), and either add a small-commit sweep-suppression path whose eviction still labels expired victims `result_expired` (with an oracle), or record the accepted cost explicitly.
+
+### Open Questions / LOW advisories
+- LOW: §5 asserts "no two ACs share a test function", but AC1 and AC7 both require `TestDuplicateIdentityIgnoresBridgeDecoration`, and AC5's expiry legs live in AC10's test. Split or annotate.
+- LOW: AC10's "delivers fresh with a NEW handle" is unobservable in the T4 harness leg (under-ceiling responses disclose no handle) — pin to the T2 store leg.
+- LOW: victim predicate "whose own payload is small" is undefined across a bounds reload; pin `len(victim.payload) ≤ s.bounds.DeliveryCeilingBytes`.
+- LOW: T3's RED is a compile failure (`undefined: deliverBoundedResultWithIdentity`), not the stated "already_delivered absent" assertion.
+
+### Positive Observations
+- F1's degradation rule is arithmetically sound and self-enforcing via AC1's leg.
+- F2's asymmetry (small commits protected, large commits ticket-01 FIFO) correctly preserves every existing eviction observable; verified against the two cap fixtures.
+- F5's gating beats a sixth identity component and leaves ticket-01 disclosure semantics intact; AC16 correctly tests both directions.
+- Wrapper cutover keeps `commit`/seam signatures stable, so ticket-01 golden oracles (`TestSmallResultPassThroughByteIdentical`) legitimately bypass the new path.
+
+### Review limits
+No commands or tests run (read-only assignment); no full-suite scan for repeated identical session-ful invocations — inspected suites (bounded_delivery, result_handle, retrieve_result, expose, edge, integration, progressive, lifecycle) contain none, supporting AC13. Milestone authorization for the ticket-01 R1/AC1 amendment is still absent from the packet (admission prerequisite, not a technical finding).
+
+### Recommendation
+REQUEST CHANGES

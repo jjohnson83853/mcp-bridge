@@ -1,0 +1,17 @@
+{
+  "candidateId": "token-efficient-tool-responses-ticket06-spec-r2",
+  "revision": "r2",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "findings": [
+    {"id": "H1", "class": "task-ledger", "severity": "HIGH"},
+    {"id": "H2", "class": "contract-contradiction", "severity": "HIGH"},
+    {"id": "L1", "class": "oracle-defect", "severity": "LOW"},
+    {"id": "L2", "class": "oracle-defect", "severity": "LOW"},
+    {"id": "L3", "class": "undefined-predicate", "severity": "LOW"},
+    {"id": "L4", "class": "red-step-defect", "severity": "LOW"}
+  ],
+  "sourcePath": ".omp/artifacts/token-eff06/review-cr-r2-source-0e5a6d6e-20261128T131714Z.txt",
+  "dispatchName": "ReviewTicket120SpecR2",
+  "format": "installed"
+}

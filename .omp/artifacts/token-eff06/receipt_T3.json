@@ -1,0 +1,8 @@
+{
+  "task_id": "T3",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/token-eff06/receipt_T3.json",
+  "telemetry_ref": null,
+  "summary": "T3 seam implemented. RED: focused command exited 1 first for undefined seam, then behavioral assertions. GREEN: focused T3 command and spec regression set exited 0; go test ./internal/service exited 0 on final rerun (one prior transient failure); go vet ./internal/service exited 0.",
+  "error_code": null
+}

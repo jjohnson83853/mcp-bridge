@@ -1,0 +1,26 @@
+### Verdict
+REVISE
+
+Spec ID: ticket06-duplicate-reuse
+Revision: r5
+Findings by ID: C1, C2, C3
+
+**C1 — MAJOR; F3 reopened: task compile-closure remains unsatisfied.**  
+Anchor: §5 AC3/AC11; §6 T2/T4. Both tasks assign `TestDuplicateChangedResultDeliversFresh` and `TestDuplicateEpochBumpIsolation` to different test files. Those files both declare `package service` (verified). Defining either function twice prevents compilation; extending T2’s function instead requires T4 to edit files outside its grants. “One test, two subtests” does not resolve that ownership conflict.  
+**Confidence:** high. **Amendment:** give store and integration functions distinct names and update their mappings, or explicitly grant T4 ownership of the existing functions’ files. This invalidates the claimed F3 closure and T4’s executable ledger. Earlier miss: reason unknown.
+
+**C2 — MAJOR; new instance of H2’s cost-contract class.**  
+Anchor: §6 T1’s `(resultInvocationIdentity) key() string`, versus §4/R9’s persistent memoization guarantee. A value receiver updates a copy: a cached string written during lookup is unavailable at commit, causing another full-result hash. Passing the instance by pointer does not change value-receiver semantics.  
+**Confidence:** high. **Amendment:** specify `(*resultInvocationIdentity) key() string` and a deterministic oracle proving repeated consultations reuse the instance’s populated cache. This preserves the required one-hash contract without another allocation. Earlier miss: reason unknown.
+
+**C3 — MINOR; retained citation defects M2/M3.**  
+Anchors: §1 history; R11/§6/M1 ledger. History incorrectly names r4’s prior path as r5. `logPagingEvent` is defined at `internal/service/bounded_delivery.go:501`, not `internal/observe/log.go`, and is inside T3’s grants. Independently verified the definition.  
+**Confidence:** high. **Amendment:** correct both statements; retain the pre-existing-symbol qualification.
+
+**Verified closures and coverage**
+- L5’s normative assembly pairing is corrected; its broader history-consistency oracle still has C3’s residual. L7’s live call-site citations correctly resolve to `bounded_delivery.go:53`.
+- Independently checked protected-victim selection semantics, sweep-free lookup versus accepted commit sweep, counter ownership, pre-decoration identity, projection exclusion, expiry/non-refresh, and non-nesting. H1/M1 and L6’s substantive repairs hold; F3/H2 remain qualified above.
+- R1–R12 → AC1–AC16 → T1–T6 covers the issue’s six behavioral themes. Existing registry/scrape/log capture, bounded labels and operational exceptions are proportionate. Rollback is reversible.
+- Ticket-01 R1/AC1’s repeat carve-out remains an explicit milestone-authorization prerequisite, not permission granted here.
+
+**Limits:** read-only source/spec review; no commands, hash recomputation, tests or runtime sizing proof. Feasibility-floor degradation has a specified deterministic oracle, not observed GREEN evidence. C1/C2 require revision and renewed candidate-bound review; no execution approval is granted.

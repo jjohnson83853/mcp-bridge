@@ -1,0 +1,8 @@
+{
+  "task_id": "T2",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/token-eff06/receipt_T2.json",
+  "telemetry_ref": null,
+  "summary": "Implemented per-namespace result identity records, read-only expiry-aware lookup, identity cleanup on eviction/retirement, protected small-result eviction, and large-only RecordResultsPaged accounting. RED: go test ./internal/service -run 'TestDuplicateIdentityMatchAndMiss|TestSmallResultRetainedForReuse|TestDuplicateChangedResultDeliversFreshStore|TestDuplicateEpochBumpIsolationStore' exited 1 with undefined commitWithIdentity/lookupIdentity. GREEN: same focused command exited 0; go test ./internal/service exited 0; go vet ./internal/service exited 0.",
+  "error_code": null
+}

@@ -1,0 +1,8 @@
+{
+  "task_id": "T4",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/token-eff06/receipt_T4.json",
+  "telemetry_ref": null,
+  "summary": "T4 excludes search_tools, describe_tool, and expose_tools from reuse; same-session calls now return full payloads. Expected RED reproduced reference responses; `go test ./internal/service -run 'TestDuplicate' -count=1` and `go vet ./internal/service` passed, with call_tool/direct reuse still wired.",
+  "error_code": null
+}

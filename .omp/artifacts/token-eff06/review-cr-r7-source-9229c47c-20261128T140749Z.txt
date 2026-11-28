@@ -1,0 +1,38 @@
+## Code Review Summary
+
+**Mode:** Specification · **Pass:** Repair (r7) · **Subject:** `.scratch/token-efficient-tool-responses/ticket06-spec-r7.md`, r7, candidate `token-efficient-tool-responses-ticket06-spec-r7`
+**Files Reviewed:** 2 (candidate r7; `ticket06-spec-r6.md` line 12 for M4 verification)
+**Total Issues:** 1 (new, LOW) — no new HIGH/MEDIUM
+
+### By Severity
+- CRITICAL 0 · HIGH 0 · MEDIUM 0 · LOW 1
+
+### Supplied-finding dispositions (independently verified)
+
+| ID | Status | Evidence |
+|---|---|---|
+| M4 | **CLOSED** (finding text itself inaccurate — see N1) | §1 "Assembly (r7)" pairs prior path `ticket06-spec-r6.md` with `5ed12e17…` = r6's sha; §1 "Assembly (r6)" pairs `ticket06-spec-r5.md` with `ff716bd6…` = r5's sha. Matches ledger:256 oracle (r5↔r5, r6↔r6) and r6:12 (confirmed the r6 defect was own-path `ticket06-spec-r6.md` + r5 sha). |
+| M5 | **CLOSED** | T6 `Files:` (spec:141) now grants `internal/service/result_paging_integration_test.go` with the sole-oracle restriction and T4→T6 serialization; matches AC14's oracle `TestReadmeDuplicateReuseDocumented` and T6's Deliverable. Envelope write path already listed the file. |
+| L8 | **CLOSED** | Ledger C1 oracle (spec:241) now uses unescaped RE2 alternation `-run 'TestDuplicateChangedResultDeliversFresh|TestDuplicateEpochBumpIsolation'`; selects all four `…Store`/`…Harness` legs. Remaining `\|` occurrences are quotations of the r6 defect only (spec:11, :253, :241). |
+| L9 | **CLOSED** | T3 Validation (spec:138) appends `|TestSessionlessPublisher`; T3 Deliverable names `TestSessionlessPublisherNoDuplicateReuse`; AC11's session-less oracle is T3-owned — the task's validation now executes every oracle it names. |
+
+**Prior closures held:** C1 (package-unique `…Store`/`…Harness` names; no collision among the 21 oracle names across the two `package service` files; T4 still barred from `result_handle_test.go`), C2 (§4/T1 pointer-receiver `(*resultInvocationIdentity) key()`, AC7 memoization leg), C3 (`logPagingEvent` defined `bounded_delivery.go:501`, exemption reasoned by symbol provenance not grant location), L5/L7 (all `bounded_delivery.go:52` hits are defect quotations; every live citation is `:53`), M1/H1/H2/L1–L4, F1–F12. R1–R12 ↔ AC1–AC16 ↔ T1–T6 complete; no new R/AC/T/AD ids; ticket-01 anchors (R16/AC19/AC23/AC28) intact. Assembly `verify-revision`/`spec-lint` remain coordinator-owned and reported unrun — a stated limit, not a defect.
+
+### Issues
+**[LOW][stale-citation] N1 — §1 r7 status bullet misnames the M4 paired path as r7's own**
+File: `.scratch/token-efficient-tool-responses/ticket06-spec-r7.md:11`
+ID: N1 (new; same class as C3/L5, different clause)
+Confidence: HIGH
+Issue: The r7 repair bullet says M4 found "prior path `ticket06-spec-r7.md`, its own path, with r5's sha256 `ff716bd6…`". The r6 assembly bullet actually cited `ticket06-spec-r6.md` (verified at `ticket06-spec-r6.md:12`), and ledger:251 and ledger:256 both record `ticket06-spec-r6.md`. §1 therefore contradicts its own ledger on the revision being narrated — within the very section the L5/M4 path↔sha oracle governs. No contract, grant, AC or oracle consequence.
+Fix: change `ticket06-spec-r7.md` → `ticket06-spec-r6.md` in the M4 parenthetical (spec:11).
+
+### Open Questions
+None.
+
+### Positive Observations
+- The four repairs are surgical and text-only; no section drifts outside the declared r7 changed set (status/tasks/critic/ledger), matching the delta claims.
+- L8's disposition correctly diagnoses root cause (`\|` is a literal pipe in RE2, exit 0 with zero tests) rather than merely swapping the string, and threads the fix through §9's verification target.
+- M5 resolves the grant by declaring the shared-file write and its serialization order instead of loosening T4's prohibition.
+
+### Recommendation
+APPROVE

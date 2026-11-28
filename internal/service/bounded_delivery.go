@@ -18,6 +18,10 @@ const resultPageMaxWidth = uint64(math.MaxUint32)
 const projectionRetainedEnvelopeHeadroom = uint64(6)
 
 func deliverBoundedResult(store *resultStore, result *mcp.CallToolResult, owner resultNamespace, resolve resultOwnerResolver, upstreamCode string, projection ...projectionDecision) *mcp.CallToolResult {
+	return deliverBoundedResultWithIdentity(store, result, owner, resolve, upstreamCode, nil, projection...)
+}
+
+func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolResult, owner resultNamespace, resolve resultOwnerResolver, upstreamCode string, identity *resultInvocationIdentity, projection ...projectionDecision) *mcp.CallToolResult {
 	payload, err := json.Marshal(result)
 	if err != nil {
 		return errorResult(codeInternalError, "the bridge could not encode the tool result", core.ExecutionUnknown)
@@ -29,7 +33,29 @@ func deliverBoundedResult(store *resultStore, result *mcp.CallToolResult, owner 
 		decision.Fields = append([]string(nil), decision.Fields...)
 		disclosure = &decision
 	}
+	identityForEntry := resultIdentityForDelivery(identity, owner, projection)
 	if uint64(len(payload)) <= bounds.DeliveryCeilingBytes {
+		if identity == nil || owner.sessionID == "" || owner.publisher {
+			return result
+		}
+		if identityForEntry != nil {
+			if entry := store.lookupIdentity(owner, resolve, identityForEntry); entry != nil {
+				if store.metrics != nil {
+					store.metrics.RecordResultReuse("hit")
+				}
+				if store.logger != nil {
+					logPagingEvent(store.logger, "info", "result_reused", "call_tool", "success", map[string]any{"total_bytes": len(entry.payload)})
+				}
+				return renderDuplicateReference(entry)
+			}
+			if store.metrics != nil {
+				store.metrics.RecordResultReuse("miss")
+			}
+		}
+		commit := store.commitWithIdentity(owner, resolve, payload, upstreamCode, result.IsError, identityForEntry, identityCommitProjection(identityForEntry, projection)...)
+		if store.metrics != nil && commit.retention == "" {
+			store.metrics.RecordSmallResultRetained()
+		}
 		return result
 	}
 
@@ -42,8 +68,22 @@ func deliverBoundedResult(store *resultStore, result *mcp.CallToolResult, owner 
 			return renderResultTerminal(payload, result.IsError, upstreamCode, retention, bounds, disclosure)
 		}
 	}
+	if identityForEntry != nil {
+		if entry := store.lookupIdentity(owner, resolve, identityForEntry); entry != nil {
+			if store.metrics != nil {
+				store.metrics.RecordResultReuse("hit")
+			}
+			if store.logger != nil {
+				logPagingEvent(store.logger, "info", "result_reused", "call_tool", "success", map[string]any{"total_bytes": len(entry.payload)})
+			}
+			return renderDuplicateReference(entry)
+		}
+		if store.metrics != nil {
+			store.metrics.RecordResultReuse("miss")
+		}
+	}
 
-	commit := store.commit(owner, resolve, payload, upstreamCode, result.IsError, projection...)
+	commit := store.commitWithIdentity(owner, resolve, payload, upstreamCode, result.IsError, identityForEntry, identityCommitProjection(identityForEntry, projection)...)
 	if commit.handle != "" {
 		lookup := store.lookup(commit.handle, owner, resolve, 1)
 		if lookup.entry == nil {
@@ -56,6 +96,90 @@ func deliverBoundedResult(store *resultStore, result *mcp.CallToolResult, owner 
 	}
 	return renderResultTerminal(payload, result.IsError, upstreamCode, commit.retention, bounds, disclosure)
 }
+
+func resultIdentityForDelivery(identity *resultInvocationIdentity, owner resultNamespace, projection []projectionDecision) *resultInvocationIdentity {
+	if identity == nil || owner.sessionID == "" || owner.publisher {
+		return nil
+	}
+	if len(projection) > 0 && !projectionDecisionIsZero(projection[0]) {
+		return nil
+	}
+	return identity
+}
+
+func projectionDecisionIsZero(decision projectionDecision) bool {
+	return !decision.Applied && decision.Entry == "" && decision.Mode == "" && decision.Fields == nil && decision.Reason == ""
+}
+
+func identityCommitProjection(identity *resultInvocationIdentity, projection []projectionDecision) []projectionDecision {
+	if identity != nil && len(projection) > 0 && projectionDecisionIsZero(projection[0]) {
+		return nil
+	}
+	return projection
+}
+func renderDuplicateReference(entry *resultEntry) *mcp.CallToolResult {
+	metadata := map[string]any{
+		"already_delivered": true,
+		"paging_required":   true,
+		"handle":            entry.handle,
+		"total_bytes":       uint64(len(entry.payload)),
+		"is_error":          entry.isError,
+	}
+	if entry.upstreamCode != "" {
+		metadata["upstream_code"] = entry.upstreamCode
+	}
+	if entry.projection != nil {
+		metadata["projection"] = projectionDisclosure(*entry.projection)
+	}
+	content, includesUpstreamCode := duplicateResultPrefix(entry.payload, entry.previewCeilingBytes, metadata, entry.isError)
+	if entry.upstreamCode != "" && !includesUpstreamCode {
+		delete(metadata, "upstream_code")
+	}
+	return &mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{Text: content}},
+		StructuredContent: metadata,
+		IsError:           entry.isError,
+	}
+}
+
+func duplicateResultPrefix(payload []byte, ceiling uint64, metadata map[string]any, isError bool) (string, bool) {
+	_, includeUpstreamCode := metadata["upstream_code"]
+	base := &mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{}},
+		StructuredContent: metadata,
+		IsError:           isError,
+	}
+	measured, err := measureResult(base)
+	if err != nil {
+		return "", includeUpstreamCode
+	}
+	if uint64(measured) > ceiling && includeUpstreamCode {
+		delete(metadata, "upstream_code")
+		includeUpstreamCode = false
+		measured, err = measureResult(base)
+	}
+	if err != nil || uint64(measured) > ceiling {
+		return "", includeUpstreamCode
+	}
+	budget := ceiling - uint64(measured)
+	var used uint64
+	end := 0
+	for offset := 0; offset < len(payload); {
+		r, width := utf8.DecodeRune(payload[offset:])
+		if r == utf8.RuneError && width == 1 {
+			break
+		}
+		cost := uint64(escapedJSONRuneLength(r))
+		if cost > budget-used {
+			break
+		}
+		used += cost
+		offset += width
+		end = offset
+	}
+	return string(payload[:end]), includeUpstreamCode
+}
+
 
 func renderResultPreview(entry *resultEntry) *mcp.CallToolResult {
 	metadata := map[string]any{
@@ -334,6 +458,10 @@ func projectionFieldsBudgetForMetadata(metadata map[string]any, ceiling uint64, 
 }
 
 func (t *ToolSurface) boundedCallToolResult(request mcp.Request, result *mcp.CallToolResult, upstreamCode string, projection ...projectionDecision) *mcp.CallToolResult {
+	return t.boundedCallToolResultWithIdentity(request, result, upstreamCode, nil, projection...)
+}
+
+func (t *ToolSurface) boundedCallToolResultWithIdentity(request mcp.Request, result *mcp.CallToolResult, upstreamCode string, identity *resultInvocationIdentity, projection ...projectionDecision) *mcp.CallToolResult {
 	if t.cfg.RetainedResults == nil {
 		return result
 	}
@@ -349,7 +477,7 @@ func (t *ToolSurface) boundedCallToolResult(request mcp.Request, result *mcp.Cal
 		t.results.mu.Unlock()
 	}
 	owner, resolve := t.resultOwner(request, true)
-	return deliverBoundedResult(t.results, result, owner, resolve, upstreamCode, projection...)
+	return deliverBoundedResultWithIdentity(t.results, result, owner, resolve, upstreamCode, identity, projection...)
 }
 
 func (t *ToolSurface) sweepRetainedResults() {

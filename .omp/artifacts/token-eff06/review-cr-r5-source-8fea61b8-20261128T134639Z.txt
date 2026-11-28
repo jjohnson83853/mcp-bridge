@@ -1,0 +1,34 @@
+## Code Review Summary
+
+Mode: specification · pass: repair (r5 repairs round seq 124: L5, L7). Candidate `.scratch/token-efficient-tool-responses/ticket06-spec-r5.md`, revision r5.
+Files reviewed: the spec + anchors (`internal/service/bounded_delivery.go:44-53,495-503`, `result_handle.go:186-190,285-296`, `internal/observe/log.go:358`, `metrics.go:306,334`).
+
+### Closure
+- **L5 CLOSED (normative)**: assembly bullet (line 11) cites prior path `…/ticket06-spec-r4.md` with r4's sha256 `36c88453…`, matching r4's recorded sha. Residual history-bullet error: finding 1.
+- **L7 CLOSED**: every live citation (R11, §3, §6 preamble, T5 row, §7, ledger M1 row) now says `bounded_delivery.go:53`; repo confirms :52 = `if store.logger != nil {`, :53 = the `logPagingEvent(..., "result_paged", "call_tool", ...)` call. Remaining `:52` mentions describe the defect only.
+- **Preserved**: F1, F2/L3, F4+H2, F5/AD9/AC16, F6–F12, H1, L1, L2, L4, L6, M1 wording. R1–R12 ↔ AC1–AC16 ↔ T1–T6 intact; no AD revised.
+
+### Issues
+**[1][MEDIUM][stale-citation] §1 history misstates r4's cited prior path**
+File: spec §1 history bullet (line 10)
+Confidence: HIGH
+Issue: says r4's assembly bullet cited `ticket06-spec-r5.md`; r4 actually cited `ticket06-spec-r4.md` (r4.md:9, ledger L5 row line 228, r4 review). The stated pair (r5 path, r3 sha) fails L5's own §1 oracle.
+Fix: replace with `ticket06-spec-r4.md`.
+
+**[2][MEDIUM][stale-citation] `logPagingEvent` definition mislocated**
+File: R11 (line 64), §6 preamble (line 129), ledger M1 row (line 218)
+Confidence: HIGH
+Issue: claims the symbol is defined at `internal/observe/log.go`, "outside T3's file grants"; it is defined at `internal/service/bounded_delivery.go:501` — inside T3's and T5's own write paths (`observe/log.go:358` only holds the `result_paged` message case). M1's exemption remains sound on its "pre-existing ticket-01 symbol" ground, but its named evidence is false and "outside T3's file grants" is inverted. No behavioral consequence.
+Fix: cite `internal/service/bounded_delivery.go:501` as pre-existing/in-grant, or drop the file claim.
+
+Late discovery: the r4 report claimed both exemption definitions verified; this session's read contradicts that for `logPagingEvent`. Why it was missed is unknown.
+
+### Positive Observations
+- L5's repair landed in the normative assembly bullet, and L7's landed at every live site including the T5 task row and M1 ledger row.
+- The delta is otherwise contract-neutral: no R/AC/T/AD, oracle or task-grant change beyond citations.
+
+### Review Limits
+Read-only: no hash recomputation of r1–r4, no `verify-revision`/`spec-lint`, so the "unchanged section hashes computed by the coordinator" claim is unverified; no build/test run. Milestone authorization for the ticket-01 R1/AC1 carve-out is absent from this packet (admission prerequisite, not a finding).
+
+### Recommendation
+APPROVE

@@ -1,0 +1,13 @@
+{
+  "candidateId": "token-efficient-tool-responses-ticket06-spec-r4",
+  "revision": "r4",
+  "reviewerId": "code-reviewer",
+  "verdict": "APPROVE",
+  "findings": [
+    {"id": "L5", "class": "stale-citation", "severity": "MEDIUM"},
+    {"id": "L7", "class": "stale-citation", "severity": "LOW"}
+  ],
+  "sourcePath": ".omp/artifacts/token-eff06/review-cr-r4-source-050ef05e-20261128T134002Z.txt",
+  "dispatchName": "ReviewTicket120SpecR4",
+  "format": "installed"
+}

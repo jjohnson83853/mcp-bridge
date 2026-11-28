@@ -1,0 +1,8 @@
+Owner decision — ticket #120 scope change, 2026-11-28.
+
+The T6 full gate found that duplicate reuse on bridge-generated discovery surfaces (search_tools, describe_tool, expose_tools) changes existing client-visible discovery behavior: a second identical search_tools call in one session returned an already_delivered reference without catalog_revision, breaking TestPromptPassThroughCT07 and TestBridgeRebindsServerEndpointOnRestartAndReload.
+
+Owner answer to the resolution form:
+scope=exclude-discovery
+
+Decision: Exclude bridge-generated discovery surfaces from duplicate reuse. search_tools, describe_tool and expose_tools always deliver their full payloads. Duplicate reuse remains for upstream tool invocations only (call_tool and direct projected-tool invocation). Drop AC15 and any planner-added bridge-surface identity supply. File backlog issues as needed for follow-up.

@@ -1,0 +1,12 @@
+{
+  "i": "Verify full gate and finalize documentation for ticket 120 T6",
+  "context": "{\"instructions\":\"Run full verification gate and validate T6 receipt.\",\"workflowDispatch\":{\"statePath\":\"/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json\",\"schemaVersion\":1,\"projectRoot\":\"/home/opencode/projects/default/mcp-bridge\",\"feature\":\"token-efficient-tool-responses-ticket06-r7\",\"revision\":\"r7\",\"requests\":[{\"name\":\"ImplementTicket120T6Final\",\"taskId\":\"T6\",\"agent\":\"engineer\",\"effects\":{\"kind\":\"write\",\"paths\":[\"README.md\",\"internal/service/result_paging_integration_test.go\"]}}]}}",
+  "tasks": [
+    {
+      "name": "ImplementTicket120T6Final",
+      "agent": "engineer",
+      "task": "# Target\nFinalize T6 verification for ticket #120.\n\n# Verification Requirements\n1. Verify README documentation:\n   - Run: go test ./internal/service -run 'TestReadmeDuplicateReuseDocumented' -count=1\n2. Run full repository verification:\n   - Run: go vet ./...\n   - Run: go test ./... -count=1\n   If TestExposeSessionIsolation flakes once under full suite, rerun it or the package once and note the rerun.\n3. Emit receipt:\n   - Write .omp/artifacts/token-eff06/receipt_T6.json with status COMPLETED.\n   - Validate with: node ~/.omp/agent/workflow-policy/receipt-validator.mjs check-receipt .omp/artifacts/token-eff06/receipt_T6.json T6\n",
+      "solutionSpace": "full repo test pass and T6 receipt validation"
+    }
+  ]
+}

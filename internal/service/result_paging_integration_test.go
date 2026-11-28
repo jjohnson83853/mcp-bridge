@@ -30,6 +30,52 @@ func TestReadmeInventoryAndPromise(t *testing.T) {
 	}
 }
 
+func TestReadmeDuplicateReuseDocumented(t *testing.T) {
+	readmeBytes, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatalf("read README.md from repository root: %v", err)
+	}
+	readme := string(readmeBytes)
+	toolSurface := readmeAnchorSection(t, readme, "## Tool surface")
+	progressive := readmeAnchorSection(t, readme, "### Progressive metadata reveal and session projections")
+
+	for _, tool := range []string{"search_tools", "describe_tool", "call_tool", "retrieve_result"} {
+		if !strings.Contains(toolSurface, "`"+tool+"`") {
+			t.Errorf("README tool-surface anchor does not contain %q", tool)
+		}
+	}
+
+	progressiveLower := strings.ToLower(progressive)
+	for _, phrase := range []string{
+		"duplicate reuse",
+		"byte-identical",
+		"already_delivered",
+		"bounded preview",
+		"session-scoped",
+		"execution is never skipped",
+		"reference expires with its retained result",
+	} {
+		if !strings.Contains(progressiveLower, phrase) {
+			t.Errorf("README progressive-metadata anchor does not document %q", phrase)
+		}
+	}
+
+	for _, anchor := range []struct {
+		name    string
+		section string
+	}{
+		{name: "## Tool surface", section: toolSurface},
+		{name: "### Progressive metadata reveal and session projections", section: progressive},
+	} {
+		plain := strings.ToLower(strings.ReplaceAll(anchor.section, "`", ""))
+		for _, forbidden := range []string{"complete upstream result", "complete original calltoolresult"} {
+			if strings.Contains(plain, forbidden) {
+				t.Errorf("README anchor %q contains unqualified promise %q", anchor.name, forbidden)
+			}
+		}
+	}
+}
+
 func readmeAnchorSection(t *testing.T, readme, heading string) string {
 	t.Helper()
 	if strings.Count(readme, heading) != 1 {

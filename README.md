@@ -540,6 +540,7 @@ pages report `total_pages` and reconstruct the retained bytes byte-for-byte.
 The outer `call_tool` envelope contains `server`, `tool_name`, `request_id`,
 `upstream_result`, and, when a projection decision is disclosed, `projection`;
 discovery revision and health fields are not duplicated.
+Duplicate reuse is delivery-only: after execution, a byte-identical repeat of a live result in the same session returns `already_delivered: true`, the bridge-issued handle, and a bounded preview. Execution is never skipped; reuse is session-scoped, and the reference expires with its retained result.
 
 ## Prompt surface
 

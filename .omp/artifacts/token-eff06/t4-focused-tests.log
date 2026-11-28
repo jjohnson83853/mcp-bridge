@@ -1,0 +1,9 @@
+$ go test ./internal/service -run 'TestDuplicate' -count=1
+ok  	github.com/jjohnson83853/mcp-bridge/internal/service	0.214s
+$ go test ./internal/service -count=1
+ok  	github.com/jjohnson83853/mcp-bridge/internal/service	3.803s
+$ go test -race ./internal/service -run 'TestDuplicate|TestExposeSessionIsolation' -count=1
+ok  	github.com/jjohnson83853/mcp-bridge/internal/service	2.649s
+$ go vet ./internal/service
+(no output)
+exit 0

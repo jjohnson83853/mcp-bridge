@@ -164,6 +164,17 @@ func (l *Logger) Log(entry Entry) {
 		countLogOperationViolation()
 	}
 	record, ok := buildEnvelope(entry)
+	if !ok && entry.Event == "result_reused" {
+		// Keep the event's sole byte-count field out of the general field whitelist.
+		totalBytes, valid := entry.Fields["total_bytes"].(int)
+		if valid && totalBytes >= 0 && len(entry.Fields) == 1 {
+			entry.Fields = nil
+			record, ok = buildEnvelope(entry)
+			if ok {
+				record["total_bytes"] = totalBytes
+			}
+		}
+	}
 	if !ok {
 		l.logFailure(entry.Level)
 		return
@@ -357,6 +368,8 @@ func eventMessage(event string) string {
 		return "configuration reload diagnostic"
 	case "result_paged":
 		return "tool result retained for paging"
+	case "result_reused":
+		return "tool result reused"
 	case "result_page_served":
 		return "retained tool result page served"
 	case "result_expired":

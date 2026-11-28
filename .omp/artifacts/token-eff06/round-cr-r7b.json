@@ -1,0 +1,13 @@
+{
+  "candidateId": "token-efficient-tool-responses-ticket06-spec-r7b",
+  "revision": "r7",
+  "reviewerId": "code-reviewer",
+  "verdict": "APPROVE",
+  "findings": [
+    {"id": "L11", "class": "stale-citation", "severity": "LOW"},
+    {"id": "L12", "class": "stale-citation", "severity": "LOW"}
+  ],
+  "sourcePath": ".omp/artifacts/token-eff06/review-cr-r7b-source-9583a0c1-20261128T141430Z.txt",
+  "dispatchName": "ReviewTicket120SpecR7b",
+  "format": "installed"
+}

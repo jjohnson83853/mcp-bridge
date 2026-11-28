@@ -1,0 +1,44 @@
+## Code Review Summary
+
+**Subject mode:** specification — `.scratch/token-efficient-tool-responses/ticket06-spec-r4.md` (issue #120, revision r4, candidate `token-efficient-tool-responses-ticket06-spec-r4`).
+**Pass:** repair (r4 repairs round seq 123 findings M1, L5, L6). Inputs: candidate spec + live anchors (`result_handle.go:180-196`, `bounded_delivery.go:20-60,329-363`, `internal/observe/metrics.go:305-334`), intake rulings, prior r3 review.
+
+**Files Reviewed:** 1 spec (235 lines) + 3 anchor sites
+**Total Issues:** 2
+
+### By Severity
+- CRITICAL: 0 · HIGH: 0 · MEDIUM: 1 · LOW: 1
+
+### Closure (supplied findings)
+- **M1 CLOSED.** R11 now reads "Every **NEW** observability symbol … ticket-01 symbols are exempt", naming T2's `RecordResultsPaged()` (`result_handle.go:188`, symbol at `observe/metrics.go:334`) and T3's `logPagingEvent`; §6 preamble states the same qualification; T2's row carries the exemption. Both cited symbol definitions verified this session — the exemption is factually correct, not merely asserted. H1's counter disposition is untouched (T5 still owns definitions + sole call sites).
+- **L6 CLOSED.** §9 now states the render runs after `store.lookup` releases `s.mu`, with exclusion by `t.resultMu` (`bounded_delivery.go:340` lock, `:356-359` sweep, retrieve `:437`). Wording matches the code; no new hazard claimed.
+- **L5 OPEN** — see finding 1.
+- **Preserved:** F1 (degradation leg, AC1/AD5), F2/L3 (pinned victim predicate in R8/§4/AC8), F4+H2 (sweep-free lookup vs accepted bounded commit sweep, R9/AD6/§7), F5/AD9/AC16, F6–F12, H1, L1 (shared-oracle annotations), L2 (T2-pinned new-handle assertion), L4 (T3 RED restated). R↔AC↔T mapping unchanged; no R/AC/T added or dropped.
+
+### Issues
+**[1][MEDIUM][stale-citation] Prior-revision citation is still self-referential (supplied L5 not repaired)**
+File: spec §1 assembly bullet (line 10)
+ID: L5 (reopened — same invariant failed again)
+Confidence: HIGH
+Issue: the bullet reads "revision delta from r3 (prior path `.scratch/token-efficient-tool-responses/ticket06-spec-r4.md`, prior sha256 `658a306a…`)" — the r4 path paired with r3's digest, i.e. the identical own-path/prior-sha pattern L5 was raised against in r3 (r3 cited `ticket06-spec-r3.md` with r2's sha). The ledger's L5 disposition instead claims the bullet cites `ticket06-spec-r3.md`; the body contradicts that claim, so the closure is documented but not applied. Consequence: the assembly provenance record is false, and the disposition's own oracle ("`verify-revision` re-hashes the cited prior bytes and fails on any mismatch") fails against this text. Secondary: the disposition also says the history bullet pairs r2's path with r2's sha; the history bullet records sha256 values only, no paths.
+Fix: change the cited path to `.scratch/token-efficient-tool-responses/ticket06-spec-r3.md` (keeping sha256 `658a306a…`), or correct the disposition to match the text.
+
+**[2][LOW][stale-citation] `logPagingEvent` call site cited one line early**
+File: spec R11, §6 preamble, §7, §3 evidence ("bounded_delivery.go:52")
+Confidence: HIGH
+Issue: line 52 is `if store.logger != nil {`; the call is line 53. Line 52 resolves but does not contain the claimed text — the taxonomy's one-line-off signature. No semantic consequence (the exemption and the `call_tool` operation literal are otherwise correct).
+Fix: cite `bounded_delivery.go:53`.
+
+### Positive Observations
+- M1's qualification was applied in all three required places (R11, §6 preamble, T2 row) and its factual claims were independently checked, not inherited.
+- L6's replacement names the actual exclusion and its mutator set, and the cited anchors still resolve.
+- r4 changed no contract, AC, task dependency or AD — the delta is genuinely restricted to wording.
+
+### Open Questions
+None.
+
+### Review limits
+Read-only: no `verify-revision`/`spec-lint`/hash recomputation (cannot hash r1–r3 bytes) and no build/test/race runs; the "unchanged section hashes computed by the coordinator" claim is unverified here. Milestone authorization for the ticket-01 R1/AC1 carve-out is absent from this packet — admission prerequisite, not a finding.
+
+### Recommendation
+APPROVE

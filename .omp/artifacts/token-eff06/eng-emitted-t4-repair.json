@@ -1,0 +1,12 @@
+{
+  "i": "Re-implement T4 excluding discovery surfaces per owner scope decision",
+  "context": "{\"instructions\":\"Re-implement T4: remove discovery identity wiring in tools.go, keep call_tool and direct execution wiring, update integration test.\",\"workflowDispatch\":{\"statePath\":\"/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json\",\"schemaVersion\":1,\"projectRoot\":\"/home/opencode/projects/default/mcp-bridge\",\"feature\":\"token-efficient-tool-responses-ticket06-r7\",\"revision\":\"r7\",\"requests\":[{\"name\":\"ImplementTicket120T4Repair\",\"taskId\":\"T4\",\"agent\":\"engineer\",\"effects\":{\"kind\":\"write\",\"paths\":[\"internal/service/tools.go\",\"internal/service/direct_execution.go\",\"internal/service/result_paging_integration_test.go\"]}}]}}",
+  "tasks": [
+    {
+      "name": "ImplementTicket120T4Repair",
+      "agent": "engineer",
+      "task": "# Target\nImplement T4 repair: exclude bridge-generated discovery surfaces (search_tools, describe_tool, expose_tools) from duplicate reuse.\nKeep duplicate reuse for call_tool and direct execution.\n\n# Exact Changes\n1. In internal/service/tools.go:\n   - In searchTools: delete the invocationIdentityForResult check/call; always return t.boundedCallToolResult(req, result, \"\").\n   - In describeTool: delete the invocationIdentityForResult check/call; always return t.boundedCallToolResult(req, result, \"\").\n   - In exposeTools: delete the invocationIdentityForResult check/call; always return t.boundedCallToolResult(req, result, \"\").\n   - Keep invocationIdentityForResult and its wiring in callTool.\n2. In internal/service/result_paging_integration_test.go:\n   - Update or replace TestDuplicateBridgeGeneratedSurfaceReuse: assert that repeated discovery calls (search_tools, describe_tool, expose_tools) in the same session ALWAYS deliver the full payload (e.g. catalog_revision present, results present, already_delivered NOT present).\n\n# Verification\nRun:\n- go test ./internal/service -run 'TestDuplicate' -count=1\n- go vet ./internal/service\n- write .omp/artifacts/token-eff06/receipt_T4.json and validate with node ~/.omp/agent/workflow-policy/receipt-validator.mjs check-receipt .omp/artifacts/token-eff06/receipt_T4.json T4\n",
+      "solutionSpace": "surgical removal of discovery identity wiring in tools.go and integration test update"
+    }
+  ]
+}

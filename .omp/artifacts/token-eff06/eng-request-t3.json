@@ -1,0 +1,23 @@
+{
+  "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "token-efficient-tool-responses-ticket06-r7",
+  "revision": "r7",
+  "requests": [
+    {
+      "name": "ImplementTicket120T3",
+      "taskId": "T3",
+      "agent": "engineer",
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/service/bounded_delivery.go",
+          "internal/service/bounded_delivery_test.go",
+          "internal/service/field_projection_surface_test.go",
+          "internal/service/retrieve_result_test.go"
+        ]
+      }
+    }
+  ]
+}

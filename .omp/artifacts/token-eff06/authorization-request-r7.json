@@ -1,0 +1,16 @@
+{
+  "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/owner-authorization-r7-20261128T141800Z.txt",
+    "sha256": "f320b604bb341dbe14a2d65526f0206008f503ef249d3a15ce0f26a45a7fff68"
+  },
+  "branchId": "token-efficient-tool-responses-ticket06-r7-b1",
+  "locator": "Owner answer to milestone authorization form: auth=implement",
+  "recordedAt": "2026-11-28T14:18:00Z",
+  "taskIds": [
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5"
+  ]
+}

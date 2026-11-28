@@ -1,0 +1,8 @@
+{
+  "task_id": "T5",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/token-eff06/receipt_T5.json",
+  "telemetry_ref": null,
+  "summary": "T5 observability implemented: reuse hit/miss and small-retention counters, result_reused event, seam emission and tests; focused GREEN, observe package and service package (rerun) exit 0, vet exit 0.",
+  "error_code": null
+}

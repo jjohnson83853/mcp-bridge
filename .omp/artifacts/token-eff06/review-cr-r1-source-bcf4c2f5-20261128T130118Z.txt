@@ -1,0 +1,59 @@
+## Code Review Summary — specification mode, initial pass (r1 bootstrap)
+
+Candidate: `.scratch/token-efficient-tool-responses/ticket06-spec-r1.md`. Files reviewed: 1 spec + 12 live anchors (`bounded_delivery.go`, `result_handle.go`, `tools.go`, `direct_execution.go`, `config/bounds.go`, `config/validate_edge_test.go`, `observe/metrics.go`, `observe/log_test.go`, ticket‑01 spec). Issues: 2 HIGH, 4 MEDIUM, 6 LOW.
+
+### Issues
+
+**[HIGH][contract-contradiction] Duplicate preview cannot satisfy AC1 at a legal config**
+File: `internal/service/bounded_delivery.go:214-228`; `internal/config/validate_edge_test.go:283,330`
+Confidence: HIGH
+Issue: `preview_ceiling_bytes=728` is accepted today (maximal preview 722 + 6 headroom; `max_upstream_code_bytes` 512). §4's duplicate metadata adds `already_delivered` (~25 B), so the max-width base becomes 747 ≥ 728 and `boundedResultPrefix` returns `""`. AC1's "non-empty, proper-prefix Content" is then unsatisfiable (the envelope itself still fits). R12/AC13 forbid changing feasibility or `TestConfigEnvelopeFeasibility`; §9 merely defers this to the reviewer.
+Fix: give the duplicate envelope its own sizing rule using the entry-pinned *actual* `upstreamCode` width (no 512 max pad) and name that rule in AC1; or extend feasibility (amending ticket‑01 AC23/AC28 and config tests, owner-authorized).
+
+**[HIGH][retention-regression] Small-result retention can evict ticket‑01 large entries**
+File: `internal/service/result_handle.go:139-146`; `internal/config/bounds.go:230`; spec §4 step 2
+Confidence: HIGH
+Issue: every identity-bearing under-ceiling *miss* still commits, so ordinary distinct calls — and any bridge-generated payload whose bytes vary per call, which §3 wrongly labels "safe by construction" because it ignores the commit — consume the shared 16-slot FIFO. A valid large handle is then evicted long before `HandleTTL`, returning `result_evicted` where ticket‑01 served pages. AD3 records the risk but supplies no mitigation or explicit acceptability ruling, which W09E requires.
+Fix: internal small-entry sub-budget/protected eviction order (small commits never evict over-ceiling entries while a small slot is free) plus an oracle that large entries survive small churn; or record explicit owner acceptance.
+
+**[MEDIUM][task-ledger] T2/T3 cannot reach GREEN**
+File: spec §6 T2, T3
+Confidence: HIGH
+Issue: a required `commit(..., identity)` parameter breaks `bounded_delivery.go:46`, which T2 is forbidden to edit; likewise `boundedCallToolResult`/`deliverBoundedResult` signature changes break `tools.go:544,696,834,1128-1130` and `direct_execution.go:83,85` (T4-owned). Both tasks' package-wide `go test` validation fails on compile, for reasons outside their file grants.
+Fix: make the identity parameter variadic (`identity ...*resultInvocationIdentity`) like `projection`, or add `commitWithIdentity` and keep `commit` as a nil-identity wrapper; otherwise land T2+T3+T4 call sites atomically.
+
+**[MEDIUM][performance] `lookupIdentity` sweeps the whole store on the hot path**
+File: spec §4, R9; `internal/service/result_handle.go:205,377`
+Confidence: HIGH
+Issue: `sweepLocked` runs for every session-ful under-ceiling invocation, and `commit` sweeps again on each miss, all under `t.resultMu` (serializing deliveries). §7's "reuse adds O(SHA-256) per invocation" is therefore false.
+Fix: clock-check only the candidate entry (`entry.live && now < entry.expiresAt`) and leave reclamation to `commit`/the inbound sweep; restate R9's "after expiry sweep" accordingly.
+
+**[MEDIUM][identity] Projection decision is outside identity, so disclosure can describe another request**
+File: `internal/service/tools.go:1643,1662`; spec §4
+Confidence: HIGH
+Issue: skipped/rejected/full-requested decisions leave result bytes unchanged but are disclosed (`Entry`/`Reason`), and identity omits the `projection` request. A plain repeat can therefore match an entry carrying a projection disclosure (and vice versa), while ticket‑01 previews disclose the *current* decision.
+Fix: add canonical projection bytes as a sixth identity component (amend R7/AD1), or skip reuse when a decision is disclosed, or pass the current decision to `renderDuplicateReference` with an AC.
+
+**[MEDIUM][oracle-defect] AC3's store leg is false as written**
+File: spec AC3/§4
+Confidence: HIGH
+Issue: each commit keys its own result bytes, so after committing two different results, `lookupIdentity` for the second returns the second entry, not nil.
+Fix: assert pre-commit lookup of the changed-result key is nil, and post-commit each key resolves to its own live entry.
+
+### Open Questions / Low severity
+- LOW: no AC covers duplicate reuse on `search_tools`/`describe_tool`/`expose_tools` although R7/AD7/T4 require it; add an AC or drop the surfaces.
+- LOW: R7 orders args before revision; AD1 pins revision before args — make AD1 the sole normative encoding.
+- LOW: §7/T5 leave `<surface operation>` undefined; ticket‑01 logs `result_paged` as `"call_tool"` (`bounded_delivery.go:52`). Pin a value or add a seam parameter.
+- LOW: AC1's `total_bytes == measured envelope length` is ambiguous; pin it to `len(retained payload)`.
+- LOW: AC13 says "seven" bullet‑7 themes; six are listed. Its pass-through oracle runs with a nil identity, bypassing the new under-ceiling path — add an identity-bearing first-delivery subtest.
+- LOW: AC8/AC9 must pin that aggregate is consumed by *foreign* namespaces, else `commit` evicts its own entries and succeeds instead of refusing.
+
+### Positive
+- Identity excluding `request_id` plus the golden oracle genuinely defeats envelope-byte implementation.
+- Delivery-fidelity invariant and AC9 correctly protect ticket‑01 terminals; non-nesting/AC6 stats invariance and epoch/session exclusion are precise.
+
+### Review limits
+No commands or tests were run (assignment: no mutating runs); findings are static. Spec lint was not rerun. Milestone authorization for the ticket‑01 R1/AC1 amendment is absent from the packet and was not verified.
+
+### Recommendation
+REQUEST CHANGES

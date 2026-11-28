@@ -1,0 +1,11 @@
+$ go test ./internal/observe -run TestLogLabelEnumeration -count=1
+ok  	github.com/jjohnson83853/mcp-bridge/internal/observe
+$ go test ./internal/service -run TestReuseMetricsAndLogEvent -count=1
+ok  	github.com/jjohnson83853/mcp-bridge/internal/service
+$ go test ./internal/observe -count=1
+ok  	github.com/jjohnson83853/mcp-bridge/internal/observe
+$ go test ./internal/service -count=1   # second run; first run hit the pre-existing TestExposeSessionIsolation flake
+ok  	github.com/jjohnson83853/mcp-bridge/internal/service	4.912s
+$ go vet ./internal/service ./internal/observe
+(no output)
+exit 0
