@@ -1,0 +1,26 @@
+{
+  "task_id": "T2",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/ticket174/receipt_T2.json",
+  "telemetry_ref": null,
+  "summary": "T2: page/retrieval envelope relocated to Meta[mcp-bridge/paging] with structuredContent left unset; wire _meta captured and propagated by the paging decoders; page-envelope reads migrated to pagingMeta under the AD12 class rule; retainedResultEnvelopeFits now measures the relocated envelope (AD10/AC9) with shipped defaults unchanged. Both requested package commands exit 0.",
+  "error_code": null,
+  "evidence": [
+    {
+      "command": "go test ./internal/service/ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok  \tgithub.com/jjohnson83853/mcp-bridge/internal/service\t3.772s"
+    },
+    {
+      "command": "go test ./internal/config/ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok  \tgithub.com/jjohnson83853/mcp-bridge/internal/config\t0.144s"
+    }
+  ],
+  "decisions": [
+    "AD12-t2-paging-envelope-read-migration"
+  ],
+  "unrun": []
+}

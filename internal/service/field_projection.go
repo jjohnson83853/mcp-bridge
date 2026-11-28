@@ -21,6 +21,7 @@ type projectionDecision struct {
 	Mode    string
 	Fields  []string
 	Reason  string
+	Mutated bool
 }
 
 const (

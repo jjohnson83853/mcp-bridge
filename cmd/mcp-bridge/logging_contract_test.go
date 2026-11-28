@@ -752,8 +752,9 @@ func TestLoggingContractR8EventMessagesOperationsAndSchemaVersion(t *testing.T) 
 		"result_namespace_retired":           "result retention namespace retired",
 		"result_entropy_unavailable":         "result handle entropy unavailable",
 		"result_epoch_unresolved":            "result retention epoch unavailable",
+		"structured_content_substituted":     "bounded structured content substituted",
 		"log_vocabulary_violation":           "log vocabulary violation",
-	}
+}
 	eventOperations := map[string]string{
 		"http_complete":                      "request",
 		"mcp_complete":                       "call_tool",
@@ -791,10 +792,12 @@ func TestLoggingContractR8EventMessagesOperationsAndSchemaVersion(t *testing.T) 
 		"result_namespace_retired":           "call_tool",
 		"result_entropy_unavailable":         "call_tool",
 		"result_epoch_unresolved":            "call_tool",
+		"structured_content_substituted":     "call_tool",
 		"log_vocabulary_violation":           "logging",
 	}
-	if len(eventMessages) != 37 || len(eventOperations) != len(eventMessages) {
-		t.Fatalf("event contract has %d messages and %d operation pins; want 37 each", len(eventMessages), len(eventOperations))
+	if len(eventMessages) != 38 || len(eventOperations) != len(eventMessages) {
+		t.Fatalf("event contract has %d messages and %d operation pins; want 38 each", len(eventMessages), len(eventOperations))
+
 	}
 	var output bytes.Buffer
 	logger := observe.NewLogger(&output, &output)

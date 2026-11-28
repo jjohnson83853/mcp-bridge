@@ -83,13 +83,14 @@ func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*
 	identity := e.surface.invocationIdentityForResult(
 		e.request, e.binding.ServerID, e.binding.RawName, e.assembly.CatalogRevision(), args, upstream, projectionDecisionValue,
 	)
+	contract := outputSchemaContract(e.binding.ServerID, e.binding.RawName, e.binding.Def.OutputSchema)
 	if identity != nil {
-		return e.surface.boundedCallToolResultWithIdentity(e.request, result, upstreamCode, identity), nil
+		return e.surface.boundedCallToolResultWithIdentity(e.request, result, upstreamCode, identity, contract), nil
 	}
 	if projectionDecisionDisclosed(projectionDecisionValue) {
-		return e.surface.boundedCallToolResult(e.request, result, upstreamCode, projectionDecisionValue), nil
+		return e.surface.boundedCallToolResult(e.request, result, upstreamCode, contract, projectionDecisionValue), nil
 	}
-	return e.surface.boundedCallToolResult(e.request, result, upstreamCode), nil
+	return e.surface.boundedCallToolResult(e.request, result, upstreamCode, contract), nil
 }
 func directUpstreamCode(structured any) string {
 	content, ok := structured.(map[string]any)
@@ -120,11 +121,13 @@ func applyDirectProjection(result *mcp.CallToolResult, server, tool string, rawA
 	if collision && decision.Applied {
 		decision = projectionFailure(decision, projectionReasonDisclosureKeyCollision)
 	} else if decision.Applied {
+		decision.Mutated = true
 		*result = candidate
 	}
 	if projectionDecisionDisclosed(decision) && !collision {
 		switch structured := result.StructuredContent.(type) {
 		case nil:
+			decision.Mutated = true
 			result.StructuredContent = projectionDisclosure(decision)
 		case map[string]any:
 			if structured != nil {
@@ -133,6 +136,7 @@ func applyDirectProjection(result *mcp.CallToolResult, server, tool string, rawA
 					updated[key] = value
 				}
 				updated[directProjectionMember] = projectionDisclosure(decision)
+				decision.Mutated = true
 				result.StructuredContent = updated
 			}
 		}

@@ -30,7 +30,7 @@ func (failedResultEntropy) Read([]byte) (int, error) { return 0, errors.New("ent
 func resultStoreBounds() config.RetainedResultBounds {
 	return config.RetainedResultBounds{
 		DeliveryCeilingBytes:   512,
-		PreviewCeilingBytes:    128,
+		PreviewCeilingBytes:    324,
 		MaxRetainedResultBytes: 256,
 		MaxBytesPerNamespace:   4096,
 		MaxEntriesPerNamespace: 4,
@@ -58,7 +58,7 @@ func ownerIs(owner resultNamespace) resultOwnerResolver {
 
 func commitResult(t *testing.T, store *resultStore, owner resultNamespace, resolver resultOwnerResolver, payload string) resultCommit {
 	t.Helper()
-	result := store.commit(owner, resolver, []byte(payload), "", false)
+	result := store.commit(owner, resolver, []byte(payload), "", false, nil, emptyContract())
 	if result.retention != "" {
 		t.Fatalf("commit failed with %q", result.retention)
 	}
@@ -118,7 +118,7 @@ func TestHandleOwnerEpochBinding(t *testing.T) {
 		}
 	}
 	failed := newTestResultStore(bounds, &now, failedResultEntropy{})
-	if got := failed.commit(owner, ownerIs(owner), []byte(`{"same":true}`), "", false); got.retention != "result_entropy_unavailable" || got.handle != "" {
+	if got := failed.commit(owner, ownerIs(owner), []byte(`{"same":true}`), "", false, nil, emptyContract()); got.retention != "result_entropy_unavailable" || got.handle != "" {
 		t.Fatalf("entropy failure = %#v; want result_entropy_unavailable without a handle", got)
 	}
 }
@@ -163,7 +163,7 @@ func TestRetentionBounded(t *testing.T) {
 	if got := store.lookup(third.handle, owner, ownerIs(owner), 1); got.code != "" {
 		t.Fatalf("third entry lookup = %q; want retained", got.code)
 	}
-	tooLarge := store.commit(owner, ownerIs(owner), []byte(strings.Repeat("z", 101)), "", false)
+	tooLarge := store.commit(owner, ownerIs(owner), []byte(strings.Repeat("z", 101)), "", false, nil, emptyContract())
 	if tooLarge.retention != "result_capacity_exceeded" || tooLarge.handle != "" {
 		t.Fatalf("over-cap commit = %#v; want result_capacity_exceeded", tooLarge)
 	}
@@ -208,7 +208,7 @@ func TestRetiredNamespaceTombstone(t *testing.T) {
 	if got := store.lookup(committed.handle, owner, absentOwner, 1); got.code != "invalid_handle" {
 		t.Fatalf("retired handle lookup = %q; want invalid_handle", got.code)
 	}
-	late := store.commit(owner, absentOwner, []byte(strings.Repeat("n", 64)), "", false)
+	late := store.commit(owner, absentOwner, []byte(strings.Repeat("n", 64)), "", false, nil, emptyContract())
 	if late.retention != "result_namespace_retired" || late.handle != "" || store.stats().aggregateBytes != retired.aggregateBytes {
 		t.Fatalf("post-retirement commit = %#v, stats=%#v", late, store.stats())
 	}
@@ -301,7 +301,7 @@ func TestRetirementAdmissionUnconditional(t *testing.T) {
 		t.Fatalf("retirement was not funded by own releases: before=%d after=%#v", before, after)
 	}
 	absentOwner := func(resultNamespace) (resultNamespace, bool) { return resultNamespace{}, false }
-	late := store.commit(retiring, absentOwner, []byte(strings.Repeat("c", 64)), "", false)
+	late := store.commit(retiring, absentOwner, []byte(strings.Repeat("c", 64)), "", false, nil, emptyContract())
 	if late.retention != "result_namespace_retired" || late.handle != "" || store.stats().aggregateBytes != after.aggregateBytes {
 		t.Fatalf("late commit after retirement = %#v; stats=%#v", late, store.stats())
 	}
@@ -374,7 +374,7 @@ func TestDuplicateIdentityMatchAndMiss(t *testing.T) {
 		arguments:       []byte(`{"path":"/tmp/data"}`),
 		result:          []byte(`{"text":"first"}`),
 	}
-	committed := store.commitWithIdentity(owner, ownerIs(owner), []byte("retained payload"), "", false, identity)
+	committed := store.commitWithIdentity(owner, ownerIs(owner), []byte("retained payload"), "", false, identity, nil, emptyContract())
 	if committed.retention != "" || committed.handle == "" {
 		t.Fatalf("identity commit = %#v; want a retained handle", committed)
 	}
@@ -404,7 +404,7 @@ func TestDuplicateIdentityMatchAndMiss(t *testing.T) {
 		toolName: "publisher",
 		result:   []byte("publisher result"),
 	}
-	if result := store.commitWithIdentity(publisher, ownerIs(publisher), []byte("publisher"), "", false, publisherIdentity); result.retention != "" {
+	if result := store.commitWithIdentity(publisher, ownerIs(publisher), []byte("publisher"), "", false, publisherIdentity, nil, emptyContract()); result.retention != "" {
 		t.Fatalf("publisher commit = %#v; want success", result)
 	}
 	if got := store.lookupIdentity(publisher, ownerIs(publisher), publisherIdentity); got != nil {
@@ -431,7 +431,7 @@ func TestDuplicateIdentityMatchAndMiss(t *testing.T) {
 		t.Fatalf("expired identity lookup mutated store: live=%t markers=%d", entry.live, len(store.namespaces[owner].markers))
 	}
 
-	replacement := store.commitWithIdentity(owner, ownerIs(owner), []byte("fresh payload"), "", false, identity)
+	replacement := store.commitWithIdentity(owner, ownerIs(owner), []byte("fresh payload"), "", false, identity, nil, emptyContract())
 	if replacement.retention != "" || replacement.handle == "" || replacement.handle == committed.handle {
 		t.Fatalf("post-expiry commit = %#v; want a fresh handle", replacement)
 	}
@@ -468,7 +468,7 @@ func TestDuplicateChangedResultDeliversFreshStore(t *testing.T) {
 	if got := store.lookupIdentity(owner, ownerIs(owner), identityB); got != nil {
 		t.Fatalf("changed-result pre-commit lookup = %p; want nil", got)
 	}
-	first := store.commitWithIdentity(owner, ownerIs(owner), []byte("result one"), "", false, identityA)
+	first := store.commitWithIdentity(owner, ownerIs(owner), []byte("result one"), "", false, identityA, nil, emptyContract())
 	if first.retention != "" {
 		t.Fatalf("first commit = %#v; want success", first)
 	}
@@ -476,7 +476,7 @@ func TestDuplicateChangedResultDeliversFreshStore(t *testing.T) {
 	if got := store.lookupIdentity(owner, ownerIs(owner), identityB); got != nil {
 		t.Fatalf("changed-result lookup before its commit = %p; want nil", got)
 	}
-	second := store.commitWithIdentity(owner, ownerIs(owner), []byte("result two"), "", false, identityB)
+	second := store.commitWithIdentity(owner, ownerIs(owner), []byte("result two"), "", false, identityB, nil, emptyContract())
 	if second.retention != "" {
 		t.Fatalf("second commit = %#v; want success", second)
 	}
@@ -504,14 +504,14 @@ func TestDuplicateEpochBumpIsolationStore(t *testing.T) {
 		arguments:       []byte(`{"path":"/tmp/data"}`),
 		result:          []byte(`{"text":"same result"}`),
 	}
-	oldCommit := store.commitWithIdentity(oldOwner, ownerIs(oldOwner), []byte("old epoch"), "", false, identity)
+	oldCommit := store.commitWithIdentity(oldOwner, ownerIs(oldOwner), []byte("old epoch"), "", false, identity, nil, emptyContract())
 	if oldCommit.retention != "" {
 		t.Fatalf("old epoch commit = %#v; want success", oldCommit)
 	}
 	if got := store.lookupIdentity(newOwner, ownerIs(newOwner), identity); got != nil {
 		t.Fatalf("new epoch lookup before commit = %p; want nil", got)
 	}
-	newCommit := store.commitWithIdentity(newOwner, ownerIs(newOwner), []byte("new epoch"), "", false, identity)
+	newCommit := store.commitWithIdentity(newOwner, ownerIs(newOwner), []byte("new epoch"), "", false, identity, nil, emptyContract())
 	if newCommit.retention != "" {
 		t.Fatalf("new epoch commit = %#v; want success", newCommit)
 	}
@@ -550,7 +550,7 @@ func TestSmallResultRetainedForReuse(t *testing.T) {
 
 	accountingStore := newTestResultStore(bounds, &now, &sequenceResultEntropy{})
 	beforeAccounting := accountingStore.stats()
-	accountingCommit := accountingStore.commitWithIdentity(owner, ownerIs(owner), []byte("small"), "", false, newIdentity(1))
+	accountingCommit := accountingStore.commitWithIdentity(owner, ownerIs(owner), []byte("small"), "", false, newIdentity(1), nil, emptyContract())
 	if accountingCommit.retention != "" {
 		t.Fatalf("small accounting commit = %#v; want success", accountingCommit)
 	}
@@ -572,26 +572,26 @@ func TestSmallResultRetainedForReuse(t *testing.T) {
 	for i := range 16 {
 		if i == 1 || i == 3 {
 			identity := newIdentity(byte(i + 2))
-			committed := entryStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("s", 100)), "", false, identity)
+			committed := entryStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("s", 100)), "", false, identity, nil, emptyContract())
 			if committed.retention != "" {
 				t.Fatalf("small fixture %d commit = %#v; want success", i, committed)
 			}
 			smallEntries = append(smallEntries, retainedFixture{handle: committed.handle, identity: identity})
 			continue
 		}
-		committed := entryStore.commit(owner, ownerIs(owner), []byte(strings.Repeat("l", 101)), "", false)
+		committed := entryStore.commit(owner, ownerIs(owner), []byte(strings.Repeat("l", 101)), "", false, nil, emptyContract())
 		if committed.retention != "" {
 			t.Fatalf("large fixture %d commit = %#v; want success", i, committed)
 		}
 		largeEntries = append(largeEntries, retainedFixture{handle: committed.handle})
 	}
 	otherOwner := sessionResultNamespace("session-b", "epoch-1")
-	otherCommit := entryStore.commit(otherOwner, ownerIs(otherOwner), []byte(strings.Repeat("o", 101)), "", false)
+	otherCommit := entryStore.commit(otherOwner, ownerIs(otherOwner), []byte(strings.Repeat("o", 101)), "", false, nil, emptyContract())
 	if otherCommit.retention != "" {
 		t.Fatalf("other namespace commit = %#v; want success", otherCommit)
 	}
 	newSmallIdentity := newIdentity(4)
-	newSmall := entryStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("n", 100)), "", false, newSmallIdentity)
+	newSmall := entryStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("n", 100)), "", false, newSmallIdentity, nil, emptyContract())
 	if newSmall.retention != "" {
 		t.Fatalf("small cap commit = %#v; want success", newSmall)
 	}
@@ -616,13 +616,13 @@ func TestSmallResultRetainedForReuse(t *testing.T) {
 	fallbackStore := newTestResultStore(bounds, &now, &sequenceResultEntropy{})
 	var fallbackEntries []string
 	for i := range 16 {
-		committed := fallbackStore.commit(owner, ownerIs(owner), []byte(strings.Repeat("f", 101)), "", false)
+		committed := fallbackStore.commit(owner, ownerIs(owner), []byte(strings.Repeat("f", 101)), "", false, nil, emptyContract())
 		if committed.retention != "" {
 			t.Fatalf("fallback fixture %d commit = %#v; want success", i, committed)
 		}
 		fallbackEntries = append(fallbackEntries, committed.handle)
 	}
-	fallbackCommit := fallbackStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("x", 100)), "", false, newIdentity(5))
+	fallbackCommit := fallbackStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("x", 100)), "", false, newIdentity(5), nil, emptyContract())
 	if fallbackCommit.retention != "" {
 		t.Fatalf("no-small-victim commit = %#v; want success", fallbackCommit)
 	}
@@ -635,19 +635,19 @@ func TestSmallResultRetainedForReuse(t *testing.T) {
 
 	largeCommitStore := newTestResultStore(bounds, &now, &sequenceResultEntropy{})
 	firstSmallIdentity := newIdentity(6)
-	firstSmall := largeCommitStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("s", 100)), "", false, firstSmallIdentity)
+	firstSmall := largeCommitStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("s", 100)), "", false, firstSmallIdentity, nil, emptyContract())
 	if firstSmall.retention != "" {
 		t.Fatalf("large-commit first small = %#v; want success", firstSmall)
 	}
 	var largeCommitFixtures []string
 	for i := 1; i < 16; i++ {
-		committed := largeCommitStore.commit(owner, ownerIs(owner), []byte(strings.Repeat("l", 101)), "", false)
+		committed := largeCommitStore.commit(owner, ownerIs(owner), []byte(strings.Repeat("l", 101)), "", false, nil, emptyContract())
 		if committed.retention != "" {
 			t.Fatalf("large-commit fixture %d = %#v; want success", i, committed)
 		}
 		largeCommitFixtures = append(largeCommitFixtures, committed.handle)
 	}
-	largeCommit := largeCommitStore.commit(owner, ownerIs(owner), []byte(strings.Repeat("z", 101)), "", false)
+	largeCommit := largeCommitStore.commit(owner, ownerIs(owner), []byte(strings.Repeat("z", 101)), "", false, nil, emptyContract())
 	if largeCommit.retention != "" {
 		t.Fatalf("large commit = %#v; want success", largeCommit)
 	}
@@ -671,20 +671,20 @@ func TestSmallResultRetainedForReuse(t *testing.T) {
 	for i := range 16 {
 		if i == 1 || i == 3 {
 			identity := newIdentity(byte(i + 10))
-			committed := aggregateStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("s", 100)), "", false, identity)
+			committed := aggregateStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("s", 100)), "", false, identity, nil, emptyContract())
 			if committed.retention != "" {
 				t.Fatalf("aggregate small fixture %d = %#v; want success", i, committed)
 			}
 			aggregateSmall = append(aggregateSmall, retainedFixture{handle: committed.handle, identity: identity})
 			continue
 		}
-		committed := aggregateStore.commit(owner, ownerIs(owner), []byte(strings.Repeat("l", 101)), "", false)
+		committed := aggregateStore.commit(owner, ownerIs(owner), []byte(strings.Repeat("l", 101)), "", false, nil, emptyContract())
 		if committed.retention != "" {
 			t.Fatalf("aggregate large fixture %d = %#v; want success", i, committed)
 		}
 		aggregateLarge = append(aggregateLarge, committed.handle)
 	}
-	aggregateCommit := aggregateStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("n", 100)), "", false, newIdentity(20))
+	aggregateCommit := aggregateStore.commitWithIdentity(owner, ownerIs(owner), []byte(strings.Repeat("n", 100)), "", false, newIdentity(20), nil, emptyContract())
 	if aggregateCommit.retention != "" {
 		t.Fatalf("aggregate small commit = %#v; want success", aggregateCommit)
 	}
@@ -701,5 +701,36 @@ func TestSmallResultRetainedForReuse(t *testing.T) {
 	}
 	if got := aggregateStore.stats().aggregateBytes; got > aggregateBounds.MaxBytesAggregate {
 		t.Fatalf("aggregate after protected eviction = %d; limit %d", got, aggregateBounds.MaxBytesAggregate)
+	}
+}
+
+func TestCommitPersistsReferenceAndSkipsMutatedCapture(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	store := newTestResultStore(resultStoreBounds(), &now, &sequenceResultEntropy{})
+	owner := publisherResultNamespace()
+	reference := map[string]any{"relative_path": "./fixture", "content": "contents"}
+	contract := outputSchemaContract("fixture-server", "fixture-tool", json.RawMessage(`{"required":["relative_path","content"]}`))
+
+	committed := store.commit(owner, ownerIs(owner), []byte("verbatim payload"), "", false, reference, contract)
+	if committed.handle == "" || committed.retention != "" {
+		t.Fatalf("reference commit = %#v", committed)
+	}
+	entry := store.entries[committed.handle]
+	stored, ok := entry.reference.(map[string]any)
+	if !ok || stored["relative_path"] != reference["relative_path"] || stored["content"] != reference["content"] {
+		t.Fatalf("stored reference = %#v", entry.reference)
+	}
+	if entry.contract.server != "fixture-server" || entry.contract.tool != "fixture-tool" || len(entry.contract.requiredProperties) != 2 || entry.contract.requiredProperties[0] != "relative_path" || entry.contract.requiredProperties[1] != "content" {
+		t.Fatalf("stored schema contract = %#v", entry.contract)
+	}
+
+	mutated := projectionDecision{Mutated: true}
+	mutatedCommit := store.commit(owner, ownerIs(owner), []byte("mutated payload"), "", false, reference, contract, mutated)
+	if mutatedCommit.handle == "" || mutatedCommit.retention != "" {
+		t.Fatalf("mutated reference commit = %#v", mutatedCommit)
+	}
+	mutatedEntry := store.entries[mutatedCommit.handle]
+	if mutatedEntry.reference != nil || mutatedEntry.projection == nil || !mutatedEntry.projection.Mutated {
+		t.Fatalf("mutated reference capture was retained: %#v", mutatedEntry)
 	}
 }

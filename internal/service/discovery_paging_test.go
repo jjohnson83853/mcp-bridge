@@ -43,7 +43,7 @@ func newPagingTestObservation(t *testing.T, surfaceName string, logger *observe.
 		arguments := fmt.Sprintf(`{"tool_name":"alpha__old","catalog_revision":%q,"arguments":{}}`, assembly.CatalogRevision())
 		response := harness.send(t, http.MethodPost, sessionID, pagingToolCallBody(catalog.ToolCallTool, arguments), nil)
 		result := decodePagingToolResult(t, response)
-		metadata := structuredResult(result)
+		metadata := pagingMeta(result)
 		handle, _ := metadata["handle"].(string)
 		store := harness.surface.results
 		store.mu.Lock()
@@ -163,7 +163,22 @@ func decodePagingToolResult(t *testing.T, response progressiveHTTPResponse) *mcp
 		}
 		content[index] = &mcp.TextContent{Text: block.Text}
 	}
-	return &mcp.CallToolResult{Content: content, StructuredContent: wire.StructuredContent, IsError: wire.IsError}
+	var meta mcp.Meta
+	if len(wire.Meta) != 0 {
+		if err := json.Unmarshal(wire.Meta, &meta); err != nil {
+			t.Fatalf("decode tool result _meta: %v", err)
+		}
+	}
+	var structuredContent any
+	if wire.StructuredContent != nil {
+		structuredContent = wire.StructuredContent
+	}
+	return &mcp.CallToolResult{
+		Content:           content,
+		StructuredContent: structuredContent,
+		Meta:              meta,
+		IsError:           wire.IsError,
+	}
 }
 
 func pagingTextResultGolden(payload string) string {
@@ -184,7 +199,7 @@ func TestPagingAllSurfaces(t *testing.T) {
 			if preview == nil || golden == "" {
 				t.Fatalf("paging fixture returned result=%#v and golden length=%d", preview, len(golden))
 			}
-			metadata := structuredResult(preview)
+			metadata := pagingMeta(preview)
 			wantUpstreamCode := surfaceName == "call_tool" || surfaceName == "direct_invocation"
 			if preview.IsError != wantUpstreamCode || metadata["is_error"] != wantUpstreamCode || metadata["paging_required"] != true || metadata["total_bytes"] != float64(len(golden)) {
 				t.Fatalf("preview = isError:%v metadata:%#v; golden bytes=%d", preview.IsError, metadata, len(golden))
@@ -217,7 +232,8 @@ func TestPagingAllSurfaces(t *testing.T) {
 			totalPages := 0
 			for page := 1; ; page++ {
 				result := retrievePagingTestPage(t, harness, sessionID, handle, page)
-				pageMetadata := structuredResult(result)
+				assertPagingStructuredContentAbsent(t, result)
+				pageMetadata := pagingMeta(result)
 				if pageMetadata["page"] != float64(page) {
 					t.Fatalf("page %d metadata = %#v", page, pageMetadata)
 				}

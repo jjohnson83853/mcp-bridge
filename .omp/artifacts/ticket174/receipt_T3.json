@@ -1,0 +1,35 @@
+{
+  "task_id": "T3",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/ticket174/receipt_T3.json",
+  "telemetry_ref": null,
+  "summary": "T3: one warn event structured_content_substituted plus three whitelisted Fields (frame_kind, missing_properties with 32-entry cap and 64-byte rune-boundary truncation, omission_reason per AD8); counter bridge_structured_content_substitutions_total as *prometheus.CounterVec* with exactly one bounded label frame_kind per spec sec.7 (dispatch prompt had said omission_reason; corrected to the specification, which is authoritative); vocabulary pins, documented union and docs rows updated (AD13 census pin 133->136, event count 37->38).",
+  "error_code": null,
+  "evidence": [
+    {
+      "command": "go test ./internal/observe/ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok  \tgithub.com/jjohnson83853/mcp-bridge/internal/observe\t0.214s"
+    },
+    {
+      "command": "go test ./cmd/mcp-bridge/ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok  \tgithub.com/jjohnson83853/mcp-bridge/cmd/mcp-bridge\t10.381s"
+    },
+    {
+      "command": "go test ./internal/service/ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok  \tgithub.com/jjohnson83853/mcp-bridge/internal/service\t5.079s"
+    }
+  ],
+  "decisions": [
+    "AD13-t3-envelope-field-census-pin"
+  ],
+  "unrun": [],
+  "notes": [
+    "Earlier cmd/mcp-bridge failures in TestPromptPassThroughCT07 and TestChatGPTOAuthAndActionDiscoveryWire were a concurrency artifact: the coordinator's backgrounded run of the same package overlapped the engineer's run and both spawn test servers. Serial re-runs of the full package and of both named tests exit 0."
+  ]
+}

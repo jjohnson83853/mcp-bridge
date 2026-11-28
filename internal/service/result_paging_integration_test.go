@@ -123,7 +123,7 @@ func assertReadmeInventoryAndPromise(t *testing.T, heading, section string) {
 func TestRetainedResultPagingExpiryMidSequence(t *testing.T) {
 	harness, sessionID, upstream, now, handleTTL, assembly := newCountedPagingHarness(t)
 	preview := invokeCountedCallTool(t, harness, sessionID, assembly)
-	metadata := structuredResult(preview)
+	metadata := pagingMeta(preview)
 	handle, ok := metadata["handle"].(string)
 	if !ok || handle == "" {
 		t.Fatalf("over-ceiling result handle = %#v", metadata["handle"])
@@ -131,7 +131,7 @@ func TestRetainedResultPagingExpiryMidSequence(t *testing.T) {
 
 	firstPage := retrievePagingTestPage(t, harness, sessionID, handle, 1)
 	assertPagingExecutionFacts(t, "call_tool", firstPage)
-	pageMetadata := structuredResult(firstPage)
+	pageMetadata := pagingMeta(firstPage)
 	totalPages, ok := pageMetadata["total_pages"].(float64)
 	if !ok || totalPages < 3 {
 		t.Fatalf("first page total_pages = %#v, want at least three pages", pageMetadata["total_pages"])
@@ -157,9 +157,9 @@ func TestPerSurfaceHandleRetrievalRoundTrip(t *testing.T) {
 			if preview == nil || golden == "" {
 				t.Fatalf("paging fixture returned preview=%#v and golden length=%d", preview, len(golden))
 			}
-			handle, ok := structuredResult(preview)["handle"].(string)
+			handle, ok := pagingMeta(preview)["handle"].(string)
 			if !ok || handle == "" {
-				t.Fatalf("%s preview handle = %#v", surfaceName, structuredResult(preview)["handle"])
+				t.Fatalf("%s preview handle = %#v", surfaceName, pagingMeta(preview)["handle"])
 			}
 
 			var joined strings.Builder
@@ -168,7 +168,7 @@ func TestPerSurfaceHandleRetrievalRoundTrip(t *testing.T) {
 			for page := 1; ; page++ {
 				result := retrievePagingTestPage(t, harness, sessionID, handle, page)
 				assertPagingExecutionFacts(t, surfaceName, result)
-				pageMetadata := structuredResult(result)
+				pageMetadata := pagingMeta(result)
 				if got := pageMetadata["page"]; got != float64(page) {
 					t.Fatalf("%s page metadata page=%#v, want %d", surfaceName, got, page)
 				}
@@ -208,16 +208,16 @@ func TestSingleExecutionAcrossFullAndExpiredRetrieval(t *testing.T) {
 	t.Run("full multi-page retrieval", func(t *testing.T) {
 		harness, sessionID, upstream, _, _, assembly := newCountedPagingHarness(t)
 		preview := invokeCountedCallTool(t, harness, sessionID, assembly)
-		handle, ok := structuredResult(preview)["handle"].(string)
+		handle, ok := pagingMeta(preview)["handle"].(string)
 		if !ok || handle == "" {
-			t.Fatalf("over-ceiling result handle = %#v", structuredResult(preview)["handle"])
+			t.Fatalf("over-ceiling result handle = %#v", pagingMeta(preview)["handle"])
 		}
 
 		var firstPageBytes []byte
 		for page := 1; ; page++ {
 			result := retrievePagingTestPage(t, harness, sessionID, handle, page)
 			assertPagingExecutionFacts(t, "call_tool", result)
-			pageMetadata := structuredResult(result)
+			pageMetadata := pagingMeta(result)
 			if page == 1 {
 				firstPageBytes = marshalPagingResult(t, result)
 				if totalPages, ok := pageMetadata["total_pages"].(float64); !ok || totalPages < 3 {
@@ -241,14 +241,14 @@ func TestSingleExecutionAcrossFullAndExpiredRetrieval(t *testing.T) {
 	t.Run("expiry mid-sequence", func(t *testing.T) {
 		harness, sessionID, upstream, now, handleTTL, assembly := newCountedPagingHarness(t)
 		preview := invokeCountedCallTool(t, harness, sessionID, assembly)
-		handle, ok := structuredResult(preview)["handle"].(string)
+		handle, ok := pagingMeta(preview)["handle"].(string)
 		if !ok || handle == "" {
-			t.Fatalf("over-ceiling result handle = %#v", structuredResult(preview)["handle"])
+			t.Fatalf("over-ceiling result handle = %#v", pagingMeta(preview)["handle"])
 		}
 		first := retrievePagingTestPage(t, harness, sessionID, handle, 1)
 		assertPagingExecutionFacts(t, "call_tool", first)
-		if totalPages, ok := structuredResult(first)["total_pages"].(float64); !ok || totalPages < 3 {
-			t.Fatalf("page 1 total_pages = %#v, want at least three pages", structuredResult(first)["total_pages"])
+		if totalPages, ok := pagingMeta(first)["total_pages"].(float64); !ok || totalPages < 3 {
+			t.Fatalf("page 1 total_pages = %#v, want at least three pages", pagingMeta(first)["total_pages"])
 		}
 		assertUpstreamInvocationCount(t, upstream, 1)
 
@@ -260,8 +260,9 @@ func TestSingleExecutionAcrossFullAndExpiredRetrieval(t *testing.T) {
 
 func assertPagingExecutionFacts(t *testing.T, surfaceName string, result *mcp.CallToolResult) {
 	t.Helper()
+	assertPagingStructuredContentAbsent(t, result)
 	wantError := surfaceName == "call_tool" || surfaceName == "direct_invocation"
-	metadata := structuredResult(result)
+	metadata := pagingMeta(result)
 	if result.IsError != wantError || metadata["is_error"] != wantError {
 		t.Fatalf("%s page execution facts = isError:%v metadata:%#v, want is_error=%v", surfaceName, result.IsError, metadata, wantError)
 	}
@@ -303,6 +304,20 @@ func marshalPagingResult(t *testing.T, result *mcp.CallToolResult) []byte {
 		t.Fatalf("marshal tool result: %v", err)
 	}
 	return encoded
+}
+
+func assertPagingStructuredContentAbsent(t *testing.T, result *mcp.CallToolResult) {
+	t.Helper()
+	if result.StructuredContent != nil {
+		t.Fatalf("page structured content = %#v, want absent", result.StructuredContent)
+	}
+	var wire map[string]json.RawMessage
+	if err := json.Unmarshal(marshalPagingResult(t, result), &wire); err != nil {
+		t.Fatalf("decode marshaled page result: %v", err)
+	}
+	if _, exists := wire["structuredContent"]; exists {
+		t.Fatalf("page wire result includes structuredContent: %s", marshalPagingResult(t, result))
+	}
 }
 
 func pagingTextContent(t *testing.T, result *mcp.CallToolResult) string {
@@ -349,9 +364,9 @@ func TestDuplicateIdentityIgnoresBridgeDecoration(t *testing.T) {
 	second := invokeCountedCallTool(t, harness, sessionID, assembly)
 
 	assertUpstreamInvocationCount(t, upstream, 2)
-	firstHandle, ok := structuredResult(first)["handle"].(string)
+	firstHandle, ok := pagingMeta(first)["handle"].(string)
 	if !ok || firstHandle == "" {
-		t.Fatalf("first delivery handle = %#v, want retained handle", structuredResult(first)["handle"])
+		t.Fatalf("first delivery handle = %#v, want retained handle", pagingMeta(first)["handle"])
 	}
 	if got := duplicateReferenceHandle(t, second); got != firstHandle {
 		t.Fatalf("duplicate handle = %q, want original handle %q", got, firstHandle)
@@ -421,9 +436,9 @@ func TestDuplicateChangedResultDeliversFreshHarness(t *testing.T) {
 func TestDuplicateCrossSessionRejection(t *testing.T) {
 	harness, sessionA, upstream, _, _, assembly := newCountedPagingHarness(t)
 	first := invokeCountedCallTool(t, harness, sessionA, assembly)
-	handle, ok := structuredResult(first)["handle"].(string)
+	handle, ok := pagingMeta(first)["handle"].(string)
 	if !ok || handle == "" {
-		t.Fatalf("session A handle = %#v, want retained handle", structuredResult(first)["handle"])
+		t.Fatalf("session A handle = %#v, want retained handle", pagingMeta(first)["handle"])
 	}
 
 	sessionB := harness.initialize(t)
@@ -455,7 +470,8 @@ func TestDuplicateReferenceRoundTripRetrieval(t *testing.T) {
 	var reconstructed strings.Builder
 	for page := 1; ; page++ {
 		result := retrievePagingTestPage(t, harness, sessionID, handle, page)
-		metadata := structuredResult(result)
+		assertStructuredContentAbsent(t, result)
+		metadata := pagingMeta(result)
 		remaining, ok := metadata["remaining_pages"].(float64)
 		if !ok {
 			t.Fatalf("page %d remaining_pages = %#v", page, metadata["remaining_pages"])
@@ -476,17 +492,17 @@ func TestDuplicateReferenceRoundTripRetrieval(t *testing.T) {
 func TestDuplicateExpiryAndFreshFallback(t *testing.T) {
 	harness, sessionID, upstream, now, handleTTL, assembly := newCountedPagingHarness(t)
 	first := invokeCountedCallTool(t, harness, sessionID, assembly)
-	oldHandle, ok := structuredResult(first)["handle"].(string)
+	oldHandle, ok := pagingMeta(first)["handle"].(string)
 	if !ok || oldHandle == "" {
-		t.Fatalf("first delivery handle = %#v, want retained handle", structuredResult(first)["handle"])
+		t.Fatalf("first delivery handle = %#v, want retained handle", pagingMeta(first)["handle"])
 	}
 
 	*now = now.Add(handleTTL + time.Nanosecond)
 	fresh := invokeCountedCallTool(t, harness, sessionID, assembly)
 	assertNotDuplicateReference(t, fresh)
-	newHandle, ok := structuredResult(fresh)["handle"].(string)
+	newHandle, ok := pagingMeta(fresh)["handle"].(string)
 	if !ok || newHandle == "" || newHandle == oldHandle {
-		t.Fatalf("expired repeat handle = %#v, want a fresh handle distinct from %q", structuredResult(fresh)["handle"], oldHandle)
+		t.Fatalf("expired repeat handle = %#v, want a fresh handle distinct from %q", pagingMeta(fresh)["handle"], oldHandle)
 	}
 
 	third := invokeCountedCallTool(t, harness, sessionID, assembly)
@@ -567,8 +583,8 @@ func TestDuplicateProjectionGatingHarness(t *testing.T) {
 		invokeProjected(t, harness, sessionID, assembly)
 		second := invokeProjected(t, harness, sessionID, assembly)
 		assertNotDuplicateReference(t, second)
-		if _, exists := structuredResult(second)["projection"]; !exists {
-			t.Fatalf("projected repeat omitted its current projection disclosure: %#v", structuredResult(second))
+		if _, exists := pagingMeta(second)["projection"]; !exists {
+			t.Fatalf("projected repeat omitted its current projection disclosure: %#v", pagingMeta(second))
 		}
 	})
 
@@ -597,9 +613,9 @@ func TestDuplicateEpochBumpIsolationHarness(t *testing.T) {
 	harness, sessionID, upstream, _, _, assembly := newCountedPagingHarness(t)
 	oldOwner := harness.owner(t, sessionID)
 	first := invokeCountedCallTool(t, harness, sessionID, assembly)
-	oldHandle, ok := structuredResult(first)["handle"].(string)
+	oldHandle, ok := pagingMeta(first)["handle"].(string)
 	if !ok || oldHandle == "" {
-		t.Fatalf("first delivery handle = %#v, want retained handle", structuredResult(first)["handle"])
+		t.Fatalf("first delivery handle = %#v, want retained handle", pagingMeta(first)["handle"])
 	}
 
 	newOwner := oldOwner
@@ -629,9 +645,9 @@ func TestDuplicateEpochBumpIsolationHarness(t *testing.T) {
 
 	fresh := invokeCountedCallTool(t, harness, sessionID, assembly)
 	assertNotDuplicateReference(t, fresh)
-	newHandle, ok := structuredResult(fresh)["handle"].(string)
+	newHandle, ok := pagingMeta(fresh)["handle"].(string)
 	if !ok || newHandle == "" || newHandle == oldHandle {
-		t.Fatalf("new epoch handle = %#v, want fresh handle distinct from %q", structuredResult(fresh)["handle"], oldHandle)
+		t.Fatalf("new epoch handle = %#v, want fresh handle distinct from %q", pagingMeta(fresh)["handle"], oldHandle)
 	}
 	if got := duplicateReferenceHandle(t, invokeCountedCallTool(t, harness, sessionID, assembly)); got != newHandle {
 		t.Fatalf("new epoch repeat handle = %q, want %q", got, newHandle)
@@ -641,7 +657,7 @@ func TestDuplicateEpochBumpIsolationHarness(t *testing.T) {
 
 func duplicateReferenceHandle(t *testing.T, result *mcp.CallToolResult) string {
 	t.Helper()
-	metadata := structuredResult(result)
+	metadata := pagingMeta(result)
 	if metadata["already_delivered"] != true || metadata["paging_required"] != true {
 		t.Fatalf("duplicate metadata = %#v, want already_delivered and paging_required", metadata)
 	}
@@ -658,8 +674,8 @@ func duplicateReferenceHandle(t *testing.T, result *mcp.CallToolResult) string {
 
 func assertNotDuplicateReference(t *testing.T, result *mcp.CallToolResult) {
 	t.Helper()
-	if _, exists := structuredResult(result)["already_delivered"]; exists {
-		t.Fatalf("result unexpectedly became a duplicate reference: %#v", structuredResult(result))
+	if _, exists := pagingMeta(result)["already_delivered"]; exists {
+		t.Fatalf("result unexpectedly became a duplicate reference: %#v", pagingMeta(result))
 	}
 }
 

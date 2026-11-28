@@ -541,7 +541,7 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 		Content:           []mcp.Content{&mcp.TextContent{Text: string(raw)}},
 		StructuredContent: payload,
 	}
-	return t.boundedCallToolResult(req, result, ""), nil
+	return t.boundedCallToolResult(req, result, "", emptyContract()), nil
 }
 
 // resolveBinding locates a published binding by either the wire tool name or
@@ -693,7 +693,7 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 		Content:           []mcp.Content{&mcp.TextContent{Text: string(raw)}},
 		StructuredContent: payload,
 	}
-	return t.boundedCallToolResult(req, result, ""), nil
+	return t.boundedCallToolResult(req, result, "", emptyContract()), nil
 }
 
 type exposeToolsWire struct {
@@ -831,7 +831,7 @@ func (t *ToolSurface) exposeTools(ctx context.Context, req *mcp.CallToolRequest)
 		Content:           []mcp.Content{&mcp.TextContent{Text: string(raw)}},
 		StructuredContent: payload,
 	}
-	return t.boundedCallToolResult(req, result, ""), nil
+	return t.boundedCallToolResult(req, result, "", emptyContract()), nil
 }
 
 // logAdmissionFailure records a terminal rejection before any upstream dispatch.
@@ -1128,12 +1128,12 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 		req, binding.ServerID, binding.RawName, assembly.CatalogRevision(), args, upstream, projectionResultDecision,
 	)
 	if identity != nil {
-		return t.boundedCallToolResultWithIdentity(req, result, upstreamCode, identity), nil
+		return t.boundedCallToolResultWithIdentity(req, result, upstreamCode, identity, emptyContract()), nil
 	}
 	if projectionDecisionDisclosed(projectionResultDecision) {
-		return t.boundedCallToolResult(req, result, upstreamCode, projectionResultDecision), nil
+		return t.boundedCallToolResult(req, result, upstreamCode, emptyContract(), projectionResultDecision), nil
 	}
-	return t.boundedCallToolResult(req, result, upstreamCode), nil
+	return t.boundedCallToolResult(req, result, upstreamCode, emptyContract()), nil
 }
 
 // summarizeShape inspects a tool result's content blocks and structured

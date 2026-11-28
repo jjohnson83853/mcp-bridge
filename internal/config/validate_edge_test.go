@@ -1,12 +1,15 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const edgeValid = `schema_version: 1
@@ -275,60 +278,115 @@ func TestConfigRelationsEntryCapBound(t *testing.T) {
 	})
 }
 
-const (
-	// R11(g) preview widths: zero-byte text; handle 43; total_bytes 20; upstream_code 512; paging_required true (4); is_error false (5).
-	maximalPreviewEnvelopeBytes = 722
-
-	// R11(g) page widths: zero-byte text; handle 43; page, total_pages and remaining_pages 10 each; total_bytes and remaining_bytes 20 each; upstream_code 512; is_error false (5).
-	maximalPageEnvelopeBytes = 810
-
-	// R11(g) terminal widths: zero-byte text; retention result_aggregate_capacity_exceeded (34); execution_state executed (8); total_bytes 20; upstream_code 512; is_error false (5).
-	maximalTerminalEnvelopeBytes = 722
-)
-
 func TestConfigEnvelopeFeasibility(t *testing.T) {
+	previewTotal := maximalRetainedEnvelopeTotal(t, maximalPreviewMetadata())
+	pageTotal := maximalRetainedEnvelopeTotal(t, maximalPageMetadata())
+	terminalTotal := maximalRetainedEnvelopeTotal(t, maximalTerminalMetadata())
+	previewFormerTotal := maximalLegacyEnvelopeTotal(t, maximalPreviewMetadata())
+	pageFormerTotal := maximalLegacyEnvelopeTotal(t, maximalPageMetadata())
+	terminalFormerTotal := maximalLegacyEnvelopeTotal(t, maximalTerminalMetadata())
+
 	t.Run("preview", func(t *testing.T) {
-		delivery := maxInt(maximalPageEnvelopeBytes+6, maxInt(maximalPreviewEnvelopeBytes+6, maximalTerminalEnvelopeBytes+6))
+		if previewFormerTotal >= previewTotal {
+			t.Fatalf("relocated preview envelope total %d is not above former total %d", previewTotal, previewFormerTotal)
+		}
+		delivery := maxInt(int(pageTotal), maxInt(int(previewTotal), int(terminalTotal))) + 1
+		if retainedResultEnvelopeFits(maximalPreviewMetadata(), 512, previewFormerTotal) {
+			t.Fatal("preview envelope unexpectedly fits in the former non-conservative window")
+		}
 		input := retainedResultsConfig(fmt.Sprintf(
 			"  delivery_ceiling_bytes: %d\n  preview_ceiling_bytes: %d\n",
-			delivery, maximalPreviewEnvelopeBytes+5,
+			delivery, previewFormerTotal,
 		))
 		requireRetainedResultsDiagnostic(t, input, "envelope_feasibility", "retained_results.preview_ceiling_bytes")
 	})
 	t.Run("page", func(t *testing.T) {
-		preview := maxInt(maximalPreviewEnvelopeBytes+6, maximalTerminalEnvelopeBytes+6)
+		preview := maxInt(int(previewTotal), int(terminalTotal))
+		if pageFormerTotal >= pageTotal || pageFormerTotal <= uint64(preview) {
+			t.Fatalf("page totals former=%d relocated=%d are not a feasible former window", pageFormerTotal, pageTotal)
+		}
+		if retainedResultEnvelopeFits(maximalPageMetadata(), 512, pageFormerTotal) {
+			t.Fatal("page envelope unexpectedly fits in the former non-conservative window")
+		}
 		input := retainedResultsConfig(fmt.Sprintf(
 			"  delivery_ceiling_bytes: %d\n  preview_ceiling_bytes: %d\n",
-			maximalPageEnvelopeBytes+5, preview,
+			pageFormerTotal, preview,
 		))
 		requireRetainedResultsDiagnostic(t, input, "envelope_feasibility", "retained_results.delivery_ceiling_bytes")
 	})
 	t.Run("terminal", func(t *testing.T) {
-		if retainedResultEnvelopeFits(maximalTerminalMetadata(), 512, 727) {
-			t.Fatal("terminal envelope unexpectedly fits with 727-byte ceiling")
+		if terminalFormerTotal >= terminalTotal {
+			t.Fatalf("relocated terminal envelope total %d is not above former total %d", terminalTotal, terminalFormerTotal)
 		}
-		if !retainedResultEnvelopeFits(maximalTerminalMetadata(), 512, 728) {
-			t.Fatal("terminal envelope does not fit with 728-byte ceiling")
+		delivery := maxInt(int(pageTotal), maxInt(int(previewTotal), int(terminalTotal))) + 1
+		if retainedResultEnvelopeFits(maximalTerminalMetadata(), 512, terminalFormerTotal) {
+			t.Fatal("terminal envelope unexpectedly fits in the former non-conservative window")
 		}
-		delivery := maxInt(maximalPageEnvelopeBytes+6, maximalTerminalEnvelopeBytes+6)
 		input := retainedResultsConfig(fmt.Sprintf(
 			"  delivery_ceiling_bytes: %d\n  preview_ceiling_bytes: %d\n",
-			delivery, maximalTerminalEnvelopeBytes+5,
+			delivery, terminalFormerTotal,
 		))
 		requireRetainedResultsDiagnostic(t, input, "envelope_feasibility", "retained_results.preview_ceiling_bytes")
 	})
 }
 
 func TestEnvelopeHeadroomMaximalMetadata(t *testing.T) {
-	preview := maxInt(maximalPreviewEnvelopeBytes+6, maximalTerminalEnvelopeBytes+6)
-	delivery := maximalPageEnvelopeBytes + 6
+	metadata := []struct {
+		name  string
+		value map[string]any
+	}{
+		{name: "preview", value: maximalPreviewMetadata()},
+		{name: "page", value: maximalPageMetadata()},
+		{name: "terminal", value: maximalTerminalMetadata()},
+	}
+	for _, tc := range metadata {
+		t.Run(tc.name, func(t *testing.T) {
+			total := maximalRetainedEnvelopeTotal(t, tc.value)
+			if retainedResultEnvelopeFits(tc.value, 512, total-1) {
+				t.Fatalf("%s metadata fits below its relocated total %d", tc.name, total)
+			}
+			if !retainedResultEnvelopeFits(tc.value, 512, total) {
+				t.Fatalf("%s metadata does not fit at its relocated total %d", tc.name, total)
+			}
+		})
+	}
+
+	preview := maxInt(
+		int(maximalRetainedEnvelopeTotal(t, maximalPreviewMetadata())),
+		int(maximalRetainedEnvelopeTotal(t, maximalTerminalMetadata())),
+	)
+	delivery := int(maximalRetainedEnvelopeTotal(t, maximalPageMetadata()))
 	input := retainedResultsConfig(fmt.Sprintf(
 		"  delivery_ceiling_bytes: %d\n  preview_ceiling_bytes: %d\n",
 		delivery, preview,
 	))
 	if _, err := Parse([]byte(input), "<memory>"); err != nil {
-		t.Fatalf("maximal metadata with exactly six bytes of headroom rejected: %v", err)
+		t.Fatalf("maximal relocated metadata with exactly six bytes of headroom rejected: %v", err)
 	}
+}
+
+func maximalRetainedEnvelopeTotal(t *testing.T, metadata map[string]any) uint64 {
+	t.Helper()
+	encoded, err := json.Marshal(&mcp.CallToolResult{
+		Content: []mcp.Content{&mcp.TextContent{Text: ""}},
+		Meta:    map[string]any{"mcp-bridge/paging": metadata},
+	})
+	if err != nil {
+		t.Fatalf("marshal relocated maximal result envelope: %v", err)
+	}
+	return uint64(len(encoded)) + 512 + retainedEnvelopeHeadroom
+}
+
+func maximalLegacyEnvelopeTotal(t *testing.T, metadata map[string]any) uint64 {
+	t.Helper()
+	encoded, err := json.Marshal(&mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{Text: ""}},
+		StructuredContent: metadata,
+	})
+	if err != nil {
+		t.Fatalf("marshal former maximal result envelope: %v", err)
+	}
+	return uint64(len(encoded)) + 512 + retainedEnvelopeHeadroom
 }
 
 func retainedResultsConfig(overrides string) string {

@@ -52,6 +52,8 @@ type resultEntry struct {
 	live                 bool
 	reservation          bool
 	projection           *projectionDecision
+	reference            any
+	contract             structuredContentContract
 }
 type resultMarker struct {
 	handle     string
@@ -114,15 +116,18 @@ func newResultStore(bounds config.RetainedResultBounds, logger *observe.Logger, 
 	}
 }
 
-func (s *resultStore) commit(owner resultNamespace, resolver resultOwnerResolver, payload []byte, upstreamCode string, isError bool, projection ...projectionDecision) resultCommit {
-	return s.commitWithIdentity(owner, resolver, payload, upstreamCode, isError, nil, projection...)
+func (s *resultStore) commit(owner resultNamespace, resolver resultOwnerResolver, payload []byte, upstreamCode string, isError bool, reference any, contract structuredContentContract, projection ...projectionDecision) resultCommit {
+	return s.commitWithIdentity(owner, resolver, payload, upstreamCode, isError, nil, reference, contract, projection...)
 }
 
-func (s *resultStore) commitWithIdentity(owner resultNamespace, resolver resultOwnerResolver, payload []byte, upstreamCode string, isError bool, identity *resultInvocationIdentity, projection ...projectionDecision) resultCommit {
+func (s *resultStore) commitWithIdentity(owner resultNamespace, resolver resultOwnerResolver, payload []byte, upstreamCode string, isError bool, identity *resultInvocationIdentity, reference any, contract structuredContentContract, projection ...projectionDecision) resultCommit {
 	var disclosure *projectionDecision
 	if len(projection) > 0 {
 		decision := projection[0]
 		decision.Fields = append([]string(nil), decision.Fields...)
+		if decision.Mutated {
+			reference = nil
+		}
 		disclosure = &decision
 	}
 	s.mu.Lock()
@@ -177,9 +182,11 @@ func (s *resultStore) commitWithIdentity(owner resultNamespace, resolver resultO
 		deliveryCeilingBytes: s.bounds.DeliveryCeilingBytes,
 		previewCeilingBytes:  s.bounds.PreviewCeilingBytes,
 		maxUpstreamCodeBytes: s.bounds.MaxUpstreamCodeBytes,
-		projection:           disclosure,
 		live:                 true,
 		reservation:          true,
+		projection:           disclosure,
+		reference:            reference,
+		contract:             contract,
 	}
 	state = s.namespaces[owner]
 	if state == nil {

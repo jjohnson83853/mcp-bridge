@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestLoggerEmitsSafeCorrelationAndServer(t *testing.T) {
@@ -83,9 +84,9 @@ func TestEnvelopeFieldNamesMatchesIndependentR8Union(t *testing.T) {
 		"error.kind", "error.remediation", "error.retryable", "error_detail",
 		"error_detail_state", "event", "exposed_tools", "failure_reason", "failure_stage",
 		"final_content_count", "final_shape", "final_structured_presence", "final_text_presence",
-		"generation", "http_bytes", "http_bytes_bucket", "http_method", "http_outcome",
+		"frame_kind", "generation", "http_bytes", "http_bytes_bucket", "http_method", "http_outcome",
 		"http_status", "level", "mcp_message_kind", "mcp_method", "message",
-		"metadata_target_registered", "mode", "next_attempt_ms", "oauth_enabled", "operation",
+		"metadata_target_registered", "missing_properties", "mode", "next_attempt_ms", "oauth_enabled", "omission_reason", "operation",
 		"operation_id", "operation_id_state", "operation_relation", "outcome", "path_class",
 		"pins_resolved", "pins_total", "policy_source", "process_id", "process_state",
 		"projection_reason", "protocol_version", "publication_impact", "quarantine_path", "refresh_id", "request_id", "resource",
@@ -102,6 +103,69 @@ func TestEnvelopeFieldNamesMatchesIndependentR8Union(t *testing.T) {
 		t.Fatalf("EnvelopeFieldNames() = %v; want the independent r8 vocabulary %v", got, want)
 	}
 }
+
+func TestSubstitutionLogPassesVocabulary(t *testing.T) {
+	entry := Entry{
+		Level: "warn", Event: "structured_content_substituted", Server: "alpha",
+		Operation: "call_tool", Outcome: "degraded",
+		Fields: map[string]any{
+			"tool": "fixture-tool", "frame_kind": "preview", "omission_reason": "budget",
+			"missing_properties": []string{"content", "relative_path"},
+		},
+	}
+	if logVocabularyViolation(entry.Event, entry.Operation) {
+		t.Fatal("substitution event rejected by the event/operation vocabulary")
+	}
+	record, ok := buildEnvelope(entry)
+	if !ok {
+		t.Fatal("substitution entry rejected by the envelope whitelist")
+	}
+	for field, want := range map[string]any{
+		"server": "alpha", "tool": "fixture-tool", "frame_kind": "preview",
+		"omission_reason": "budget", "missing_properties": []string{"content", "relative_path"},
+	} {
+		if !reflect.DeepEqual(record[field], want) {
+			t.Errorf("%s = %#v, want %#v", field, record[field], want)
+		}
+	}
+}
+
+func TestSubstitutionFieldValidationBoundsAndRejectsInvalidValues(t *testing.T) {
+	longName := strings.Repeat("x", 63) + "é"
+	record := map[string]any{}
+	if !addEnvelopeFields(record, map[string]any{"missing_properties": []any{longName}}) {
+		t.Fatal("valid long property name was rejected instead of truncated")
+	}
+	truncated, ok := record["missing_properties"].([]string)
+	if !ok || len(truncated) != 1 || truncated[0] != strings.Repeat("x", 63) || !utf8.ValidString(truncated[0]) {
+		t.Fatalf("missing_properties truncation = %#v", record["missing_properties"])
+	}
+
+	tooMany := make([]string, 33)
+	for index := range tooMany {
+		tooMany[index] = strings.Repeat("x", index+1)
+	}
+	record = map[string]any{}
+	if !addEnvelopeFields(record, map[string]any{"missing_properties": tooMany}) {
+		t.Fatal("valid property-name array was rejected")
+	}
+	if got := len(record["missing_properties"].([]string)); got != 32 {
+		t.Fatalf("missing_properties count = %d, want cap 32", got)
+	}
+
+	for name, fields := range map[string]map[string]any{
+		"non-string property": {"missing_properties": []any{"valid", 7}},
+		"invalid frame kind": {"frame_kind": "page"},
+		"invalid omission reason": {"omission_reason": "payload"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if addEnvelopeFields(map[string]any{}, fields) {
+				t.Fatalf("invalid fields were accepted: %#v", fields)
+			}
+		})
+	}
+}
+
 
 func TestDiscoveryFailureEnvelopeSanitizesEndpointAndRecoveryFields(t *testing.T) {
 	tests := []struct {

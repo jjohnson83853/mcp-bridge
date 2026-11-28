@@ -87,6 +87,7 @@ object.
 | `mcp_complete` | decoded MCP operation | level/outcome reflect that operation |
 | `backend_complete` | `call_tool` | level/outcome reflect the upstream call |
 | `result_paged` | `call_tool` | `info` / `success` |
+| `structured_content_substituted` | `call_tool` | `warn` / `degraded` |
 | `result_page_served` | `retrieve_result` | `info` / `success` |
 | `result_expired` | `retrieve_result` | `warn` / `denied` |
 | `result_evicted` | `retrieve_result` | `warn` / `denied` |
@@ -178,12 +179,13 @@ auth_mode
  event
  exposed_tools
  failure_reason
- failure_stage
- final_content_count
- final_shape
- final_structured_presence
- final_text_presence
- generation
+failure_stage
+final_content_count
+final_shape
+final_structured_presence
+final_text_presence
+frame_kind
+generation
  http_bytes
  http_bytes_bucket
  http_method
@@ -192,11 +194,13 @@ auth_mode
  level
  mcp_message_kind
  mcp_method
- message
- metadata_target_registered
- mode
+message
+metadata_target_registered
+missing_properties
+mode
  next_attempt_ms
  oauth_enabled
+omission_reason
  operation
  operation_id
  operation_id_state
@@ -665,6 +669,13 @@ collector. In Loki, use only bounded `service` and `level` as labels; query
 operator-supplied `config.path` out of label indexes. The deployment's
 shipping pipeline is outside this repository, so local verification proves
 emitted lines and stream selection, not collector delivery.
+
+
+### Bounded structured-content substitutions
+
+`structured_content_substituted` emits one `warn` / `degraded` `call_tool` record when a bounded whole-result frame omits `structuredContent` or delivers an object missing an advertised top-level required property. The record carries the safe top-level `server` plus `tool`, `frame_kind` (`preview`, `terminal`, or `duplicate`), `omission_reason`, and `missing_properties` fields. Reasons are `budget` for a fit omission, `projection` for a projection mutation, and `upstream` for an absent/non-object upstream value or a verbatim object missing required keys. `missing_properties` is the sorted advertised-required set absent from the delivered object; an omitted object reports all required properties. The list is capped at 32 names, and each name is truncated at a 64-byte UTF-8 rune boundary. No payload text is logged.
+
+`bridge_structured_content_substitutions_total` counts one substitution event with exactly one bounded `frame_kind` label (`preview`, `terminal`, or `duplicate`). `omission_reason` remains a log field for separating causes. No tool name, property name, or payload value is a metric label. These optional event fields do not change `schema_version`.
 
 ### Projection decisions
 

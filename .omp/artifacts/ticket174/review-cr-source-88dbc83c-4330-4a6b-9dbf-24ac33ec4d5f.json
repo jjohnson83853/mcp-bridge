@@ -1,0 +1,61 @@
+{
+  "role": "code-reviewer",
+  "reviewerId": "code-reviewer",
+  "candidateId": "bounded-result-schema-compat-r12",
+  "revision": "r12",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bounded-result-schema-compat/spec-r12.md",
+      "sha256": "51b88e6b394ba09ef5fa2227cd75afb5f7da486c868b9fe00ecce573a003b858"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bounded-result-schema-compat/issues/01-bounded-structured-content-schema-compat.md",
+      "sha256": "22b309e0d5cc4bdf2917c9a3f9410f5c392ea1d5f603ec927e5d01dc98ec7546"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/owner-cause-comment.md",
+      "sha256": "c6d706a2c95d1f13ce342a0212a3dbdee19499fe6c524a36c343537e4cfd7f2f"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewBoundedResultSchemaCompatRound11",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/bounded-result-schema-compat/spec-r12.md"
+        ]
+      },
+      "targetCandidateId": "bounded-result-schema-compat-r12",
+      "targetRevision": "r12",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "3eebaf1c0cee4178e57bcf97ebd3bf88b61b35b534d85c94f50ffd44785091e4",
+      "instructionsSha256": "1ac774e75763a3f60a1e3f2a5fab42da77a3750ea08eb52b89aa2f9b5287694a",
+      "requestSha256": "f2c226c1191763bea6cfb3782af66b2403c87264e0ff1761ae59470494594d40"
+    },
+    {
+      "name": "CritiqueBoundedResultSchemaCompatR12",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/bounded-result-schema-compat/spec-r12.md"
+        ]
+      },
+      "targetCandidateId": "bounded-result-schema-compat-r12",
+      "targetRevision": "r12",
+      "reviewerId": "critic",
+      "taskSha256": "201f2519f4b2391a05c48c361b9246fe0ddeaa75310dd39c82134d6954f4eca6",
+      "instructionsSha256": "1ac774e75763a3f60a1e3f2a5fab42da77a3750ea08eb52b89aa2f9b5287694a",
+      "requestSha256": "db9325e5a4c275e699ec404f4ce87a331b0cffa7b970285f1e84bcae705424fb"
+    }
+  ],
+  "output": "## Code Review Summary\n**Subject mode:** specification · **Pass:** initial — candidate r12, including closure-check of the Critic-r11 C1/C2 amendments (unreviewed by any prior CodeReviewer pass).\n**Candidate:** `bounded-result-schema-compat-r12`. Inputs: spec-r12.md (sha256 not recomputed — no shell), tracer ticket, owner-cause-comment, evidence.md, review-code-r10/r11.md, review-critic-r11.md. Live anchors re-read across `internal/service`, `internal/config`, `internal/observe`, `docs/logging-contract.md:645-725`, `internal/config/validate_edge_test.go:269-328`.\n\n### r12-vs-r10 content-identity claim: FALSE for the bound candidate\nTrue for r11 (differs from r10 only at `:1`/`:6`; grep `AC9|AD10|AD11` → no match). r12 rewrites §1, adds a §2 objective clause, AD10 + the §4 config section + §10 write paths, AC9, AD11 + extended AC7, and §9 items 13-16.\n\n### Stage 1 — spec compliance: PASS\nOwner contract verbatim (upstream-verbatim-or-absent; `_meta[\"mcp-bridge/paging\"]`; AC1 out-of-repo; AC3 bridge guard; paging/retrieval/DIRECT preserved; SEP-2106 where available). R1-R6→AC1-AC9→T1-T4 complete; oracles distinct (AC4/AC8 hold two each). Verified live: `TestConfigEnvelopeFeasibility:289`, `TestEnvelopeHeadroomMaximalMetadata:322`, `TestPagesConcatenateToOriginal:88` exist; R2 per-kind envelope key sets byte-match today's renderers; AC9 is genuinely RED (`retainedResultEnvelopeFits` still encodes `StructuredContent: metadata`; relocation wrapper = +10 B). Observability contract satisfied: §7 cites the shipping route and failure policy (`docs/logging-contract.md:657-667`), AD11 scopes collector delivery out without fabricated acceptance; warn→stderr routing, `writeFailureFallback`, and the failing-writer pattern (`fallback_test.go:21-37`) verified; counter pin matches `metrics.go`.\n\n### Issues\n[PACKET-01][statement-contradiction][MEDIUM][HIGH] Packet declares the bound candidate an r10 label-only re-cut and labels it \"(r11)\", but `targetRevision` is r12 and `spec-r12.md:1,:11` self-describe r12 with substantive C1/C2 amendments.\nAnchor: packet `targetRevision: r12` vs `.scratch/bounded-result-schema-compat/spec-r12.md:1,:11`.\nFix: correct the packet to \"r12 = substantive revision resolving Critic C1/C2\" (or dispatch the r11 re-cut as declared); do not record r12 as r10/r11-equivalent.\n\n[CR10-L1 reopened][ticket-mirror-drift][LOW][HIGH] §1 says the ticket reads `(spec-r11)`/AC1…AC8 and prescribes a refresh to spec-r12/AC1…AC9; the ticket already reads `(spec-r12)`/AC1…AC9.\nAnchor: `spec-r12.md:9` vs `.scratch/bounded-result-schema-compat/issues/01-bounded-structured-content-schema-compat.md:32-33`.\nFix: state the ticket already mirrors r12/AC1…AC9 (or drop the predicted-refresh clause). Same invariant as CR10-L1 failed again.\n\n[AC7-01][coverage][LOW][MEDIUM] AC7's oracle host file appears only in §10 (`bounded_delivery_test.go`), not in §6 T3 or §5; the cited `internal/observe/fallback_test.go` is in no write set.\nAnchor: `spec-r12.md` §6 T3 bullet vs §10 tests.\nFix: name the AC7 host file in §6 T3 (or add `fallback_test.go` to the write set).\n\n### Open Questions (low confidence)\n[AC9-projection][MEDIUM][LOW] AC9 claims a load-accepted ceiling \"has exactly the headroom the runtime needs\", but the `maximal*Metadata` fixtures omit the optional `projection` disclosure runtime sizing metadata may carry. That path is separately budgeted and the runtime fit test stays the arbiter, so no breach is believed reachable.\n[AD8-non-object][LOW][LOW] A valid non-object upstream value logs `omission_reason=upstream` though upstream succeeded (carried from r11).\n\n### Closure evidence\nClosed: C1 (AD10/§4/§10/AC9; live helper still StructuredContent-keyed → real RED), C2 (AD11/§7/AC7), CR11-01, CR10-L2, CR10-L3, CR10-L4. Open: CR10-L1. CR10-L5 report-only REJECTED and independently true (AC1-AC9 = nine distinct tests). Intake advisories confirmed: shared-oracle FP; ticket-mirror-drift FP at the AC-list level (spec §5 == ticket AC1…AC9; intake's own \"AC1-AC8\" is stale).\n\n### Positive Observations\nOwner contract preserved verbatim, no acceptance weakened; R2 key sets and the six-site sizing census (incl. duplicate site 6) coherent; every re-read production anchor resolved.\n\n### Review limits\nNo shell/diagnostics: sha256 unrecomputed, no tests run; `read` returns no line numbers, so a few anchor line-exactness checks rest on grep lines / rendered windows. None of the findings is a blocking-class artifact defect (PACKET-01 is packet provenance; CR10-L1/AC7-01 are documentation), so the artifact verdict stands.\n\n### Recommendation\nAPPROVE\n",
+  "invocationId": "88dbc83c-4330-4a6b-9dbf-24ac33ec4d5f"
+}

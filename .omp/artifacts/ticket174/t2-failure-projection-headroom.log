@@ -1,0 +1,18 @@
+--- FAIL: TestProjectionSurfaceMaximalRequestHeadroomAndClamp (0.00s)
+panic: interface conversion: interface {} is nil, not map[string]interface {} [recovered, repanicked]
+
+goroutine 19 [running]:
+testing.tRunner.func1.2({0xc0f820, 0xc00033e6f0})
+	/home/opencode/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.0.linux-amd64/src/testing/testing.go:1872 +0x237
+testing.tRunner.func1()
+	/home/opencode/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.0.linux-amd64/src/testing/testing.go:1875 +0x35b
+panic({0xc0f820?, 0xc00033e6f0?})
+	/home/opencode/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.0.linux-amd64/src/runtime/panic.go:783 +0x132
+github.com/jjohnson83853/mcp-bridge/internal/service.TestProjectionSurfaceMaximalRequestHeadroomAndClamp(0xc0002ea380)
+	/home/opencode/projects/default/mcp-bridge/internal/service/field_projection_surface_test.go:490 +0x10bd
+testing.tRunner(0xc0002ea380, 0xd627d0)
+	/home/opencode/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.0.linux-amd64/src/testing/testing.go:1934 +0xea
+created by testing.(*T).Run in goroutine 1
+	/home/opencode/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.0.linux-amd64/src/testing/testing.go:1997 +0x465
+FAIL	github.com/jjohnson83853/mcp-bridge/internal/service	0.009s
+FAIL

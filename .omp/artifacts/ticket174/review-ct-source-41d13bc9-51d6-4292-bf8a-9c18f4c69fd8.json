@@ -1,0 +1,70 @@
+{
+  "role": "critic",
+  "reviewerId": "critic",
+  "candidateId": "bounded-result-schema-compat-r13",
+  "revision": "r13",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bounded-result-schema-compat/spec-r13.md",
+      "sha256": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bounded-result-schema-compat/issues/01-bounded-structured-content-schema-compat.md",
+      "sha256": "1d19c3083504b390bb716e2720108fa6a7fe09af8a8faadf1143e88bf674497c"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/owner-cause-comment.md",
+      "sha256": "c6d706a2c95d1f13ce342a0212a3dbdee19499fe6c524a36c343537e4cfd7f2f"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewBoundedResultSchemaCompatRound12",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/bounded-result-schema-compat/spec-r13.md"
+        ]
+      },
+      "targetCandidateId": "bounded-result-schema-compat-r13",
+      "targetRevision": "r13",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "745e3268ef40b82be98479f757f711fcb9bb92ca2853dff74a0ad70fb80d714a",
+      "instructionsSha256": "d3407cfeaafd2f7e7b9965bc9bed831b56d61ba5491c16d6eebc632f0aa18901",
+      "requestSha256": "1da433ed40b9a83d67c8856357f16b09a2c91c9dfb4f9e70f05fed87eabdbb61"
+    },
+    {
+      "name": "CritiqueBoundedResultSchemaCompatR13",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/bounded-result-schema-compat/spec-r13.md"
+        ]
+      },
+      "targetCandidateId": "bounded-result-schema-compat-r13",
+      "targetRevision": "r13",
+      "reviewerId": "critic",
+      "taskSha256": "5deb4145ba1f9e77dc121dd6f42869797ae5d6a38fd20c24a95af6236b0d01fc",
+      "instructionsSha256": "d3407cfeaafd2f7e7b9965bc9bed831b56d61ba5491c16d6eebc632f0aa18901",
+      "requestSha256": "63840525990884cb571afbded689d9f966415fbf35f7c2000ee2358d92b56ddb"
+    }
+  ],
+  "output": "### Verdict\nREVISE\n\nSpec ID: bounded-result-schema-compat-r13\nRevision: r13\nFindings by ID: C4\n\n**C4 — MAJOR · task-dependency contradiction · HIGH confidence**\n\n**Anchors:** `.scratch/bounded-result-schema-compat/spec-r13.md:68,84-86`.\n\nAC1 requires projection fixtures to emit substitution events and retrieval/page fixtures to omit `structuredContent`. T1 must pass the entire `TestBoundedFramesStructuredContentSchemaCompatible` oracle, but:\n- T3 owns the emit sites, vocabulary extension and validators.\n- T2 owns retrieval/page relocation.\n- Both depend on T1.\n\n**Consequence:** T1 cannot achieve its required GREEN before its downstream tasks. Implementing only T1 leaves mandatory event assertions failing; page frames also retain their old structured envelope until T2 (`internal/service/bounded_delivery.go:203-226`). Skipping assertions or executing downstream work under T1 would silently change the acceptance or ownership contract.\n\n**Minimal amendment:** retain every assertion, but assign production event assertions exclusively to AC2/T3 and retrieval/page absence assertions to AC4/T2. Keep AC1/T1 focused on whole-result fidelity, wire absence and sizing. Update the corresponding validation ownership without weakening final acceptance.\n\nThis is a new finding, not C1–C3 reopening. The reason earlier reviews missed the dependency conflict is unknown.\n\n**Verified closures**\n- **C3:** AC7 now validates the application-owned schema, including `schema_version`, and excludes collector-owned fields. This matches `internal/observe/envelope.go:171-193`, `cmd/mcp-bridge/logging_contract_test.go:100-110`, and `docs/logging-contract.md:657-668`.\n- **AC7-01:** the existing same-package oracle host and write paths are named; fallback helpers exist at `internal/observe/fallback_test.go:12-51`.\n- **C1/C2:** specification-level closures retained: relocated config measurement and deterministic local delivery/failure verification. Confirmed seams at `internal/config/bounds.go:314-395` and `internal/observe/log.go:213-243`.\n\n**Coverage / limits**\nReviewed R1–R6 → AC1–AC9 → T1–T4, including distinct named oracles, omission/projection negatives, six sizing sites, duplicate budgeting, persistence/accounting, DIRECT exceptions, bounded observability labels, justified collector/alert exceptions and rollback. No additional blocking design defect identified. Live source spot-checks support feasibility; they do not prove implementation.\n\n**Handoff:** amend task/oracle ownership before treating T1’s acceptance as executable. No gate records or approvals changed; no execution permission granted. Read-only review: no tests, mutations or independent SHA recomputation performed.\n",
+  "invocationId": "41d13bc9-51d6-4292-bf8a-9c18f4c69fd8",
+  "findings": [
+    {
+      "id": "C4",
+      "severity": "HIGH",
+      "title": "task-dependency contradiction",
+      "class": "contradiction",
+      "anchor": ".scratch/bounded-result-schema-compat/spec-r13.md:68,84-86"
+    }
+  ]
+}

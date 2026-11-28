@@ -480,18 +480,18 @@ func TestProjectionSurfaceMaximalRequestHeadroomAndClamp(t *testing.T) {
 	if preview.Content[0].(*mcp.TextContent).Text == "" {
 		t.Fatal("maximal request produced an empty preview")
 	}
-	if _, ok := preview.StructuredContent.(map[string]any)["projection"]; !ok {
+	if _, ok := pagingMeta(preview)["projection"]; !ok {
 		t.Fatal("preview omitted threaded disclosure")
 	}
 	page := renderResultPage(entry, 1)
 	if page.Content[0].(*mcp.TextContent).Text == "" {
 		t.Fatal("maximal request produced an empty page")
 	}
-	if _, ok := page.StructuredContent.(map[string]any)["projection"]; !ok {
+	if _, ok := pagingMeta(page)["projection"]; !ok {
 		t.Fatal("page omitted threaded disclosure")
 	}
 	metadata := previewSizingMetadata(entry)
-	measured, err := measureResult(&mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{}}, StructuredContent: metadata})
+	measured, err := measureResult(resultMeasurementBase(nil, metadata, false))
 	if err != nil || uint64(measured)+bounds.MaxUpstreamCodeBytes+projectionRetainedEnvelopeHeadroom > bounds.PreviewCeilingBytes {
 		t.Fatalf("headroom failed: measured=%d err=%v", measured, err)
 	}
@@ -512,8 +512,8 @@ func TestProjectionSurfaceDefaultFullAndTerminalDisclosure(t *testing.T) {
 	decision := projectionDecision{Applied: true, Entry: "portainer.EndpointList", Mode: projectionModeDefault, Fields: []string{"Id", "Name", "Type"}}
 	large := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 8000)}}, StructuredContent: map[string]any{"projection": projectionDisclosure(decision)}}
 	store := projectionTestStore(bounds, 1<<20)
-	preview := deliverBoundedResult(store, large, owner, publisherResultResolver, "", decision)
-	metadata := preview.StructuredContent.(map[string]any)
+	preview := deliverBuiltinBoundedResult(store, large, owner, publisherResultResolver, "", decision)
+	metadata := pagingMeta(preview)
 	if metadata["paging_required"] != true {
 		t.Fatalf("expected paged preview: %#v", metadata)
 	}
@@ -523,16 +523,16 @@ func TestProjectionSurfaceDefaultFullAndTerminalDisclosure(t *testing.T) {
 		t.Fatal("paged result was not retained")
 	}
 	page := renderResultPage(entry, 1)
-	assertDisclosure(t, page.StructuredContent.(map[string]any)["projection"].(map[string]any), true, decision.Entry, decision.Mode, decision.Fields, "")
+	assertDisclosure(t, pagingMeta(page)["projection"].(map[string]any), true, decision.Entry, decision.Mode, decision.Fields, "")
 
-	terminal := deliverBoundedResult(projectionTestStore(bounds, 1), large, owner, publisherResultResolver, "", decision)
-	assertDisclosure(t, terminal.StructuredContent.(map[string]any)["projection"].(map[string]any), true, decision.Entry, decision.Mode, decision.Fields, "")
+	terminal := deliverBuiltinBoundedResult(projectionTestStore(bounds, 1), large, owner, publisherResultResolver, "", decision)
+	assertDisclosure(t, pagingMeta(terminal)["projection"].(map[string]any), true, decision.Entry, decision.Mode, decision.Fields, "")
 
 	fullDecision := projectionDecision{Mode: projectionModeFull, Fields: []string{}, Reason: projectionReasonFullRequested}
 	fullPayload := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: strings.Repeat("full", 2000)}}}
 	fullStore := projectionTestStore(bounds, 1<<20)
-	fullPreview := deliverBoundedResult(fullStore, fullPayload, owner, publisherResultResolver, "", fullDecision)
-	fullMetadata := fullPreview.StructuredContent.(map[string]any)
+	fullPreview := deliverBuiltinBoundedResult(fullStore, fullPayload, owner, publisherResultResolver, "", fullDecision)
+	fullMetadata := pagingMeta(fullPreview)
 	assertDisclosure(t, fullMetadata["projection"].(map[string]any), false, "", projectionModeFull, []string{}, projectionReasonFullRequested)
 	fullEntry := fullStore.entries[fullMetadata["handle"].(string)]
 	if fullEntry == nil || !bytes.Equal(fullEntry.payload, mustProjectionJSON(t, fullPayload)) {
@@ -548,8 +548,8 @@ func TestProjectionSurfaceDefaultFullAndTerminalDisclosure(t *testing.T) {
 	if collision.Reason != projectionReasonDisclosureKeyCollision || !reflect.DeepEqual(direct.StructuredContent.(map[string]any)[directProjectionMember], forged) {
 		t.Fatalf("collision payload changed: %#v %#v", collision, direct.StructuredContent)
 	}
-	terminalCollision := deliverBoundedResult(projectionTestStore(bounds, 1), &direct, owner, publisherResultResolver, "", collision)
-	assertDisclosure(t, terminalCollision.StructuredContent.(map[string]any)["projection"].(map[string]any), false, "portainer.EndpointList", projectionModeDefault, []string{"Id", "Name", "Type"}, projectionReasonDisclosureKeyCollision)
+	terminalCollision := deliverBuiltinBoundedResult(projectionTestStore(bounds, 1), &direct, owner, publisherResultResolver, "", collision)
+	assertDisclosure(t, pagingMeta(terminalCollision)["projection"].(map[string]any), false, "portainer.EndpointList", projectionModeDefault, []string{"Id", "Name", "Type"}, projectionReasonDisclosureKeyCollision)
 }
 
 func stringsAsAny(values []string) []any {

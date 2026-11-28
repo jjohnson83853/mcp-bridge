@@ -24,7 +24,7 @@ func newDeliveryOracle(t *testing.T) (*resultStore, resultNamespace, resultOwner
 	t.Helper()
 	bounds := resultStoreBounds()
 	bounds.DeliveryCeilingBytes = 512
-	bounds.PreviewCeilingBytes = 256
+	bounds.PreviewCeilingBytes = 361
 	bounds.MaxRetainedResultBytes = 1 << 20
 	bounds.MaxBytesPerNamespace = 1 << 20
 	bounds.MaxBytesAggregate = 1 << 20
@@ -35,6 +35,13 @@ func newDeliveryOracle(t *testing.T) (*resultStore, resultNamespace, resultOwner
 	owner := resultNamespace{publisher: true}
 	resolve := func(requested resultNamespace) (resultNamespace, bool) { return requested, requested == owner }
 	return store, owner, resolve, bounds
+}
+func deliverBuiltinBoundedResult(store *resultStore, result *mcp.CallToolResult, owner resultNamespace, resolve resultOwnerResolver, upstreamCode string, projection ...projectionDecision) *mcp.CallToolResult {
+	return deliverBoundedResult(store, result, owner, resolve, upstreamCode, emptyContract(), projection...)
+}
+
+func deliverBuiltinBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolResult, owner resultNamespace, resolve resultOwnerResolver, upstreamCode string, identity *resultInvocationIdentity, projection ...projectionDecision) *mcp.CallToolResult {
+	return deliverBoundedResultWithIdentity(store, result, owner, resolve, upstreamCode, identity, emptyContract(), projection...)
 }
 
 func deliveryFixture(text string, isError bool, upstreamCode string) *mcp.CallToolResult {
@@ -53,6 +60,65 @@ func structuredResult(result *mcp.CallToolResult) map[string]any {
 	value, _ := result.StructuredContent.(map[string]any)
 	return value
 }
+func pagingMeta(result *mcp.CallToolResult) map[string]any {
+	if result == nil || result.Meta == nil {
+		return nil
+	}
+	metadata, _ := result.Meta["mcp-bridge/paging"].(map[string]any)
+	return metadata
+}
+
+func newSchemaDeliveryOracle(t *testing.T, previewCeiling uint64) (*resultStore, resultNamespace, resultOwnerResolver, config.RetainedResultBounds) {
+	t.Helper()
+	store, owner, resolve, bounds := newDeliveryOracle(t)
+	bounds.DeliveryCeilingBytes = 8192
+	bounds.PreviewCeilingBytes = previewCeiling
+	bounds.MaxRetainedResultBytes = 1 << 20
+	bounds.MaxBytesPerNamespace = 1 << 20
+	bounds.MaxBytesAggregate = 1 << 20
+	store.bounds = bounds
+	return store, owner, resolve, bounds
+}
+
+func assertPagingKeys(t *testing.T, result *mcp.CallToolResult, keys ...string) map[string]any {
+	t.Helper()
+	metadata := pagingMeta(result)
+	if len(metadata) != len(keys) {
+		t.Fatalf("paging metadata keys = %#v, want %v", metadata, keys)
+	}
+	for _, key := range keys {
+		if _, ok := metadata[key]; !ok {
+			t.Fatalf("paging metadata %#v is missing %q", metadata, key)
+		}
+	}
+	return metadata
+}
+
+func assertStructuredContentAbsent(t *testing.T, result *mcp.CallToolResult) {
+	t.Helper()
+	encoded := mustJSONResult(t, result)
+	if bytes.Contains(encoded, []byte(`"structuredContent"`)) {
+		t.Fatalf("omitted structuredContent is present on the wire: %s", encoded)
+	}
+}
+
+func resultAtSerializedSize(t *testing.T, size int, structured any) *mcp.CallToolResult {
+	t.Helper()
+	result := &mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{}},
+		StructuredContent: structured,
+	}
+	textSize := size - len(mustJSONResult(t, result))
+	if textSize < 0 {
+		t.Fatalf("serialized result base exceeds target size %d", size)
+	}
+	result.Content = []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", textSize)}}
+	if got := len(mustJSONResult(t, result)); got != size {
+		t.Fatalf("result serialized size = %d, want %d", got, size)
+	}
+	return result
+}
+
 
 func equalCallToolResults(a, b *mcp.CallToolResult) bool {
 	if a == nil || b == nil {
@@ -61,10 +127,62 @@ func equalCallToolResults(a, b *mcp.CallToolResult) bool {
 	return reflect.DeepEqual(a, b)
 }
 
+func TestBoundedFrameHardFailsOnlyWhenEmpty(t *testing.T) {
+	entry := &resultEntry{
+		payload:              []byte("payload"),
+		deliveryCeilingBytes: 1,
+		maxUpstreamCodeBytes: 24,
+	}
+	if uint64(len(entry.payload)) <= entry.deliveryCeilingBytes {
+		t.Fatal("fixture payload does not exceed the delivery ceiling")
+	}
+
+	metadata := previewSizingMetadata(entry)
+	measured, err := measureResult(resultMeasurementBase(nil, metadata, entry.isError))
+	if err != nil {
+		t.Fatalf("measure empty-reference frame base: %v", err)
+	}
+	codeWidth := escapedJSONLength(entry.upstreamCode)
+	if codeWidth > entry.maxUpstreamCodeBytes {
+		t.Fatalf("fixture upstream code width %d exceeds limit %d", codeWidth, entry.maxUpstreamCodeBytes)
+	}
+	baseBytes := uint64(measured) + entry.maxUpstreamCodeBytes - codeWidth
+	entry.previewCeilingBytes = baseBytes
+	emptyPrefix := boundedResultPrefix(entry.payload, entry.previewCeilingBytes, previewSizingMetadata(entry), entry.upstreamCode, entry.maxUpstreamCodeBytes, entry.reference, entry.isError)
+	if emptyPrefix != "" {
+		t.Fatalf("fixture prefix = %q, want empty", emptyPrefix)
+	}
+
+	gotEmpty := renderResultPreview(entry)
+	if !gotEmpty.IsError {
+		t.Fatal("empty bounded frame was returned as success")
+	}
+	if code := structuredResult(gotEmpty)["code"]; code != codeInternalError {
+		t.Fatalf("empty bounded frame error code = %#v, want %q", code, codeInternalError)
+	}
+
+	entry.previewCeilingBytes = baseBytes + 1
+	nonEmptyPrefix := boundedResultPrefix(entry.payload, entry.previewCeilingBytes, previewSizingMetadata(entry), entry.upstreamCode, entry.maxUpstreamCodeBytes, entry.reference, entry.isError)
+	if nonEmptyPrefix == "" {
+		t.Fatal("counter-case prefix is empty")
+	}
+	gotNonEmpty := renderResultPreview(entry)
+	if gotNonEmpty.IsError || gotNonEmpty.StructuredContent != nil {
+		t.Fatalf("non-empty bounded frame = %#v, want success with omitted structured content", gotNonEmpty)
+	}
+	if len(gotNonEmpty.Content) != 1 {
+		t.Fatalf("non-empty bounded frame content length = %d, want 1", len(gotNonEmpty.Content))
+	}
+	text, ok := gotNonEmpty.Content[0].(*mcp.TextContent)
+	if !ok || text.Text == "" {
+		t.Fatalf("non-empty bounded frame content = %#v, want non-empty text", gotNonEmpty.Content[0])
+	}
+}
+
 func TestPreviewBoundedAndMetadata(t *testing.T) {
 	store, owner, resolve, bounds := newDeliveryOracle(t)
 	original := deliveryFixture(strings.Repeat("a", 3000), true, "upstream")
-	preview := deliverBoundedResult(store, original, owner, resolve, "upstream")
+	preview := deliverBuiltinBoundedResult(store, original, owner, resolve, "upstream")
 	if preview == original {
 		t.Fatal("over-ceiling result passed through")
 	}
@@ -72,7 +190,7 @@ func TestPreviewBoundedAndMetadata(t *testing.T) {
 	if err != nil || uint64(measured) > bounds.PreviewCeilingBytes {
 		t.Fatalf("preview serialized bytes = %d, err=%v; ceiling=%d", measured, err, bounds.PreviewCeilingBytes)
 	}
-	metadata := structuredResult(preview)
+	metadata := pagingMeta(preview)
 	if len(metadata) != 5 || metadata["paging_required"] != true || metadata["total_bytes"] == nil || metadata["is_error"] != true || metadata["upstream_code"] != "upstream" {
 		t.Fatalf("preview metadata = %#v", metadata)
 	}
@@ -83,6 +201,252 @@ func TestPreviewBoundedAndMetadata(t *testing.T) {
 	if content == "" || !utf8.ValidString(content) {
 		t.Fatalf("preview content is empty or invalid UTF-8: %q", content)
 	}
+}
+
+func TestBoundedFramesStructuredContentSchemaCompatible(t *testing.T) {
+	schema := json.RawMessage(`{"required":["relative_path","content"]}`)
+	contract := outputSchemaContract("fixture-server", "fixture-tool", schema)
+	reference := map[string]any{
+		"relative_path": "./fixture",
+		"content":       strings.Repeat("c", 32),
+		"is_error":      false,
+	}
+	assertFrame := func(t *testing.T, result *mcp.CallToolResult, want any, ceiling uint64, keys ...string) {
+		t.Helper()
+		if !reflect.DeepEqual(result.StructuredContent, want) {
+			t.Fatalf("structuredContent = %#v, want %#v", result.StructuredContent, want)
+		}
+		assertPagingKeys(t, result, keys...)
+		if measured := mustMeasuredResult(t, result); uint64(measured) > ceiling {
+			t.Fatalf("bounded frame serialized bytes = %d, ceiling = %d", measured, ceiling)
+		}
+		if want == nil {
+			assertStructuredContentAbsent(t, result)
+		}
+	}
+	makeResult := func() *mcp.CallToolResult {
+		return &mcp.CallToolResult{
+			Content:           []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 8500)}},
+			StructuredContent: reference,
+		}
+	}
+
+	t.Run("preview_preserves_reference", func(t *testing.T) {
+		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 8192)
+		preview := deliverBoundedResult(store, makeResult(), owner, resolve, "", contract)
+		metadata := assertPagingKeys(t, preview, "paging_required", "handle", "total_bytes", "is_error")
+		if metadata["paging_required"] != true || metadata["is_error"] != false {
+			t.Fatalf("preview paging envelope = %#v", metadata)
+		}
+		assertFrame(t, preview, reference, bounds.PreviewCeilingBytes, "paging_required", "handle", "total_bytes", "is_error")
+	})
+
+	t.Run("terminal_preserves_reference", func(t *testing.T) {
+		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 8192)
+		store.bounds.MaxRetainedResultBytes = 1
+		terminal := deliverBoundedResult(store, makeResult(), owner, resolve, "", contract)
+		metadata := assertPagingKeys(t, terminal, "retention", "execution_state", "total_bytes", "is_error")
+		if metadata["execution_state"] != "executed" {
+			t.Fatalf("terminal paging envelope = %#v", metadata)
+		}
+		assertFrame(t, terminal, reference, bounds.PreviewCeilingBytes, "retention", "execution_state", "total_bytes", "is_error")
+	})
+
+	t.Run("duplicate_preserves_reference", func(t *testing.T) {
+		store, _, _, bounds := newSchemaDeliveryOracle(t, 8192)
+		owner := resultNamespace{sessionID: "schema-session", epoch: "1"}
+		resolve := func(requested resultNamespace) (resultNamespace, bool) { return requested, requested == owner }
+		original := makeResult()
+		identity := deliveryIdentityFor(t, original)
+		first := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", identity, contract)
+		duplicate := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original), contract)
+		if _, ok := pagingMeta(first)["handle"]; !ok {
+			t.Fatalf("first result did not retain a preview: %#v", pagingMeta(first))
+		}
+		metadata := assertPagingKeys(t, duplicate, "already_delivered", "paging_required", "handle", "total_bytes", "is_error")
+		if metadata["already_delivered"] != true {
+			t.Fatalf("duplicate paging envelope = %#v", metadata)
+		}
+		assertFrame(t, duplicate, reference, bounds.PreviewCeilingBytes, "already_delivered", "paging_required", "handle", "total_bytes", "is_error")
+	})
+
+	t.Run("duplicate_object_budget_boundaries", func(t *testing.T) {
+		for _, size := range []int{8191, 8192, 8193} {
+			t.Run(fmt.Sprint(size), func(t *testing.T) {
+				store, _, _, bounds := newSchemaDeliveryOracle(t, 8192)
+				owner := resultNamespace{sessionID: "boundary-session", epoch: "1"}
+				resolve := func(requested resultNamespace) (resultNamespace, bool) { return requested, requested == owner }
+				original := resultAtSerializedSize(t, size, reference)
+				identity := deliveryIdentityFor(t, original)
+				first := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", identity, contract)
+				if size <= 8192 && first != original {
+					t.Fatalf("%d-byte result did not pass through on first delivery", size)
+				}
+				duplicate := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original), contract)
+				assertFrame(t, duplicate, reference, bounds.PreviewCeilingBytes, "already_delivered", "paging_required", "handle", "total_bytes", "is_error")
+			})
+		}
+	})
+
+	t.Run("built_in_payload_is_not_rewritten", func(t *testing.T) {
+		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 8192)
+		outer := map[string]any{
+			"server":    "fixture-server",
+			"tool_name": "call_tool",
+			"request_id": "request-1",
+			"upstream_result": map[string]any{
+				"structuredContent": reference,
+			},
+		}
+		original := &mcp.CallToolResult{
+			Content:           []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 8500)}},
+			StructuredContent: outer,
+		}
+		preview := deliverBoundedResult(store, original, owner, resolve, "", emptyContract())
+		assertFrame(t, preview, outer, bounds.PreviewCeilingBytes, "paging_required", "handle", "total_bytes", "is_error")
+	})
+
+	t.Run("applied_projection_omits_mutated_object", func(t *testing.T) {
+		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 32768)
+		items := []any{map[string]any{"Id": "ep-1", "Name": strings.Repeat("n", 9000), "Type": 1, "Hidden": true}}
+		listJSON, err := json.Marshal(items)
+		if err != nil {
+			t.Fatal(err)
+		}
+		original := &mcp.CallToolResult{
+			Content:           []mcp.Content{&mcp.TextContent{Text: string(listJSON)}},
+			StructuredContent: map[string]any{"result": string(listJSON)},
+		}
+		decision := applyDirectProjection(original, "portainer", "EndpointList", json.RawMessage(`{}`), projectionTestBudget)
+		if !decision.Applied || !decision.Mutated {
+			t.Fatalf("applied projection decision = %#v", decision)
+		}
+		preview := deliverBoundedResult(store, original, owner, resolve, "", contract, decision)
+		assertFrame(t, preview, nil, bounds.PreviewCeilingBytes, "paging_required", "handle", "total_bytes", "is_error", "projection")
+		handle := pagingMeta(preview)["handle"].(string)
+		if entry := store.entries[handle]; entry == nil || entry.reference != nil {
+			t.Fatalf("mutated projection reference was retained: %#v", entry)
+		}
+	})
+
+	t.Run("not_mirrorable_extension_omits_mutated_object", func(t *testing.T) {
+		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 32768)
+		items := []any{map[string]any{"Id": "ep-1", "Name": strings.Repeat("n", 9000), "Type": 1}}
+		listJSON, err := json.Marshal(items)
+		if err != nil {
+			t.Fatal(err)
+		}
+		original := &mcp.CallToolResult{
+			Content:           []mcp.Content{&mcp.TextContent{Text: string(listJSON)}},
+			StructuredContent: map[string]any{"result": "not-the-content"},
+		}
+		decision := applyDirectProjection(original, "portainer", "EndpointList", json.RawMessage(`{}`), projectionTestBudget)
+		if decision.Applied || decision.Reason != projectionReasonStructuredContentNotMirrorable || !decision.Mutated {
+			t.Fatalf("non-mirrorable projection decision = %#v", decision)
+		}
+		preview := deliverBoundedResult(store, original, owner, resolve, "", contract, decision)
+		assertFrame(t, preview, nil, bounds.PreviewCeilingBytes, "paging_required", "handle", "total_bytes", "is_error", "projection")
+		handle := pagingMeta(preview)["handle"].(string)
+		if entry := store.entries[handle]; entry == nil || entry.reference != nil {
+			t.Fatalf("mutated projection reference was retained: %#v", entry)
+		}
+	})
+
+	t.Run("applied_collision_preserves_reference", func(t *testing.T) {
+		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 32768)
+		items := []any{map[string]any{"Id": "ep-1", "Name": strings.Repeat("n", 9000), "Type": 1}}
+		listJSON, err := json.Marshal(items)
+		if err != nil {
+			t.Fatal(err)
+		}
+		forged := map[string]any{"applied": true, "entry": "upstream"}
+		pristine := map[string]any{"result": string(listJSON), directProjectionMember: forged}
+		original := &mcp.CallToolResult{
+			Content:           []mcp.Content{&mcp.TextContent{Text: string(listJSON)}},
+			StructuredContent: pristine,
+		}
+		decision := applyDirectProjection(original, "portainer", "EndpointList", json.RawMessage(`{}`), projectionTestBudget)
+		if decision.Reason != projectionReasonDisclosureKeyCollision || decision.Mutated || !reflect.DeepEqual(original.StructuredContent, pristine) {
+			t.Fatalf("applied collision changed reference: decision=%#v structured=%#v", decision, original.StructuredContent)
+		}
+		preview := deliverBoundedResult(store, original, owner, resolve, "", contract, decision)
+		assertFrame(t, preview, pristine, bounds.PreviewCeilingBytes, "paging_required", "handle", "total_bytes", "is_error", "projection")
+	})
+
+	t.Run("unapplied_collision_preserves_reference", func(t *testing.T) {
+		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 8192)
+		pristine := map[string]any{directProjectionMember: map[string]any{"applied": true}, "keep": "unchanged"}
+		original := &mcp.CallToolResult{
+			Content:           []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 8500)}},
+			StructuredContent: pristine,
+		}
+		decision := applyDirectProjection(original, "portainer", "EndpointList", json.RawMessage(`{}`), projectionTestBudget)
+		if decision.Applied || decision.Mutated || !reflect.DeepEqual(original.StructuredContent, pristine) {
+			t.Fatalf("unapplied collision changed reference: decision=%#v structured=%#v", decision, original.StructuredContent)
+		}
+		preview := deliverBoundedResult(store, original, owner, resolve, "", contract, decision)
+		assertFrame(t, preview, pristine, bounds.PreviewCeilingBytes, "paging_required", "handle", "total_bytes", "is_error", "projection")
+	})
+}
+func TestDirectBoundaryFidelityUnchanged(t *testing.T) {
+	store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 8192)
+	contract := outputSchemaContract("fixture-server", "fixture-tool", json.RawMessage(`{"required":["relative_path","content"]}`))
+	reference := map[string]any{"relative_path": "./fixture", "content": "exact boundary"}
+
+	atCeiling := resultAtSerializedSize(t, int(bounds.DeliveryCeilingBytes), reference)
+	want := mustJSONResult(t, atCeiling)
+	passed := deliverBoundedResult(store, atCeiling, owner, resolve, "", contract)
+	if passed != atCeiling || passed.Meta != nil || !bytes.Equal(mustJSONResult(t, passed), want) {
+		t.Fatal("exact-ceiling direct result did not pass through byte-identically")
+	}
+
+	overCeiling := resultAtSerializedSize(t, int(bounds.DeliveryCeilingBytes)+1, reference)
+	bounded := deliverBoundedResult(store, overCeiling, owner, resolve, "", contract)
+	if bounded == overCeiling {
+		t.Fatal("result one byte above the delivery ceiling passed through")
+	}
+	assertPagingKeys(t, bounded, "paging_required", "handle", "total_bytes", "is_error")
+	if !reflect.DeepEqual(bounded.StructuredContent, reference) || uint64(mustMeasuredResult(t, bounded)) > bounds.PreviewCeilingBytes {
+		t.Fatalf("bounded direct result = %#v", bounded)
+	}
+}
+
+func TestBoundedPreviewDeliversUpstreamStructured(t *testing.T) {
+	contract := outputSchemaContract("fixture-server", "fixture-tool", json.RawMessage(`{"required":["relative_path","content"]}`))
+	t.Run("reference_fits_preview", func(t *testing.T) {
+		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 512)
+		reference := map[string]any{"relative_path": "./fixture", "content": strings.Repeat("c", 32)}
+		original := &mcp.CallToolResult{
+			Content:           []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 8500)}},
+			StructuredContent: reference,
+		}
+		preview := deliverBoundedResult(store, original, owner, resolve, "", contract)
+		if !reflect.DeepEqual(preview.StructuredContent, reference) || preview.StructuredContent.(map[string]any)["relative_path"] == nil || preview.StructuredContent.(map[string]any)["content"] == nil {
+			t.Fatalf("preview structuredContent = %#v, want required upstream properties %#v", preview.StructuredContent, reference)
+		}
+		assertPagingKeys(t, preview, "paging_required", "handle", "total_bytes", "is_error")
+		if uint64(mustMeasuredResult(t, preview)) > bounds.PreviewCeilingBytes {
+			t.Fatalf("preview exceeds ceiling: %d > %d", mustMeasuredResult(t, preview), bounds.PreviewCeilingBytes)
+		}
+	})
+
+	t.Run("reference_too_large_is_wire_omitted", func(t *testing.T) {
+		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 512)
+		reference := map[string]any{"relative_path": "./fixture", "content": strings.Repeat("c", 2048)}
+		original := &mcp.CallToolResult{
+			Content:           []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 8500)}},
+			StructuredContent: reference,
+		}
+		preview := deliverBoundedResult(store, original, owner, resolve, "", contract)
+		if preview.StructuredContent != nil {
+			t.Fatalf("oversized upstream object was delivered: %#v", preview.StructuredContent)
+		}
+		assertPagingKeys(t, preview, "paging_required", "handle", "total_bytes", "is_error")
+		assertStructuredContentAbsent(t, preview)
+		if uint64(mustMeasuredResult(t, preview)) > bounds.PreviewCeilingBytes {
+			t.Fatalf("omitted preview exceeds ceiling: %d > %d", mustMeasuredResult(t, preview), bounds.PreviewCeilingBytes)
+		}
+	})
 }
 
 func TestPagesConcatenateToOriginal(t *testing.T) {
@@ -99,8 +463,8 @@ func TestPagesConcatenateToOriginal(t *testing.T) {
 	if len(payload) != encoded {
 		t.Fatalf("fixture marshal length=%d, measured=%d", len(payload), encoded)
 	}
-	preview := deliverBoundedResult(store, original, owner, resolve, "")
-	metadata := structuredResult(preview)
+	preview := deliverBuiltinBoundedResult(store, original, owner, resolve, "")
+	metadata := pagingMeta(preview)
 	handle := metadata["handle"].(string)
 	entry := store.lookup(handle, owner, resolve, 1).entry
 	if entry == nil {
@@ -110,7 +474,7 @@ func TestPagesConcatenateToOriginal(t *testing.T) {
 	for page := 1; ; page++ {
 		result := renderResultPage(entry, page)
 		joined.WriteString(result.Content[0].(*mcp.TextContent).Text)
-		pageMetadata := structuredResult(result)
+		pageMetadata := pagingMeta(result)
 		if pageMetadata["page"] != page {
 			t.Fatalf("page metadata = %#v", pageMetadata)
 		}
@@ -126,27 +490,27 @@ func TestPagesConcatenateToOriginal(t *testing.T) {
 func TestExecutionFactsPreserved(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
 	original := deliveryFixture(strings.Repeat("x", 4000), true, "upstream-code")
-	preview := deliverBoundedResult(store, original, owner, resolve, "upstream-code")
-	if !preview.IsError || structuredResult(preview)["is_error"] != true || structuredResult(preview)["upstream_code"] != "upstream-code" {
-		t.Fatalf("preview execution facts = %#v / isError=%v", structuredResult(preview), preview.IsError)
+	preview := deliverBuiltinBoundedResult(store, original, owner, resolve, "upstream-code")
+	if !preview.IsError || pagingMeta(preview)["is_error"] != true || pagingMeta(preview)["upstream_code"] != "upstream-code" {
+		t.Fatalf("preview execution facts = %#v / isError=%v", pagingMeta(preview), preview.IsError)
 	}
-	entry := store.lookup(structuredResult(preview)["handle"].(string), owner, resolve, 1).entry
+	entry := store.lookup(pagingMeta(preview)["handle"].(string), owner, resolve, 1).entry
 	page := renderResultPage(entry, 1)
-	if !page.IsError || structuredResult(page)["is_error"] != true || structuredResult(page)["upstream_code"] != "upstream-code" {
-		t.Fatalf("page execution facts = %#v / isError=%v", structuredResult(page), page.IsError)
+	if !page.IsError || pagingMeta(page)["is_error"] != true || pagingMeta(page)["upstream_code"] != "upstream-code" {
+		t.Fatalf("page execution facts = %#v / isError=%v", pagingMeta(page), page.IsError)
 	}
 	store.bounds.MaxRetainedResultBytes = 1
-	terminal := deliverBoundedResult(store, original, owner, resolve, "upstream-code")
-	if !terminal.IsError || structuredResult(terminal)["is_error"] != true || structuredResult(terminal)["upstream_code"] != "upstream-code" {
-		t.Fatalf("terminal execution facts = %#v / isError=%v", structuredResult(terminal), terminal.IsError)
+	terminal := deliverBuiltinBoundedResult(store, original, owner, resolve, "upstream-code")
+	if !terminal.IsError || pagingMeta(terminal)["is_error"] != true || pagingMeta(terminal)["upstream_code"] != "upstream-code" {
+		t.Fatalf("terminal execution facts = %#v / isError=%v", pagingMeta(terminal), terminal.IsError)
 	}
 }
 
 func TestUpstreamCodePinned(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
 	original := deliveryFixture(strings.Repeat("z", 3000), true, "")
-	preview := deliverBoundedResult(store, original, owner, resolve, strings.Repeat("x", 80))
-	metadata := structuredResult(preview)
+	preview := deliverBuiltinBoundedResult(store, original, owner, resolve, strings.Repeat("x", 80))
+	metadata := pagingMeta(preview)
 	if metadata["upstream_code"] != "xxxxxxxxxxxxx[truncated]" {
 		t.Fatalf("pinned upstream code = %#v", metadata["upstream_code"])
 	}
@@ -180,8 +544,8 @@ func TestTerminalPreviewsBounded(t *testing.T) {
 				owner = resultNamespace{sessionID: "session"}
 				resolve = func(requested resultNamespace) (resultNamespace, bool) { return requested, false }
 			}
-			terminal := deliverBoundedResult(store, result, owner, resolve, "fact")
-			metadata := structuredResult(terminal)
+			terminal := deliverBuiltinBoundedResult(store, result, owner, resolve, "fact")
+			metadata := pagingMeta(terminal)
 			if metadata["retention"] != tc.want || metadata["execution_state"] != "executed" || metadata["handle"] != nil || !terminal.IsError {
 				t.Fatalf("terminal = %#v / isError=%v, want %s", metadata, terminal.IsError, tc.want)
 			}
@@ -199,24 +563,24 @@ func TestTerminalPreviewsBounded(t *testing.T) {
 func TestAggregateAdmissionHard(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
 	store.bounds.MaxBytesAggregate = 1500
-	first := deliverBoundedResult(store, deliveryFixture(strings.Repeat("1", 500), false, ""), owner, resolve, "")
-	if structuredResult(first)["handle"] == nil {
-		t.Fatalf("first result unexpectedly refused: %#v", structuredResult(first))
+	first := deliverBuiltinBoundedResult(store, deliveryFixture(strings.Repeat("1", 500), false, ""), owner, resolve, "")
+	if pagingMeta(first)["handle"] == nil {
+		t.Fatalf("first result unexpectedly refused: %#v", pagingMeta(first))
 	}
-	second := deliverBoundedResult(store, deliveryFixture(strings.Repeat("2", 1000), true, "code"), owner, resolve, "code")
-	if structuredResult(second)["retention"] != "result_aggregate_capacity_exceeded" || structuredResult(second)["handle"] != nil {
-		t.Fatalf("aggregate refusal = %#v", structuredResult(second))
+	second := deliverBuiltinBoundedResult(store, deliveryFixture(strings.Repeat("2", 1000), true, "code"), owner, resolve, "code")
+	if pagingMeta(second)["retention"] != "result_aggregate_capacity_exceeded" || pagingMeta(second)["handle"] != nil {
+		t.Fatalf("aggregate refusal = %#v", pagingMeta(second))
 	}
-	if !second.IsError || structuredResult(second)["is_error"] != true || structuredResult(second)["upstream_code"] != "code" {
-		t.Fatalf("aggregate refusal lost execution facts: %#v", structuredResult(second))
+	if !second.IsError || pagingMeta(second)["is_error"] != true || pagingMeta(second)["upstream_code"] != "code" {
+		t.Fatalf("aggregate refusal lost execution facts: %#v", pagingMeta(second))
 	}
 }
 
 func TestPageRuneAlignment(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
 	fixture := strings.Repeat("界", 1000)
-	preview := deliverBoundedResult(store, deliveryFixture(fixture, false, ""), owner, resolve, "")
-	entry := store.lookup(structuredResult(preview)["handle"].(string), owner, resolve, 1).entry
+	preview := deliverBuiltinBoundedResult(store, deliveryFixture(fixture, false, ""), owner, resolve, "")
+	entry := store.lookup(pagingMeta(preview)["handle"].(string), owner, resolve, 1).entry
 	var joined strings.Builder
 	for page := 1; ; page++ {
 		result := renderResultPage(entry, page)
@@ -225,7 +589,7 @@ func TestPageRuneAlignment(t *testing.T) {
 			t.Fatalf("page %d contains invalid UTF-8", page)
 		}
 		joined.WriteString(text)
-		if structuredResult(result)["remaining_pages"] == 0 {
+		if pagingMeta(result)["remaining_pages"] == 0 {
 			break
 		}
 	}
@@ -237,8 +601,8 @@ func TestPageRuneAlignment(t *testing.T) {
 func TestEscapingHeavyPagesWithinCeiling(t *testing.T) {
 	store, owner, resolve, bounds := newDeliveryOracle(t)
 	fixture := strings.Repeat("\\\"\n\t<>&", 500)
-	preview := deliverBoundedResult(store, deliveryFixture(fixture, false, ""), owner, resolve, "")
-	entry := store.lookup(structuredResult(preview)["handle"].(string), owner, resolve, 1).entry
+	preview := deliverBuiltinBoundedResult(store, deliveryFixture(fixture, false, ""), owner, resolve, "")
+	entry := store.lookup(pagingMeta(preview)["handle"].(string), owner, resolve, 1).entry
 	var joined strings.Builder
 	for page := 1; ; page++ {
 		result := renderResultPage(entry, page)
@@ -247,7 +611,7 @@ func TestEscapingHeavyPagesWithinCeiling(t *testing.T) {
 			t.Fatalf("page %d serialized bytes=%d err=%v ceiling=%d", page, measured, err, bounds.DeliveryCeilingBytes)
 		}
 		joined.WriteString(result.Content[0].(*mcp.TextContent).Text)
-		if structuredResult(result)["remaining_pages"] == 0 {
+		if pagingMeta(result)["remaining_pages"] == 0 {
 			break
 		}
 	}
@@ -264,9 +628,9 @@ func TestCeilingPlusOneBoundary(t *testing.T) {
 	store.bounds.MaxRetainedResultBytes = uint64(mustMeasuredResult(t, result)) + 1
 	store.bounds.MaxBytesPerNamespace = store.bounds.MaxRetainedResultBytes
 	store.bounds.MaxBytesAggregate = store.bounds.MaxRetainedResultBytes + resultRecordCharge
-	paged := deliverBoundedResult(store, result, owner, resolve, "")
-	if structuredResult(paged)["handle"] == nil {
-		t.Fatalf("result one byte above the delivery ceiling did not page: %#v", structuredResult(paged))
+	paged := deliverBuiltinBoundedResult(store, result, owner, resolve, "")
+	if pagingMeta(paged)["handle"] == nil {
+		t.Fatalf("result one byte above the delivery ceiling did not page: %#v", pagingMeta(paged))
 	}
 	if bounds.DeliveryCeilingBytes == 0 {
 		t.Fatal("invalid test ceiling")
@@ -276,7 +640,7 @@ func TestCeilingPlusOneBoundary(t *testing.T) {
 func TestPreviewRuneStraddle(t *testing.T) {
 	store, owner, resolve, bounds := newDeliveryOracle(t)
 	result := deliveryFixture(strings.Repeat("\\", 1000), false, "")
-	preview := deliverBoundedResult(store, result, owner, resolve, "")
+	preview := deliverBuiltinBoundedResult(store, result, owner, resolve, "")
 	text := preview.Content[0].(*mcp.TextContent).Text
 	if text == "" || !utf8.ValidString(text) {
 		t.Fatalf("rune-straddling preview = %q", text)
@@ -290,8 +654,8 @@ func TestPreviewRuneStraddle(t *testing.T) {
 func TestCeilingsPinnedAcrossReload(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
 	result := deliveryFixture(strings.Repeat("reload", 400), false, "")
-	preview := deliverBoundedResult(store, result, owner, resolve, "")
-	entry := store.lookup(structuredResult(preview)["handle"].(string), owner, resolve, 1).entry
+	preview := deliverBuiltinBoundedResult(store, result, owner, resolve, "")
+	entry := store.lookup(pagingMeta(preview)["handle"].(string), owner, resolve, 1).entry
 	before := renderResultPage(entry, 1)
 	store.bounds.DeliveryCeilingBytes /= 2
 	store.bounds.PreviewCeilingBytes /= 2
@@ -305,8 +669,8 @@ func TestCeilingsPinnedAcrossReload(t *testing.T) {
 func TestRetrievalEvictionAtomicity(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
 	result := deliveryFixture(strings.Repeat("race", 500), false, "")
-	preview := deliverBoundedResult(store, result, owner, resolve, "")
-	handle := structuredResult(preview)["handle"].(string)
+	preview := deliverBuiltinBoundedResult(store, result, owner, resolve, "")
+	handle := pagingMeta(preview)["handle"].(string)
 	entry := store.lookup(handle, owner, resolve, 1).entry
 	if entry == nil {
 		t.Fatal("entry missing before page retrieval")
@@ -325,11 +689,11 @@ func TestEpochUnresolvedNoHandle(t *testing.T) {
 	store, _, _, _ := newDeliveryOracle(t)
 	owner := resultNamespace{sessionID: "session-1"}
 	resolve := func(resultNamespace) (resultNamespace, bool) { return resultNamespace{}, false }
-	terminal := deliverBoundedResult(store, deliveryFixture(strings.Repeat("x", 3000), false, ""), owner, resolve, "")
-	if got := structuredResult(terminal)["retention"]; got != "result_epoch_unresolved" {
+	terminal := deliverBuiltinBoundedResult(store, deliveryFixture(strings.Repeat("x", 3000), false, ""), owner, resolve, "")
+	if got := pagingMeta(terminal)["retention"]; got != "result_epoch_unresolved" {
 		t.Fatalf("retention=%v, want result_epoch_unresolved", got)
 	}
-	if structuredResult(terminal)["handle"] != nil || store.stats().entries != 0 {
+	if pagingMeta(terminal)["handle"] != nil || store.stats().entries != 0 {
 		t.Fatal("unresolved epoch issued or retained a handle")
 	}
 }
@@ -338,8 +702,8 @@ func TestTerminalFieldSemantics(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
 	store.bounds.MaxRetainedResultBytes = 1
 	result := deliveryFixture(strings.Repeat("terminal", 300), true, "code")
-	terminal := deliverBoundedResult(store, result, owner, resolve, "code")
-	metadata := structuredResult(terminal)
+	terminal := deliverBuiltinBoundedResult(store, result, owner, resolve, "code")
+	metadata := pagingMeta(terminal)
 	if len(metadata) != 5 || metadata["retention"] != "result_capacity_exceeded" || metadata["execution_state"] != "executed" || metadata["total_bytes"] == nil || metadata["is_error"] != true || metadata["upstream_code"] != "code" {
 		t.Fatalf("terminal fields=%#v", metadata)
 	}
@@ -352,12 +716,12 @@ func TestExecutionStateRegistry(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
 	codes := []string{"result_capacity_exceeded", "result_aggregate_capacity_exceeded", "result_namespace_retired", "result_entropy_unavailable", "result_epoch_unresolved"}
 	for _, code := range codes {
-		result := terminalResult("sample", false, 2000, code, "")
-		if got := structuredResult(result)["execution_state"]; got != "executed" {
+		result := terminalResult("sample", false, 2000, code, "", nil)
+		if got := pagingMeta(result)["execution_state"]; got != "executed" {
 			t.Fatalf("terminal %s execution_state=%v", code, got)
 		}
 	}
-	if result := deliverBoundedResult(store, deliveryFixture(strings.Repeat("x", 3000), false, ""), owner, resolve, ""); structuredResult(result)["handle"] == nil {
+	if result := deliverBuiltinBoundedResult(store, deliveryFixture(strings.Repeat("x", 3000), false, ""), owner, resolve, ""); pagingMeta(result)["handle"] == nil {
 		t.Fatal("fixture did not exercise retained-result path")
 	}
 }
@@ -368,7 +732,7 @@ func TestInboundRetirementHooks(t *testing.T) {
 			now := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
 			bounds := resultStoreBounds()
 			bounds.DeliveryCeilingBytes = 512
-			bounds.PreviewCeilingBytes = 256
+			bounds.PreviewCeilingBytes = 324
 			bounds.MaxRetainedResultBytes = 1 << 20
 			bounds.MaxBytesPerNamespace = 1 << 20
 			bounds.MaxBytesAggregate = 1 << 20
@@ -397,8 +761,8 @@ func TestInboundRetirementHooks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			preview := deliverBoundedResult(store, original, owner, resolve, "")
-			handle, ok := structuredResult(preview)["handle"].(string)
+			preview := deliverBuiltinBoundedResult(store, original, owner, resolve, "")
+			handle, ok := pagingMeta(preview)["handle"].(string)
 			if !ok || handle == "" {
 				t.Fatal("fixture did not commit a live retained result")
 			}
@@ -496,8 +860,8 @@ func fireInboundRetirementTrigger(t *testing.T, trigger string, inbound *Inbound
 func assertRetiredInboundCommit(t *testing.T, store *resultStore, owner resultNamespace, resolve resultOwnerResolver) {
 	t.Helper()
 	before := store.stats()
-	terminal := deliverBoundedResult(store, deliveryFixture(strings.Repeat("late", 1000), false, ""), owner, resolve, "")
-	metadata := structuredResult(terminal)
+	terminal := deliverBuiltinBoundedResult(store, deliveryFixture(strings.Repeat("late", 1000), false, ""), owner, resolve, "")
+	metadata := pagingMeta(terminal)
 	if metadata["retention"] != "result_namespace_retired" || metadata["handle"] != nil {
 		t.Fatalf("late commit metadata = %#v, want retired terminal without handle", metadata)
 	}
@@ -553,7 +917,7 @@ func TestSmallResultPassThroughByteIdentical(t *testing.T) {
 			if err := json.Unmarshal([]byte(fixture.golden), &original); err != nil {
 				t.Fatalf("decode literal result: %v", err)
 			}
-			delivered := deliverBoundedResult(store, &original, owner, resolve, "")
+			delivered := deliverBuiltinBoundedResult(store, &original, owner, resolve, "")
 			if delivered != &original {
 				t.Fatal("small result was not passed through unchanged")
 			}
@@ -575,7 +939,7 @@ func TestSmallResultPassThroughByteIdentical(t *testing.T) {
 			if err := json.Unmarshal([]byte(atCeilingGolden), &atCeiling); err != nil {
 				t.Fatalf("decode exact-ceiling result: %v", err)
 			}
-			atCeilingDelivered := deliverBoundedResult(store, &atCeiling, owner, resolve, "")
+			atCeilingDelivered := deliverBuiltinBoundedResult(store, &atCeiling, owner, resolve, "")
 			if atCeilingDelivered != &atCeiling {
 				t.Fatal("exact-ceiling result was not passed through unchanged")
 			}
@@ -674,10 +1038,10 @@ func TestPagingMetricsDeltas(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
 	store.metrics = metrics
 	before := scrape()
-	preview := deliverBoundedResult(store, deliveryFixture(strings.Repeat("page", 300), false, ""), owner, resolve, "")
-	handle, ok := structuredResult(preview)["handle"].(string)
+	preview := deliverBuiltinBoundedResult(store, deliveryFixture(strings.Repeat("page", 300), false, ""), owner, resolve, "")
+	handle, ok := pagingMeta(preview)["handle"].(string)
 	if !ok || handle == "" {
-		t.Fatalf("over-ceiling delivery did not issue a handle: %#v", structuredResult(preview))
+		t.Fatalf("over-ceiling delivery did not issue a handle: %#v", pagingMeta(preview))
 	}
 	after := scrape()
 	assertDeltas(before, after, map[string]float64{"bridge_results_paged_total": 1})
@@ -685,7 +1049,7 @@ func TestPagingMetricsDeltas(t *testing.T) {
 	surface := &ToolSurface{results: store, cfg: ToolSurfaceConfig{Metrics: metrics}}
 	before = scrape()
 	page := retrieveForOracle(t, surface, `{"handle":"`+handle+`","page":1}`)
-	if page.IsError || structuredResult(page)["page"] != 1 {
+	if page.IsError || pagingMeta(page)["page"] != 1 {
 		t.Fatalf("page retrieval = %#v, want successful page 1", page)
 	}
 	after = scrape()
@@ -696,9 +1060,9 @@ func TestPagingMetricsDeltas(t *testing.T) {
 	refusalBounds.MaxRetainedResultBytes = 1
 	refusalStore.bounds = refusalBounds
 	before = scrape()
-	terminal := deliverBoundedResult(refusalStore, deliveryFixture(strings.Repeat("refusal", 300), true, "code"), refusalOwner, refusalResolve, "code")
-	if structuredResult(terminal)["retention"] != "result_capacity_exceeded" {
-		t.Fatalf("retention terminal = %#v, want result_capacity_exceeded", structuredResult(terminal))
+	terminal := deliverBuiltinBoundedResult(refusalStore, deliveryFixture(strings.Repeat("refusal", 300), true, "code"), refusalOwner, refusalResolve, "code")
+	if pagingMeta(terminal)["retention"] != "result_capacity_exceeded" {
+		t.Fatalf("retention terminal = %#v, want result_capacity_exceeded", pagingMeta(terminal))
 	}
 	after = scrape()
 	assertDeltas(before, after, map[string]float64{`bridge_retention_rejections_total{retention="result_capacity_exceeded"}`: 1})
@@ -708,16 +1072,16 @@ func TestPagingMetricsDeltas(t *testing.T) {
 	evictionBounds.MaxEntriesPerNamespace = 1
 	evictionStore.bounds = evictionBounds
 	before = scrape()
-	first := deliverBoundedResult(evictionStore, deliveryFixture(strings.Repeat("first", 150), false, ""), evictionOwner, evictionResolve, "")
-	if structuredResult(first)["handle"] == nil {
-		t.Fatalf("first FIFO fixture was not retained: %#v", structuredResult(first))
+	first := deliverBuiltinBoundedResult(evictionStore, deliveryFixture(strings.Repeat("first", 150), false, ""), evictionOwner, evictionResolve, "")
+	if pagingMeta(first)["handle"] == nil {
+		t.Fatalf("first FIFO fixture was not retained: %#v", pagingMeta(first))
 	}
 	after = scrape()
 	assertDeltas(before, after, map[string]float64{"bridge_results_paged_total": 1})
 	before = scrape()
-	second := deliverBoundedResult(evictionStore, deliveryFixture(strings.Repeat("second", 150), false, ""), evictionOwner, evictionResolve, "")
-	if structuredResult(second)["handle"] == nil {
-		t.Fatalf("second FIFO fixture was not retained: %#v", structuredResult(second))
+	second := deliverBuiltinBoundedResult(evictionStore, deliveryFixture(strings.Repeat("second", 150), false, ""), evictionOwner, evictionResolve, "")
+	if pagingMeta(second)["handle"] == nil {
+		t.Fatalf("second FIFO fixture was not retained: %#v", pagingMeta(second))
 	}
 	after = scrape()
 	assertDeltas(before, after, map[string]float64{
@@ -799,7 +1163,7 @@ func TestReuseMetricsAndLogEvent(t *testing.T) {
 
 	firstResult := deliveryFixture(strings.Repeat("retained-", 12), false, "")
 	before := scrape()
-	first := deliverBoundedResultWithIdentity(store, firstResult, owner, resolve, "", deliveryIdentityFor(t, firstResult))
+	first := deliverBuiltinBoundedResultWithIdentity(store, firstResult, owner, resolve, "", deliveryIdentityFor(t, firstResult))
 	if first != firstResult {
 		t.Fatal("first under-ceiling delivery changed the result")
 	}
@@ -813,7 +1177,7 @@ func TestReuseMetricsAndLogEvent(t *testing.T) {
 	}
 
 	before = scrape()
-	duplicate := deliverBoundedResultWithIdentity(store, firstResult, owner, resolve, "", deliveryIdentityFor(t, firstResult))
+	duplicate := deliverBuiltinBoundedResultWithIdentity(store, firstResult, owner, resolve, "", deliveryIdentityFor(t, firstResult))
 	after = scrape()
 	assertDeltas(before, after, map[string]float64{
 		`bridge_result_reuse_total{outcome="hit"}`: 1,
@@ -860,7 +1224,7 @@ func TestReuseMetricsAndLogEvent(t *testing.T) {
 	logs.Reset()
 	missResult := deliveryFixture(strings.Repeat("other-result-", 8), false, "")
 	before = scrape()
-	deliverBoundedResultWithIdentity(store, missResult, owner, resolve, "", deliveryIdentityFor(t, missResult))
+	deliverBuiltinBoundedResultWithIdentity(store, missResult, owner, resolve, "", deliveryIdentityFor(t, missResult))
 	after = scrape()
 	assertDeltas(before, after, map[string]float64{
 		`bridge_result_reuse_total{outcome="miss"}`: 1,
@@ -877,7 +1241,7 @@ func TestReuseMetricsAndLogEvent(t *testing.T) {
 	refusalStore.logger = logger
 	refusedResult := deliveryFixture("small but not retainable", false, "")
 	before = scrape()
-	deliverBoundedResultWithIdentity(refusalStore, refusedResult, refusalOwner, refusalResolve, "", deliveryIdentityFor(t, refusedResult))
+	deliverBuiltinBoundedResultWithIdentity(refusalStore, refusedResult, refusalOwner, refusalResolve, "", deliveryIdentityFor(t, refusedResult))
 	after = scrape()
 	assertDeltas(before, after, map[string]float64{
 		`bridge_result_reuse_total{outcome="miss"}`: 1,
@@ -926,7 +1290,7 @@ func duplicateText(t *testing.T, result *mcp.CallToolResult) string {
 
 func assertDuplicateReference(t *testing.T, result *mcp.CallToolResult, entry *resultEntry, upstreamCode string) {
 	t.Helper()
-	metadata := structuredResult(result)
+	metadata := pagingMeta(result)
 	expected := map[string]any{
 		"already_delivered": true,
 		"paging_required":   true,
@@ -952,16 +1316,9 @@ func assertDuplicateReference(t *testing.T, result *mcp.CallToolResult, entry *r
 	}
 	if len(text) < len(entry.payload) {
 		nextRune, _ := utf8.DecodeRune(entry.payload[len(text):])
-		copyMetadata := make(map[string]any, len(metadata))
-		for key, value := range metadata {
-			copyMetadata[key] = value
-		}
-		extended := &mcp.CallToolResult{
-			Content:           []mcp.Content{&mcp.TextContent{Text: text + string(nextRune)}},
-			StructuredContent: copyMetadata,
-			IsError:           result.IsError,
-		}
-		if uint64(mustMeasuredResult(t, extended)) <= entry.previewCeilingBytes {
+		extended := *result
+		extended.Content = []mcp.Content{&mcp.TextContent{Text: text + string(nextRune)}}
+		if uint64(mustMeasuredResult(t, &extended)) <= entry.previewCeilingBytes {
 			t.Fatal("duplicate preview is not the longest rune-aligned prefix that fits")
 		}
 	}
@@ -987,7 +1344,7 @@ func TestDuplicateReferenceDelivery(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		first := deliverBoundedResultWithIdentity(store, original, owner, resolve, "under-code", deliveryIdentityFor(t, original))
+		first := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "under-code", deliveryIdentityFor(t, original))
 		firstBytes, err := json.Marshal(first)
 		if err != nil {
 			t.Fatal(err)
@@ -995,7 +1352,7 @@ func TestDuplicateReferenceDelivery(t *testing.T) {
 		if first != original || !bytes.Equal(firstBytes, originalBytes) {
 			t.Fatal("identity-bearing first under-ceiling delivery was not byte-identical")
 		}
-		second := deliverBoundedResultWithIdentity(store, original, owner, resolve, "under-code", deliveryIdentityFor(t, original))
+		second := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "under-code", deliveryIdentityFor(t, original))
 		identity := deliveryIdentityFor(t, original)
 		entry := store.lookupIdentity(owner, resolve, identity)
 		if entry == nil {
@@ -1008,33 +1365,54 @@ func TestDuplicateReferenceDelivery(t *testing.T) {
 		store, owner, resolve, _ := newSessionDeliveryOracle(t)
 		original := deliveryFixture(strings.Repeat("over🦋-", 180), false, "over-code")
 		identity := deliveryIdentityFor(t, original)
-		first := deliverBoundedResultWithIdentity(store, original, owner, resolve, "over-code", identity)
-		firstHandle, ok := structuredResult(first)["handle"].(string)
+		first := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "over-code", identity)
+		firstHandle, ok := pagingMeta(first)["handle"].(string)
 		if !ok || firstHandle == "" {
-			t.Fatalf("first over-ceiling delivery has no preview handle: %#v", structuredResult(first))
+			t.Fatalf("first over-ceiling entry has no preview handle: %#v", pagingMeta(first))
 		}
-		second := deliverBoundedResultWithIdentity(store, original, owner, resolve, "over-code", deliveryIdentityFor(t, original))
+		second := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "over-code", deliveryIdentityFor(t, original))
 		entry := store.entries[firstHandle]
 		if entry == nil {
 			t.Fatal("first over-ceiling entry was not retained")
 		}
 		assertDuplicateReference(t, second, entry, "over-code")
-		if got := structuredResult(second)["handle"]; got != firstHandle {
+		if got := pagingMeta(second)["handle"]; got != firstHandle {
 			t.Fatalf("duplicate handle = %v, want original preview handle %s", got, firstHandle)
 		}
 	})
 
 	t.Run("floor_ceiling_omits_upstream_code", func(t *testing.T) {
+		measurementStore, measurementOwner, measurementResolve, measurementBounds := newSessionDeliveryOracle(t)
+		measurementBounds.MaxUpstreamCodeBytes = 64
+		measurementStore.bounds = measurementBounds
+		original := deliveryFixture(strings.Repeat("floor", 180), false, strings.Repeat("c", 40))
+		measurementFirst := deliverBuiltinBoundedResultWithIdentity(measurementStore, original, measurementOwner, measurementResolve, strings.Repeat("c", 40), deliveryIdentityFor(t, original))
+		measurementHandle, ok := pagingMeta(measurementFirst)["handle"].(string)
+		if !ok || measurementHandle == "" {
+			t.Fatalf("measurement delivery has no preview handle: %#v", pagingMeta(measurementFirst))
+		}
+		measurementEntry := measurementStore.entries[measurementHandle]
+		if measurementEntry == nil {
+			t.Fatal("measurement result was not retained")
+		}
+		withoutCodeEntry := *measurementEntry
+		withoutCodeEntry.upstreamCode = ""
+		withoutCodeEntry.previewCeilingBytes = ^uint64(0)
+		zeroContentDuplicateWithoutCode := renderDuplicateReference(&withoutCodeEntry)
+		zeroContentDuplicateWithoutCode.Content = []mcp.Content{&mcp.TextContent{}}
+		m := uint64(mustMeasuredResult(t, zeroContentDuplicateWithoutCode))
+		ceiling := m + 40
+		t.Logf("measured zero-content duplicate envelope M=%d; selected preview ceiling C=%d", m, ceiling)
+
 		store, owner, resolve, bounds := newSessionDeliveryOracle(t)
-		bounds.PreviewCeilingBytes = 227
+		bounds.PreviewCeilingBytes = ceiling
 		bounds.MaxUpstreamCodeBytes = 64
 		store.bounds = bounds
-		original := deliveryFixture(strings.Repeat("floor", 180), false, strings.Repeat("c", 40))
-		first := deliverBoundedResultWithIdentity(store, original, owner, resolve, strings.Repeat("c", 40), deliveryIdentityFor(t, original))
-		handle := structuredResult(first)["handle"].(string)
+		first := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, strings.Repeat("c", 40), deliveryIdentityFor(t, original))
+		handle := pagingMeta(first)["handle"].(string)
 		entry := store.entries[handle]
-		second := deliverBoundedResultWithIdentity(store, original, owner, resolve, strings.Repeat("c", 40), deliveryIdentityFor(t, original))
-		metadata := structuredResult(second)
+		second := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, strings.Repeat("c", 40), deliveryIdentityFor(t, original))
+		metadata := pagingMeta(second)
 		if _, present := metadata["upstream_code"]; present {
 			t.Fatalf("upstream_code was not degraded: %#v", metadata)
 		}
@@ -1049,12 +1427,10 @@ func TestDuplicateReferenceDelivery(t *testing.T) {
 			withCodeMetadata[key] = value
 		}
 		withCodeMetadata["upstream_code"] = strings.Repeat("c", 40)
-		withCode := &mcp.CallToolResult{
-			Content:           []mcp.Content{&mcp.TextContent{}},
-			StructuredContent: withCodeMetadata,
-			IsError:           entry.isError,
-		}
-		if uint64(mustMeasuredResult(t, withCode)) <= entry.previewCeilingBytes {
+		withCode := *second
+		withCode.Content = []mcp.Content{&mcp.TextContent{}}
+		withCode.Meta = pagingMetaMap(withCodeMetadata)
+		if uint64(mustMeasuredResult(t, &withCode)) <= entry.previewCeilingBytes {
 			t.Fatal("upstream_code was omitted even though its zero-content envelope fit")
 		}
 	})
@@ -1069,13 +1445,13 @@ func TestDuplicateRetentionRefusalDeliversFull(t *testing.T) {
 		resolve := func(requested resultNamespace) (resultNamespace, bool) {
 			return requested, requested == owner || requested == foreign
 		}
-		if commit := store.commit(foreign, resolve, []byte("foreign"), "", false); commit.handle == "" {
+		if commit := store.commit(foreign, resolve, []byte("foreign"), "", false, nil, emptyContract()); commit.handle == "" {
 			t.Fatalf("foreign capacity fixture was not retained: %#v", commit)
 		}
 		original := deliveryFixture(strings.Repeat("full-result-", 8), false, "")
 		identity := deliveryIdentityFor(t, original)
 		for attempt := 0; attempt < 2; attempt++ {
-			got := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original))
+			got := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original))
 			assertFullDeliveryWithoutReference(t, got, original)
 		}
 		if store.lookupIdentity(owner, resolve, identity) != nil {
@@ -1085,13 +1461,13 @@ func TestDuplicateRetentionRefusalDeliversFull(t *testing.T) {
 
 	t.Run("retired_namespace", func(t *testing.T) {
 		store, owner, resolve, _ := newSessionDeliveryOracle(t)
-		if commit := store.commit(owner, resolve, []byte("seed"), "", false); commit.handle == "" {
+		if commit := store.commit(owner, resolve, []byte("seed"), "", false, nil, emptyContract()); commit.handle == "" {
 			t.Fatalf("retirement seed was not retained: %#v", commit)
 		}
 		store.retire(owner)
 		original := deliveryFixture(strings.Repeat("retired-result-", 8), false, "")
 		for attempt := 0; attempt < 2; attempt++ {
-			got := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original))
+			got := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original))
 			assertFullDeliveryWithoutReference(t, got, original)
 		}
 	})
@@ -1105,9 +1481,9 @@ func TestDuplicateUnderCeilingFirstDeliveryByteIdentical(t *testing.T) {
 	}
 
 	plainStore, plainOwner, plainResolve, _ := newSessionDeliveryOracle(t)
-	plain := deliverBoundedResultWithIdentity(plainStore, original, plainOwner, plainResolve, "", nil)
+	plain := deliverBuiltinBoundedResultWithIdentity(plainStore, original, plainOwner, plainResolve, "", nil)
 	identityStore, identityOwner, identityResolve, _ := newSessionDeliveryOracle(t)
-	identityBearing := deliverBoundedResultWithIdentity(identityStore, original, identityOwner, identityResolve, "", deliveryIdentityFor(t, original))
+	identityBearing := deliverBuiltinBoundedResultWithIdentity(identityStore, original, identityOwner, identityResolve, "", deliveryIdentityFor(t, original))
 	for name, result := range map[string]*mcp.CallToolResult{"plain": plain, "identity": identityBearing} {
 		encoded, err := json.Marshal(result)
 		if err != nil {
@@ -1125,7 +1501,7 @@ func TestDuplicateUnderCeilingFirstDeliveryByteIdentical(t *testing.T) {
 		store, _, _, _ := newDeliveryOracle(t)
 		owner := resultNamespace{sessionID: "unresolved-session"}
 		resolve := func(requested resultNamespace) (resultNamespace, bool) { return requested, requested == owner }
-		got := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", nil)
+		got := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "", nil)
 		if got != original || !bytes.Equal(mustJSONResult(t, got), expected) || store.stats().entries != 0 {
 			t.Fatal("epoch-unresolved first delivery was not unchanged and unretained")
 		}
@@ -1145,8 +1521,8 @@ func TestSessionlessPublisherNoDuplicateReuse(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
 	original := deliveryFixture(strings.Repeat("publisher-result-", 5), false, "")
 	before := store.stats()
-	first := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original))
-	second := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original))
+	first := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original))
+	second := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original))
 	assertFullDeliveryWithoutReference(t, first, original)
 	assertFullDeliveryWithoutReference(t, second, original)
 	if after := store.stats(); after != before {
@@ -1158,16 +1534,16 @@ func TestDuplicateNonNestingWithPaging(t *testing.T) {
 	store, owner, resolve, _ := newSessionDeliveryOracle(t)
 	original := deliveryFixture(strings.Repeat("page-data-", 600), false, "")
 	identity := deliveryIdentityFor(t, original)
-	first := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", identity)
-	handle := structuredResult(first)["handle"].(string)
+	first := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "", identity)
+	handle := pagingMeta(first)["handle"].(string)
 	entry := store.entries[handle]
 	if entry == nil {
 		t.Fatal("first paged result was not retained")
 	}
 	before := store.stats()
-	second := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original))
+	second := deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original))
 	assertDuplicateReference(t, second, entry, "")
-	if got := structuredResult(second)["handle"]; got != handle {
+	if got := pagingMeta(second)["handle"]; got != handle {
 		t.Fatalf("duplicate handle = %v, want retained handle %s", got, handle)
 	}
 	if after := store.stats(); after != before {
@@ -1191,22 +1567,160 @@ func TestDuplicateProjectionGating(t *testing.T) {
 	projected := deliveryFixture(strings.Repeat("projected-result-", 120), false, "")
 	identity := deliveryIdentityFor(t, projected)
 	decision := projectionDecision{Applied: true, Entry: "fixture.tool", Mode: "fields", Fields: []string{"name"}}
-	first := deliverBoundedResultWithIdentity(store, projected, owner, resolve, "", identity, decision)
-	firstEntry := store.entries[structuredResult(first)["handle"].(string)]
+	first := deliverBuiltinBoundedResultWithIdentity(store, projected, owner, resolve, "", identity, decision)
+	firstEntry := store.entries[pagingMeta(first)["handle"].(string)]
 	if firstEntry == nil || firstEntry.identity != "" || firstEntry.projection == nil {
 		t.Fatalf("projected entry was not retained without identity: %#v", firstEntry)
 	}
-	second := deliverBoundedResultWithIdentity(store, projected, owner, resolve, "", deliveryIdentityFor(t, projected))
-	if _, reused := structuredResult(second)["already_delivered"]; reused {
-		t.Fatalf("plain delivery reused a projected identity entry: %#v", structuredResult(second))
+	second := deliverBuiltinBoundedResultWithIdentity(store, projected, owner, resolve, "", deliveryIdentityFor(t, projected))
+	if _, reused := pagingMeta(second)["already_delivered"]; reused {
+		t.Fatalf("plain delivery reused a projected identity entry: %#v", pagingMeta(second))
 	}
-	secondEntry := store.entries[structuredResult(second)["handle"].(string)]
+	secondEntry := store.entries[pagingMeta(second)["handle"].(string)]
 	if secondEntry == nil || secondEntry.identity == "" {
 		t.Fatalf("plain delivery did not create its own identity entry: %#v", secondEntry)
 	}
-	duplicate := deliverBoundedResultWithIdentity(store, projected, owner, resolve, "", deliveryIdentityFor(t, projected))
+	duplicate := deliverBuiltinBoundedResultWithIdentity(store, projected, owner, resolve, "", deliveryIdentityFor(t, projected))
 	assertDuplicateReference(t, duplicate, secondEntry, "")
-	if _, present := structuredResult(duplicate)["projection"]; present {
-		t.Fatalf("duplicate reference disclosed projection metadata: %#v", structuredResult(duplicate))
+	if _, present := pagingMeta(duplicate)["projection"]; present {
+		t.Fatalf("duplicate reference disclosed projection metadata: %#v", pagingMeta(duplicate))
+	}
+}
+
+func TestSubstitutionLogFields(t *testing.T) {
+	contract := outputSchemaContract("fixture-server", "fixture-tool", json.RawMessage(`{"required":["relative_path","content"]}`))
+	makeResult := func(structured any) *mcp.CallToolResult {
+		return &mcp.CallToolResult{
+			Content:           []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 8500)}},
+			StructuredContent: structured,
+		}
+	}
+	tests := []struct {
+		name          string
+		structured    any
+		projection    []projectionDecision
+		terminal      bool
+		frameKind     string
+		omission      string
+		missing       []any
+		wantDelivered any
+	}{
+		{name: "absent upstream object", structured: nil, frameKind: "preview", omission: "upstream", missing: []any{"content", "relative_path"}},
+		{name: "non-object upstream value", structured: []any{"not-an-object"}, frameKind: "preview", omission: "upstream", missing: []any{"content", "relative_path"}},
+		{name: "verbatim object missing required key", structured: map[string]any{"relative_path": "./fixture"}, frameKind: "preview", omission: "upstream", missing: []any{"content"}, wantDelivered: map[string]any{"relative_path": "./fixture"}},
+		{name: "fit omission", structured: map[string]any{"relative_path": "./fixture", "content": strings.Repeat("c", 2048)}, frameKind: "preview", omission: "budget", missing: []any{"content", "relative_path"}},
+		{name: "projection mutation", structured: map[string]any{"relative_path": "./fixture", "content": "value"}, projection: []projectionDecision{{Mutated: true}}, frameKind: "preview", omission: "projection", missing: []any{"content", "relative_path"}},
+		{name: "terminal delivery-time contract", structured: map[string]any{"relative_path": "./fixture"}, terminal: true, frameKind: "terminal", omission: "upstream", missing: []any{"content"}, wantDelivered: map[string]any{"relative_path": "./fixture"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			store, owner, resolve, _ := newSchemaDeliveryOracle(t, 512)
+			if test.terminal {
+				store.bounds.MaxRetainedResultBytes = 1
+			}
+			var stdout, stderr substitutionEventCapture
+			store.logger = observe.NewLogger(&stdout, &stderr)
+			frame := deliverBoundedResult(store, makeResult(test.structured), owner, resolve, "", contract, test.projection...)
+			if test.wantDelivered != nil && !reflect.DeepEqual(frame.StructuredContent, test.wantDelivered) {
+				t.Fatalf("verbatim structuredContent = %#v, want %#v", frame.StructuredContent, test.wantDelivered)
+			}
+			if test.wantDelivered == nil {
+				assertStructuredContentAbsent(t, frame)
+			}
+			assertSubstitutionLogRecord(t, &stdout, &stderr, contract.tool, test.frameKind, test.omission, test.missing)
+			assertSubstitutionMetricCount(t, store.metrics, test.frameKind, 1)
+		})
+	}
+
+	t.Run("schema-less built-in is quiet", func(t *testing.T) {
+		store, owner, resolve, _ := newSchemaDeliveryOracle(t, 512)
+		var stdout, stderr substitutionEventCapture
+		store.logger = observe.NewLogger(&stdout, &stderr)
+		deliverBuiltinBoundedResult(store, makeResult(nil), owner, resolve, "")
+		if stdout.Len() != 0 || stderr.Len() != 0 {
+			t.Fatalf("schema-less built-in emitted substitution log: stdout=%q stderr=%q", stdout.String(), stderr.String())
+		}
+		assertSubstitutionMetricCount(t, store.metrics, "", 0)
+	})
+
+	t.Run("fully satisfied schema is quiet", func(t *testing.T) {
+		store, owner, resolve, _ := newSchemaDeliveryOracle(t, 512)
+		var stdout, stderr substitutionEventCapture
+		store.logger = observe.NewLogger(&stdout, &stderr)
+		result := makeResult(map[string]any{"relative_path": "./fixture", "content": "value"})
+		deliverBoundedResult(store, result, owner, resolve, "", contract)
+		if stdout.Len() != 0 || stderr.Len() != 0 {
+			t.Fatalf("satisfied schema emitted substitution log: stdout=%q stderr=%q", stdout.String(), stderr.String())
+		}
+		assertSubstitutionMetricCount(t, store.metrics, "", 0)
+	})
+}
+
+func TestSubstitutionDuplicateUsesPersistedContract(t *testing.T) {
+	store, _, _, _ := newSchemaDeliveryOracle(t, 8192)
+	owner := resultNamespace{sessionID: "substitution-session", epoch: "1"}
+	resolve := func(requested resultNamespace) (resultNamespace, bool) { return requested, requested == owner }
+	contract := outputSchemaContract("fixture-server", "fixture-tool", json.RawMessage(`{"required":["relative_path","content"]}`))
+	result := &mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{Text: "small payload"}},
+		StructuredContent: map[string]any{"relative_path": "./fixture"},
+	}
+	identity := deliveryIdentityFor(t, result)
+	var stdout, stderr substitutionEventCapture
+	store.logger = observe.NewLogger(&stdout, &stderr)
+	if first := deliverBoundedResultWithIdentity(store, result, owner, resolve, "", identity, contract); first != result {
+		t.Fatal("first under-ceiling delivery did not pass through")
+	}
+	duplicate := deliverBoundedResultWithIdentity(store, result, owner, resolve, "", deliveryIdentityFor(t, result), emptyContract())
+	assertSubstitutionLogRecord(t, &stdout, &stderr, contract.tool, "duplicate", "upstream", []any{"content"})
+	assertSubstitutionMetricCount(t, store.metrics, "duplicate", 1)
+	if duplicate.StructuredContent == nil {
+		t.Fatal("duplicate should deliver the verbatim object despite its missing required property")
+	}
+}
+
+
+type substitutionEventCapture struct {
+	bytes.Buffer
+}
+
+func (capture *substitutionEventCapture) Write(data []byte) (int, error) {
+	if bytes.Contains(data, []byte(`"event":"structured_content_substituted"`)) {
+		return capture.Buffer.Write(data)
+	}
+	return len(data), nil
+}
+
+func assertSubstitutionLogRecord(t *testing.T, stdout, stderr *substitutionEventCapture, tool, frameKind, omission string, missing []any) {
+	t.Helper()
+	if stdout.Len() != 0 || strings.Count(stderr.String(), "\n") != 1 {
+		t.Fatalf("substitution log stdout=%q stderr=%q; want exactly one warn line on stderr", stdout.String(), stderr.String())
+	}
+	var record map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(stderr.Bytes()), &record); err != nil {
+		t.Fatalf("decode substitution log: %v: %q", err, stderr.String())
+	}
+	if record["event"] != "structured_content_substituted" || record["level"] != "warn" ||
+		record["server"] != "fixture-server" || record["tool"] != tool ||
+		record["frame_kind"] != frameKind || record["omission_reason"] != omission ||
+		!reflect.DeepEqual(record["missing_properties"], missing) {
+		t.Fatalf("substitution log = %#v; want tool=%q frame=%q reason=%q missing=%#v", record, tool, frameKind, omission, missing)
+	}
+}
+
+func assertSubstitutionMetricCount(t *testing.T, metrics *observe.Metrics, frameKind string, count int) {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	metrics.Handler().ServeHTTP(recorder, httptest.NewRequest("GET", "/metrics", nil))
+	exposition := recorder.Body.String()
+	const metric = "bridge_structured_content_substitutions_total"
+	if got := strings.Count(exposition, metric+"{frame_kind="); got != count {
+		t.Fatalf("substitution metric sample count = %d, want %d: %s", got, count, exposition)
+	}
+	if count > 0 {
+		want := fmt.Sprintf(`%s{frame_kind=%q} %d`, metric, frameKind, count)
+		if !strings.Contains(exposition, want) {
+			t.Fatalf("missing substitution metric sample %q: %s", want, exposition)
+		}
 	}
 }

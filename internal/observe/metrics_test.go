@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 // exposition renders one instance's exposition. Each Metrics owns its registry,
@@ -332,5 +334,38 @@ func TestProjectionMetricsBoundedLabelsAndOutcomes(t *testing.T) {
 		if strings.Contains(exp, unbounded) {
 			t.Errorf("unbounded projection label %q reached exposition: %s", unbounded, exp)
 		}
+	}
+}
+
+func TestSubstitutionCounterHarness(t *testing.T) {
+	m := NewMetrics(nil)
+	var counter *prometheus.CounterVec = m.structuredContentSubstitutions
+	if counter == nil {
+		t.Fatal("substitution counter is nil")
+	}
+	frameKinds := []string{"preview", "terminal", "duplicate"}
+	for _, frameKind := range frameKinds {
+		if !m.RecordStructuredContentSubstitution(frameKind) {
+			t.Errorf("registered frame kind %q was refused", frameKind)
+		}
+	}
+	if m.RecordStructuredContentSubstitution("page") {
+		t.Fatal("unregistered frame kind was accepted")
+	}
+	var nilMetrics *Metrics
+	if nilMetrics.RecordStructuredContentSubstitution("preview") {
+		t.Fatal("nil metrics accepted a substitution")
+	}
+
+	exp := exposition(t, m)
+	for _, frameKind := range frameKinds {
+		want := `bridge_structured_content_substitutions_total{frame_kind="` + frameKind + `"} 1`
+		if !strings.Contains(exp, want) {
+			t.Errorf("missing substitution sample %q in exposition: %s", want, exp)
+		}
+	}
+	if strings.Contains(exp, `frame_kind="page"`) || strings.Contains(exp, "omission_reason=") ||
+		strings.Count(exp, "bridge_structured_content_substitutions_total{") != 3 {
+		t.Fatalf("substitution counter has an unbounded or extra label: %s", exp)
 	}
 }

@@ -28,8 +28,8 @@ func retrieveForOracle(t *testing.T, surface *ToolSurface, arguments string) *mc
 func TestHandleRejectionUniformHandler(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
 	other := resultNamespace{sessionID: "other-session", epoch: "1"}
-	foreign := deliverBoundedResult(store, deliveryFixture(strings.Repeat("foreign", 200), false, ""), other, func(value resultNamespace) (resultNamespace, bool) { return value, true }, "")
-	foreignHandle := structuredResult(foreign)["handle"].(string)
+	foreign := deliverBuiltinBoundedResult(store, deliveryFixture(strings.Repeat("foreign", 200), false, ""), other, func(value resultNamespace) (resultNamespace, bool) { return value, true }, "")
+	foreignHandle := pagingMeta(foreign)["handle"].(string)
 	surface := &ToolSurface{results: store}
 	inputs := []string{
 		`{"handle":"` + strings.Repeat("A", 43) + `"}`,
@@ -61,8 +61,8 @@ func TestHandleRejectionUniformHandler(t *testing.T) {
 
 func TestPageBoundsValidated(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
-	preview := deliverBoundedResult(store, deliveryFixture(strings.Repeat("pages", 200), false, ""), owner, resolve, "")
-	handle := structuredResult(preview)["handle"].(string)
+	preview := deliverBuiltinBoundedResult(store, deliveryFixture(strings.Repeat("pages", 200), false, ""), owner, resolve, "")
+	handle := pagingMeta(preview)["handle"].(string)
 	surface := &ToolSurface{results: store}
 	invalid := retrieveForOracle(t, surface, `{"handle":"`+handle+`","page":9999}`)
 	if !invalid.IsError || structuredResult(invalid)["code"] != "invalid_arguments" {
@@ -75,8 +75,8 @@ func TestPageBoundsValidated(t *testing.T) {
 
 func TestRetrieveShapeInvalid(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
-	preview := deliverBoundedResult(store, deliveryFixture(strings.Repeat("live", 200), false, ""), owner, resolve, "")
-	handle := structuredResult(preview)["handle"].(string)
+	preview := deliverBuiltinBoundedResult(store, deliveryFixture(strings.Repeat("live", 200), false, ""), owner, resolve, "")
+	handle := pagingMeta(preview)["handle"].(string)
 	surface := &ToolSurface{results: store}
 	cases := []string{
 		`{"handle":"bad","page":1}`,
@@ -94,8 +94,8 @@ func TestRetrieveShapeInvalid(t *testing.T) {
 
 func TestRetrieveValidationPrecedence(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
-	preview := deliverBoundedResult(store, deliveryFixture(strings.Repeat("live", 200), false, ""), owner, resolve, "")
-	handle := structuredResult(preview)["handle"].(string)
+	preview := deliverBuiltinBoundedResult(store, deliveryFixture(strings.Repeat("live", 200), false, ""), owner, resolve, "")
+	handle := pagingMeta(preview)["handle"].(string)
 	surface := &ToolSurface{results: store}
 	cases := []struct {
 		name string
@@ -119,10 +119,11 @@ func TestRetrieveValidationPrecedence(t *testing.T) {
 
 func TestRetrieveResultDefaultsPage(t *testing.T) {
 	store, owner, resolve, _ := newDeliveryOracle(t)
-	preview := deliverBoundedResult(store, deliveryFixture(strings.Repeat("page", 200), false, ""), owner, resolve, "")
-	handle := structuredResult(preview)["handle"].(string)
+	preview := deliverBuiltinBoundedResult(store, deliveryFixture(strings.Repeat("page", 200), false, ""), owner, resolve, "")
+	handle := pagingMeta(preview)["handle"].(string)
 	page := retrieveForOracle(t, &ToolSurface{results: store}, `{"handle":"`+handle+`"}`)
-	if page.IsError || structuredResult(page)["page"] != 1 {
+	if page.IsError || pagingMeta(page)["page"] != 1 {
 		t.Fatalf("default retrieval page = %#v", page)
 	}
+	assertPagingStructuredContentAbsent(t, page)
 }

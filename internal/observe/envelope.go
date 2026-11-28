@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 const SchemaVersion = 1
@@ -320,6 +321,24 @@ func addEnvelopeFields(record map[string]any, fields map[string]any) bool {
 				return false
 			}
 			record[key] = text
+		case "frame_kind":
+			text, ok := value.(string)
+			if !ok || (text != "preview" && text != "terminal" && text != "duplicate") {
+				return false
+			}
+			record[key] = text
+		case "missing_properties":
+			names, ok := boundedMissingProperties(value)
+			if !ok {
+				return false
+			}
+			record[key] = names
+		case "omission_reason":
+			text, ok := value.(string)
+			if !ok || (text != "budget" && text != "projection" && text != "upstream") {
+				return false
+			}
+			record[key] = text
 		case "refresh_id":
 			id, ok := value.(string)
 			if !ok || !validHexID(id) {
@@ -501,6 +520,64 @@ func addEnvelopeFields(record map[string]any, fields map[string]any) bool {
 	}
 	return true
 }
+
+const maxMissingProperties = 32
+const maxMissingPropertyNameBytes = 64
+
+func boundedMissingProperties(value any) ([]string, bool) {
+	switch names := value.(type) {
+	case []string:
+		if names == nil {
+			return nil, false
+		}
+		count := len(names)
+		if count > maxMissingProperties {
+			count = maxMissingProperties
+		}
+		bounded := make([]string, count)
+		for index, name := range names {
+			if !utf8.ValidString(name) {
+				return nil, false
+			}
+			if index < count {
+				bounded[index] = truncateMissingPropertyName(name)
+			}
+		}
+		return bounded, true
+	case []any:
+		if names == nil {
+			return nil, false
+		}
+		count := len(names)
+		if count > maxMissingProperties {
+			count = maxMissingProperties
+		}
+		bounded := make([]string, count)
+		for index, value := range names {
+			name, ok := value.(string)
+			if !ok || !utf8.ValidString(name) {
+				return nil, false
+			}
+			if index < count {
+				bounded[index] = truncateMissingPropertyName(name)
+			}
+		}
+		return bounded, true
+	default:
+		return nil, false
+	}
+}
+
+func truncateMissingPropertyName(name string) string {
+	if len(name) <= maxMissingPropertyNameBytes {
+		return name
+	}
+	end := maxMissingPropertyNameBytes
+	for !utf8.RuneStart(name[end]) {
+		end--
+	}
+	return name[:end]
+}
 func validProjectionReason(reason string) bool {
 	switch reason {
 	case "full_requested", "upstream_select_present", "upstream_error",
@@ -678,6 +755,7 @@ var envelopeFieldNames = [...]string{
 	"final_shape",
 	"final_structured_presence",
 	"final_text_presence",
+	"frame_kind",
 	"generation",
 	"http_bytes",
 	"http_bytes_bucket",
@@ -689,9 +767,11 @@ var envelopeFieldNames = [...]string{
 	"mcp_method",
 	"message",
 	"metadata_target_registered",
+	"missing_properties",
 	"mode",
 	"next_attempt_ms",
 	"oauth_enabled",
+	"omission_reason",
 	"operation",
 	"operation_id",
 	"operation_id_state",

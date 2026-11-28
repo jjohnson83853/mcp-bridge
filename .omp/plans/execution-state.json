@@ -1,35 +1,35 @@
 {
   "schemaVersion": 2,
-  "feature": "token-efficient-tool-responses-ticket06-r7",
-  "revision": "r7",
+  "feature": "bounded-result-schema-compat",
+  "revision": "r13",
   "projectRoot": "/home/opencode/projects/default/mcp-bridge",
   "spec": {
-    "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/ticket06-spec-r7.md",
-    "sha256": "29f28e399596bb79fd2064c12820f6e8db89b3af27f8ce17f58ee0dcbb2cc782",
+    "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bounded-result-schema-compat/spec-r13.md",
+    "sha256": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
     "sectionBindings": {
       "requirements": {
-        "revision": "r7",
-        "sha256": "876f7c1db973282c32bfe60627323e5cda3bba6ae9a0e84859373e2aaa072b0e"
+        "revision": "r13",
+        "sha256": "2733dd5d16f86f7c8cb6d6d35f789c9675cdf0d34627cbb0d7df10cd742bd9f7"
       },
       "design": {
-        "revision": "r7",
-        "sha256": "4069ba81279f4e6e2203a994393ca936316b8defe9c2abc4f7b4e956f4c0a346"
+        "revision": "r13",
+        "sha256": "d783fceecfe2eee4432969ffabb5206772d180a8874e8cbcc221ddc29937a838"
       },
       "tasks": {
-        "revision": "r7",
-        "sha256": "c201cbfbc7c82cb68c330dea89c4f1a2cd24fb1f717aff1b5c7ca32e9a54fd1b"
+        "revision": "r13",
+        "sha256": "1a01bc4807829951bfec4e82b5c6d80343c6d10e365567455b67cadbcd5ac70e"
       },
       "envelope": {
-        "revision": "r7",
-        "sha256": "44d2ce7780dbffa2dc34204ec1f80226cefe4805c475589a6ce02da2c0e0119a"
+        "revision": "r13",
+        "sha256": "98406773774e6d41742693d609cc37e7de09b582467e49e1963bef2d57aa6a1f"
       }
     }
   },
   "packet": {
-    "digest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
+    "digest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
     "branches": [
       {
-        "id": "token-efficient-tool-responses-ticket06-r7-b1",
+        "id": "bounded-result-schema-compat-r13",
         "answerIds": [],
         "taskIds": [
           "CR1",
@@ -37,32 +37,30 @@
           "T1",
           "T2",
           "T3",
-          "T4",
-          "T5",
-          "T6"
+          "T4"
         ],
         "envelopeId": "env-1",
         "sectionBindings": {
           "requirements": {
-            "revision": "r7",
-            "sha256": "876f7c1db973282c32bfe60627323e5cda3bba6ae9a0e84859373e2aaa072b0e"
+            "revision": "r13",
+            "sha256": "2733dd5d16f86f7c8cb6d6d35f789c9675cdf0d34627cbb0d7df10cd742bd9f7"
           },
           "design": {
-            "revision": "r7",
-            "sha256": "4069ba81279f4e6e2203a994393ca936316b8defe9c2abc4f7b4e956f4c0a346"
+            "revision": "r13",
+            "sha256": "d783fceecfe2eee4432969ffabb5206772d180a8874e8cbcc221ddc29937a838"
           },
           "tasks": {
-            "revision": "r7",
-            "sha256": "c201cbfbc7c82cb68c330dea89c4f1a2cd24fb1f717aff1b5c7ca32e9a54fd1b"
+            "revision": "r13",
+            "sha256": "1a01bc4807829951bfec4e82b5c6d80343c6d10e365567455b67cadbcd5ac70e"
           },
           "envelope": {
-            "revision": "r7",
-            "sha256": "44d2ce7780dbffa2dc34204ec1f80226cefe4805c475589a6ce02da2c0e0119a"
+            "revision": "r13",
+            "sha256": "98406773774e6d41742693d609cc37e7de09b582467e49e1963bef2d57aa6a1f"
           }
         }
       }
     ],
-    "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1"
+    "selectedBranchId": "bounded-result-schema-compat-r13"
   },
   "actors": {
     "plannerId": "planner",
@@ -73,320 +71,125 @@
   "requirements": [
     {
       "id": "R1",
-      "summary": "R1 duplicate reference delivery: a byte-identical repeat of a live same-session retained delivery returns the existing bridge handle plus a bounded preview and already_delivered=true; under-ceiling results become referenceable, amending ticket-01 R1/AC1 only for byte-identical repeats."
+      "summary": "Every bounded frame (preview, page/retrieval, terminal, duplicate-reference) delivers structuredContent that is upstream-verbatim or absent, never a bridge envelope key."
     },
     {
       "id": "R2",
-      "summary": "R2 execution never suppressed: every invocation dispatches upstream first; comparison is after dispatch; dedupe affects delivery only."
+      "summary": "The per-frame paging envelope relocates to result._meta[\"mcp-bridge/paging\"] with today's exact key sets; paging and handle retrieval work end to end and pages concatenate byte-equal to the retained payload."
     },
     {
       "id": "R3",
-      "summary": "R3 fresh result wins: identical arguments with different produced bytes deliver the new result, never the stale reference."
+      "summary": "Under-ceiling (DIRECT) results are unchanged: content and structuredContent pass through exactly as today with no paging meta."
     },
     {
       "id": "R4",
-      "summary": "R4 session-scoped unguessable references: 43-char crypto/rand handles bound to (session, stamped epoch); other sessions get the byte-identical invalid_handle rejection."
+      "summary": "A bounded whole-result frame whose delivered structuredContent lacks an advertised required property logs one warn event structured_content_substituted with server, tool, frame kind and sorted missing_properties, and increments a counter."
     },
     {
       "id": "R5",
-      "summary": "R5 full retrieval and typed expiry: referenced content is reconstructible through retrieve_result; expired references yield result_expired then invalid_handle per ticket-01 R16."
+      "summary": "Hard failure only when a rendered bounded frame would carry neither non-empty content[] text nor structuredContent."
     },
     {
       "id": "R6",
-      "summary": "R6 no double indirection: an over-ceiling duplicate references the same retained handle, never a new handle pointing at another reference."
-    },
-    {
-      "id": "R7",
-      "summary": "R7 identity domain: SHA-256 over exactly five components (server, tool, catalog revision, canonical arguments, produced upstream result bytes before bridge decoration), with projection-processed deliveries excluded from reuse."
-    },
-    {
-      "id": "R8",
-      "summary": "R8 under-ceiling retention and refusal fidelity: session-ful small results are retained with small-entry-protected eviction; retention refusal still delivers the full original result and only forfeits reuse."
-    },
-    {
-      "id": "R9",
-      "summary": "R9 lifetime: matches are valid only against the live entry via a clock check; reclamation stays at existing sweep points; old handles keep ticket-01 typed errors; no TTL refresh."
-    },
-    {
-      "id": "R10",
-      "summary": "R10 session scope: reuse only within (session, epoch); epoch bumps isolate; session-less publisher namespace records no identity and never reuses."
-    },
-    {
-      "id": "R11",
-      "summary": "R11 observability: reuse hits/misses and small-result retention visible through existing logger and Prometheus registry with bounded labels and no payload/argument/handle leakage."
-    },
-    {
-      "id": "R12",
-      "summary": "R12 compatibility: non-duplicate ticket-01 deliveries and every existing oracle stay green; only mechanical seam-variant updates; no new config keys or diagnostics; README documents reuse additively."
+      "summary": "SEP-2106 structured output is preserved verbatim where the upstream object is available and fits the frame budget."
     }
   ],
   "authorization": {
-    "mode": "bounded",
-    "id": "owner-authorization:641a136c6959031ba9bf9f1fad551fdd",
-    "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
-    "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1",
+    "mode": "milestone",
+    "id": "auth-milestone-option1",
+    "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+    "selectedBranchId": "bounded-result-schema-compat-r13",
     "receipt": {
-      "sourceId": "src-owner-authorization-ad73abcac20f2abf",
-      "recordedAt": "2026-11-28T14:18:00Z",
+      "sourceId": "source-owner-determination-option1",
+      "recordedAt": "2026-11-28T19:19:32.724Z",
       "response": {
         "origin": "user",
         "explicit": true,
         "timedOut": false,
         "automatic": false,
-        "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
-        "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1"
+        "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+        "selectedBranchId": "bounded-result-schema-compat-r13",
+        "milestone": true
       }
     }
   },
   "reviews": {
     "specification": {
-      "verdict": "pass",
-      "reviewerId": "code-reviewer",
-      "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
+      "verdict": "waived",
+      "reason": "Owner Option 1 determination: r13 approved by CodeReviewer; Critic C4 task-dependency finding resolved via authorized execution amendment",
       "receipt": {
-        "sourceId": "review-specification-4ab58441e5c73fb6c1da736fdb00b97506776a806468676e6e4c9a25782b3d1c",
-        "recordedAt": "2026-11-28T14:14:38.605Z",
+        "sourceId": "source-owner-determination-option1",
+        "recordedAt": "2026-11-28T19:19:32.724Z",
         "response": {
-          "origin": "reviewer",
-          "verdict": "pass"
+          "origin": "user",
+          "explicit": true,
+          "timedOut": false,
+          "automatic": false,
+          "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+          "selectedBranchId": "bounded-result-schema-compat-r13",
+          "milestone": true
         }
       }
     },
     "tasks": {
-      "verdict": "pass",
-      "reviewerId": "critic",
-      "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
+      "verdict": "waived",
+      "reason": "Owner Option 1 determination: task boundaries sequenced with isolated T1 GREEN assertion subset per owner-determination-option1",
       "receipt": {
-        "sourceId": "review-tasks-a79f2f53cc915d111a3d69f33a8494d58a8a33e64b44ea2e77200f44ddb3e31f",
-        "recordedAt": "2026-11-28T14:15:58.047Z",
+        "sourceId": "source-owner-determination-option1",
+        "recordedAt": "2026-11-28T19:19:32.724Z",
         "response": {
-          "origin": "reviewer",
-          "verdict": "pass"
+          "origin": "user",
+          "explicit": true,
+          "timedOut": false,
+          "automatic": false,
+          "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+          "selectedBranchId": "bounded-result-schema-compat-r13",
+          "milestone": true
         }
       }
     }
   },
   "sources": [
     {
-      "id": "src-issue-120",
-      "kind": "repository",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/issue-120.json",
-        "sha256": "5d0400534e7fa2ff4a1fc85129df0ac3ba8dd99dea5eb62651ea17bb1780b14a"
-      },
-      "locator": "GitHub jjohnson83853/mcp-bridge#120 snapshot including owner measurement comment",
-      "recordedAt": "2026-11-28T12:40:00Z"
-    },
-    {
-      "id": "src-refinement-120",
-      "kind": "observation",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/refinement.md",
-        "sha256": "c1bf243c5ac3dcee7fe3e58ddc55689ba48b089fbb5ae7b9d6735668e6a0e668"
-      },
-      "locator": "issue-refiner assessment for #120",
-      "recordedAt": "2026-11-28T12:40:00Z"
-    },
-    {
-      "id": "src-intake-decisions",
-      "kind": "observation",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/intake-decisions.md",
-        "sha256": "e4e65a73bba6e1176fba58d183243dbb1ae37c2770c4dcbfe7bc8f203ee49e42"
-      },
-      "locator": "coordinator intake rulings and verified source anchors for ticket 06",
-      "recordedAt": "2026-11-28T12:40:00Z"
-    },
-    {
-      "id": "src-review-cr-r1",
-      "kind": "observation",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r1-source-bcf4c2f5-20261128T130118Z.txt",
-        "sha256": "bcf4c2f52489feb786334e21127309970047e3a0b9b99baf827acf7b0142ef29"
-      },
-      "locator": "CodeReviewer REQUEST CHANGES observation F1-F12 on spec r1 (round seq 121)",
-      "recordedAt": "2026-11-28T13:01:18Z"
-    },
-    {
-      "id": "src-review-cr-r2",
-      "kind": "observation",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r2-source-0e5a6d6e-20261128T131714Z.txt",
-        "sha256": "0e5a6d6e80bf4e0ab5a39dff24eaa008978adefd1cfa212d335940699eebf3cf"
-      },
-      "locator": "CodeReviewer REQUEST CHANGES observation H1-H2/L1-L4 on spec r2 (round seq 122)",
-      "recordedAt": "2026-11-28T13:17:14Z"
-    },
-    {
-      "id": "src-review-cr-r3",
-      "kind": "observation",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r3-source-5ea9a4c4-20261128T133045Z.txt",
-        "sha256": "5ea9a4c486dc8e7cde86cc3cab7f410def3b5c250ec9a50857f55b99bb03615a"
-      },
-      "locator": "CodeReviewer REQUEST CHANGES observation M1/L5/L6 on spec r3 (round seq 123)",
-      "recordedAt": "2026-11-28T13:30:45Z"
-    },
-    {
-      "id": "src-review-cr-r4",
-      "kind": "observation",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r4-source-050ef05e-20261128T134002Z.txt",
-        "sha256": "050ef05eb6a2b543a6d4962a8616c979de06bc853b4af1f014195e3dff19539c"
-      },
-      "locator": "CodeReviewer APPROVE observation L5/L7 on spec r4 (round seq 124)",
-      "recordedAt": "2026-11-28T13:40:02Z"
-    },
-    {
-      "id": "src-review-cr-r5",
-      "kind": "observation",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r5-source-8fea61b8-20261128T134639Z.txt",
-        "sha256": "8fea61b8c033c69277434fb50befad8afe02b13ae0768e81b3f9f5ff5f956a62"
-      },
-      "locator": "CodeReviewer APPROVE observation M2/M3 on spec r5 (round seq 125)",
-      "recordedAt": "2026-11-28T13:46:39Z"
-    },
-    {
-      "id": "src-review-ct-r5",
-      "kind": "observation",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-ct-r5-source-08c6f6f3-20261128T135126Z.txt",
-        "sha256": "08c6f6f39386adeaff338de5d24239d56571b58ebe737dcc7def66c59a88e1f6"
-      },
-      "locator": "Critic REVISE observation C1-C3 on spec r5",
-      "recordedAt": "2026-11-28T13:51:26Z"
-    },
-    {
-      "id": "src-review-cr-r6",
-      "kind": "observation",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r6-source-0ecfe266-20261128T140204Z.txt",
-        "sha256": "0ecfe2660dbe89ca8ba32f72335e825d0ae3500fe221a3dad13f9a93698fcb02"
-      },
-      "locator": "CodeReviewer APPROVE observation M4/M5/L8/L9 on spec r6 (round seq 126)",
-      "recordedAt": "2026-11-28T14:02:04Z"
-    },
-    {
-      "id": "review-specification-4ab58441e5c73fb6c1da736fdb00b97506776a806468676e6e4c9a25782b3d1c",
-      "kind": "observation",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r7b-source-9583a0c1-20261128T141430Z.txt",
-        "sha256": "9583a0c159bb3fb5e80e2bf3635e3a568c92e2cb33c9f83b89c8c7080b756a17"
-      },
-      "locator": "specification review observation for token-efficient-tool-responses-ticket06-spec-r7b@r7",
-      "recordedAt": "2026-11-28T14:14:38.605Z"
-    },
-    {
-      "id": "review-tasks-a79f2f53cc915d111a3d69f33a8494d58a8a33e64b44ea2e77200f44ddb3e31f",
-      "kind": "observation",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-ct-r7b-observation.json",
-        "sha256": "c7b1a32e7a06bf0d340356c0de6bacfa4a21523631e69d24a2cea14cbe2dec91"
-      },
-      "locator": "tasks review observation for token-efficient-tool-responses-ticket06-spec-r7b@r7",
-      "recordedAt": "2026-11-28T14:15:58.047Z"
-    },
-    {
-      "id": "src-owner-authorization-ad73abcac20f2abf",
+      "id": "source-owner-determination-option1",
       "kind": "user-message",
       "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/owner-authorization-r7-20261128T141800Z.txt",
-        "sha256": "f320b604bb341dbe14a2d65526f0206008f503ef249d3a15ce0f26a45a7fff68"
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/owner-determination-option1.md",
+        "sha256": "9f27e588aa4db9603db36ac67ee6c7c5dd52d1cc1e337e5f1dfe613c911402ea"
       },
-      "locator": "Owner answer to milestone authorization form: auth=implement",
-      "recordedAt": "2026-11-28T14:18:00Z"
-    },
-    {
-      "id": "src-owner-reopen-d69f17920c6b96ad",
-      "kind": "user-message",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/owner-scope-decision-r8-20261128T151500Z.txt",
-        "sha256": "b9048f4f747cf98a86943bfbdd77c13f458ea11dbea17edda9a5cee9bce5ea69"
-      },
-      "locator": "Owner answer to discovery-reuse conflict: scope=exclude-discovery",
-      "recordedAt": "2026-11-28T15:15:00Z"
+      "locator": "user-message:Proceed with Option 1",
+      "recordedAt": "2026-11-28T19:19:32.724Z"
     }
   ],
   "decisions": [
     {
-      "id": "D1",
-      "inputDigest": "5d0400534e7fa2ff4a1fc85129df0ac3ba8dd99dea5eb62651ea17bb1780b14a",
-      "kind": "owner",
-      "status": "resolved",
-      "question": "Implement issue #120 at its stated scope despite the measured 0.8% duplicate rate and the wontfix suggestion?",
-      "answer": "Yes - implement issue #120 at its stated acceptance scope.",
-      "rationale": "Explicit owner directive in the active session.",
-      "sourceIds": [
-        "src-issue-120"
-      ],
-      "affects": [
-        "R1",
-        "R6"
-      ]
-    },
-    {
-      "id": "D2",
-      "inputDigest": "e4e65a73bba6e1176fba58d183243dbb1ae37c2770c4dcbfe7bc8f203ee49e42",
+      "id": "AD12-t2-paging-envelope-read-migration",
+      "inputDigest": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
       "kind": "technical",
       "status": "resolved",
-      "question": "Which results are eligible for duplicate reuse, and is the session-less namespace eligible?",
-      "answer": "All delivered sizes in session-ful namespaces only; session-less publisher namespace never reuses.",
-      "rationale": "AC1 is unqualified; the issue conditions reuse on the same session.",
+      "question": "Who migrates the page/retrieval-frame envelope reads that live in T1-owned test files once T2 relocates page frames into Meta?",
+      "answer": "T2 migrates, as a class, every read of a page or retrieval frame envelope in internal/service/bounded_delivery_test.go, internal/service/field_projection_surface_test.go and internal/service/retrieve_result_test.go to the pagingMeta accessor; both amendment files are added to T2 effective write set and the packet envelope writePaths. Enumerated at authorization: bounded_delivery_test.go:425,447,540,562,1000; field_projection_surface_test.go:490,526.",
+      "rationale": "Spec sec.3 Test-envelope migration assigns consumer migration to the change that relocates the envelope; T1 could not perform it because page frames were still flat during T1. Class rule prevents site-by-site iteration: reads of the result of renderResultPage/retrieveForOracle go through pagingMeta; whole-result frames (preview/terminal/duplicate) keep reading StructuredContent; applyDirectProjection inputs are not frames and are unchanged. Mechanical read re-pointing only, assertion semantics identical; precedent: retrieve_result_test.go already declared for both T1 and T2. No acceptance text, AC ownership or assertion semantics change; no T1 reopen.",
       "sourceIds": [
-        "src-issue-120",
-        "src-intake-decisions"
+        "source-owner-determination-option1"
       ],
       "affects": [
-        "R1",
-        "R8",
-        "R10"
+        "T2"
       ]
     },
     {
-      "id": "D3",
-      "inputDigest": "e4e65a73bba6e1176fba58d183243dbb1ae37c2770c4dcbfe7bc8f203ee49e42",
+      "id": "AD13-t3-envelope-field-census-pin",
+      "inputDigest": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
       "kind": "technical",
       "status": "resolved",
-      "question": "What byte domain defines the result half of duplicate identity?",
-      "answer": "The produced upstream result bytes before bridge decoration; projection-processed deliveries are excluded.",
-      "rationale": "Delivered envelopes differ by construction; projection disclosures are request-specific.",
+      "question": "Who updates the envelope field-census pin in cmd/mcp-bridge/config_envelope_test.go:169, which the mandated three-name vocabulary extension necessarily breaks (133 -> 136)?",
+      "answer": "T3 updates that single pin; the file is added to T3 effect set and the packet envelope writePaths.",
+      "rationale": "Spec sec.4 AD6 mandates the three-name union extension and calls the independent literal pin a forced write path; the census pin is the same vocabulary fact one file over, in the same package as T3 already-owned cmd/mcp-bridge/logging_contract_test.go. Mechanical count update only, no other assertion touched, no acceptance or witness semantics change; no new critic receipt; no re-dispatch, T3 continues in flight.",
       "sourceIds": [
-        "src-intake-decisions",
-        "src-review-cr-r1"
+        "source-owner-determination-option1"
       ],
       "affects": [
-        "R7"
-      ]
-    },
-    {
-      "id": "owner-amendment:T4:80a02eb7f81c4e3b1db77393f12c1a555c2f35ae19f45a3373c567085fced29f",
-      "inputDigest": "64f4b0d08978eea29aadc7d7b04dc06c5b67158374a950cc723cc6862dc61e10",
-      "kind": "owner",
-      "status": "resolved",
-      "question": "Approve these named effects and resolve the listed execution blockers?",
-      "answer": "Owner explicitly directed this task amendment and retry.",
-      "rationale": "explicit-owner-amendment",
-      "sourceIds": [
-        "src-owner-authorization-ad73abcac20f2abf"
-      ],
-      "affects": [
-        "T4"
-      ]
-    },
-    {
-      "id": "owner-reopen:T4:705f9cdb24ad6415",
-      "inputDigest": "64f4b0d08978eea29aadc7d7b04dc06c5b67158374a950cc723cc6862dc61e10",
-      "kind": "owner",
-      "status": "resolved",
-      "question": "Reopen T4 for the owner-authorized repair round?",
-      "answer": "Owner explicitly authorized one bounded repair round; T4 reopened for repair.",
-      "rationale": "explicit-owner-amendment",
-      "sourceIds": [
-        "src-owner-reopen-d69f17920c6b96ad"
-      ],
-      "affects": [
-        "T4"
+        "T3"
       ]
     }
   ],
@@ -399,47 +202,40 @@
       "T1",
       "T2",
       "T3",
-      "T4",
-      "T5",
-      "T6"
+      "T4"
     ],
     "readPaths": [
-      ".scratch/token-efficient-tool-responses/ticket06-spec-r7.md",
-      ".scratch/token-efficient-tool-responses/ticket06-spec-r1.md",
-      ".scratch/token-efficient-tool-responses/ticket06-spec-r6.md",
-      ".scratch/token-efficient-tool-responses/ticket06-spec-r5.md",
-      ".scratch/token-efficient-tool-responses/ticket06-spec-r4.md",
-      ".scratch/token-efficient-tool-responses/ticket06-spec-r3.md",
-      ".scratch/token-efficient-tool-responses/ticket06-spec-r2.md",
-      ".scratch/token-efficient-tool-responses/spec.md",
-      ".scratch/token-efficient-tool-responses/issues",
-      ".omp/artifacts/token-eff06",
-      ".omp/plans/decisions.md",
+      "internal/",
+      ".scratch/bounded-result-schema-compat/",
+      "docs/",
+      "go.mod",
       "README.md",
-      "docs",
-      ".omp/RULES.md",
-      "internal/service",
-      "internal/catalog",
-      "internal/config",
-      "internal/observe",
-      "cmd/mcp-bridge"
+      ".omp/artifacts/"
     ],
     "writePaths": [
-      "internal/service/result_reuse.go",
-      "internal/service/result_reuse_test.go",
-      "internal/service/result_handle.go",
-      "internal/service/result_handle_test.go",
       "internal/service/bounded_delivery.go",
-      "internal/service/bounded_delivery_test.go",
-      "internal/service/field_projection_surface_test.go",
-      "internal/service/retrieve_result_test.go",
-      "internal/service/tools.go",
+      "internal/service/result_handle.go",
       "internal/service/direct_execution.go",
-      "internal/service/result_paging_integration_test.go",
+      "internal/service/tools.go",
       "internal/observe/metrics.go",
       "internal/observe/log.go",
+      "internal/service/field_projection.go",
+      "internal/config/bounds.go",
+      "internal/config/validate_edge_test.go",
+      "internal/observe/envelope.go",
+      "docs/logging-contract.md",
+      "cmd/mcp-bridge/logging_contract_test.go",
       "internal/observe/log_test.go",
-      "README.md"
+      "internal/observe/metrics_test.go",
+      "internal/observe/edge_test.go",
+      "internal/service/bounded_delivery_test.go",
+      "internal/service/result_handle_test.go",
+      "internal/service/field_projection_surface_test.go",
+      "internal/service/result_paging_integration_test.go",
+      "internal/service/retrieve_result_test.go",
+      "internal/service/discovery_paging_test.go",
+      "internal/service/progressive_direct_execution_test.go",
+      "cmd/mcp-bridge/config_envelope_test.go"
     ],
     "allowedEffects": [
       "read",
@@ -456,10 +252,7 @@
     ],
     "decisionPolicy": {
       "technicalDecisionIds": [],
-      "ownerCategories": [
-        "scope-change",
-        "acceptance-change"
-      ]
+      "ownerCategories": []
     },
     "retryPolicy": {
       "maxAttempts": 1,
@@ -471,217 +264,173 @@
   },
   "tasks": [
     {
+      "status": "pending",
       "id": "CR1",
       "stage": "research",
-      "status": "done",
       "blockedBy": [],
       "requires": [],
       "effects": {
         "kind": "read",
         "paths": [
-          ".scratch/token-efficient-tool-responses/ticket06-spec-r7.md"
+          ".scratch/bounded-result-schema-compat/spec-r13.md"
         ]
       },
       "acceptanceIds": [],
-      "evidenceIds": [
-        "ev-cr1-review-r7"
-      ],
+      "evidenceIds": [],
       "agentRoles": [
         "code-reviewer"
       ]
     },
     {
+      "status": "pending",
       "id": "CT1",
       "stage": "research",
-      "status": "done",
       "blockedBy": [],
       "requires": [],
       "effects": {
         "kind": "read",
         "paths": [
-          ".scratch/token-efficient-tool-responses/ticket06-spec-r7.md"
+          ".scratch/bounded-result-schema-compat/spec-r13.md"
         ]
       },
       "acceptanceIds": [],
-      "evidenceIds": [
-        "ev-ct1-review-r7"
-      ],
+      "evidenceIds": [],
       "agentRoles": [
         "critic"
       ]
     },
     {
+      "status": "done",
       "id": "T1",
       "stage": "implementation",
-      "status": "done",
       "blockedBy": [],
       "requires": [],
-      "effects": {
-        "kind": "write",
-        "paths": [
-          "internal/service/result_reuse.go",
-          "internal/service/result_reuse_test.go"
-        ]
-      },
       "acceptanceIds": [
-        "AC7"
+        "AC1",
+        "AC5",
+        "AC6"
       ],
       "evidenceIds": [
-        "ev-t1-ac7-identity"
+        "ev-t1-focused-matrix"
       ],
       "agentRoles": [
         "engineer"
-      ]
+      ],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/service/bounded_delivery.go",
+          "internal/service/result_handle.go",
+          "internal/service/direct_execution.go",
+          "internal/service/tools.go",
+          "internal/service/field_projection.go",
+          "internal/service/bounded_delivery_test.go",
+          "internal/service/field_projection_surface_test.go",
+          "internal/service/retrieve_result_test.go",
+          "internal/service/result_handle_test.go"
+        ]
+      }
     },
     {
+      "status": "done",
       "id": "T2",
       "stage": "implementation",
-      "status": "done",
       "blockedBy": [
         "T1"
       ],
       "requires": [],
-      "effects": {
-        "kind": "write",
-        "paths": [
-          "internal/service/result_handle.go",
-          "internal/service/result_handle_test.go"
-        ]
-      },
       "acceptanceIds": [
-        "AC3",
-        "AC8",
-        "AC10",
-        "AC11"
+        "AC4",
+        "AC9"
       ],
       "evidenceIds": [
-        "ev-t2-store-identity"
+        "ev-t2-failure-page-envelope-read",
+        "ev-t2-service-suite",
+        "ev-t2-config-feasibility"
       ],
       "agentRoles": [
         "engineer"
-      ]
-    },
-    {
-      "id": "T3",
-      "stage": "implementation",
-      "status": "done",
-      "blockedBy": [
-        "T2"
       ],
-      "requires": [],
       "effects": {
         "kind": "write",
         "paths": [
           "internal/service/bounded_delivery.go",
+          "internal/service/result_paging_integration_test.go",
+          "internal/service/retrieve_result_test.go",
+          "internal/service/discovery_paging_test.go",
+          "internal/service/progressive_direct_execution_test.go",
+          "internal/config/bounds.go",
+          "internal/config/validate_edge_test.go",
           "internal/service/bounded_delivery_test.go",
-          "internal/service/field_projection_surface_test.go",
-          "internal/service/retrieve_result_test.go"
+          "internal/service/field_projection_surface_test.go"
         ]
-      },
-      "acceptanceIds": [
-        "AC1",
-        "AC9",
-        "AC11"
-      ],
-      "evidenceIds": [
-        "ev-t3-seam"
-      ],
-      "agentRoles": [
-        "engineer"
-      ]
+      }
     },
     {
-      "id": "T4",
-      "stage": "implementation",
       "status": "done",
+      "id": "T3",
+      "stage": "implementation",
       "blockedBy": [
-        "T3"
+        "T1"
       ],
       "requires": [],
-      "effects": {
-        "kind": "write",
-        "paths": [
-          "internal/service/tools.go",
-          "internal/service/direct_execution.go",
-          "internal/service/result_paging_integration_test.go"
-        ]
-      },
       "acceptanceIds": [
-        "AC1",
         "AC2",
-        "AC3",
-        "AC4",
-        "AC5",
-        "AC6",
         "AC7",
-        "AC10",
-        "AC15",
-        "AC16"
+        "AC8"
       ],
       "evidenceIds": [
-        "ev-t4-repair"
+        "ev-t3-observe-vocabulary",
+        "ev-t3-cmd-wire",
+        "ev-t3-service-emission"
       ],
       "agentRoles": [
         "engineer"
-      ]
-    },
-    {
-      "id": "T5",
-      "stage": "implementation",
-      "status": "done",
-      "blockedBy": [
-        "T3"
       ],
-      "requires": [],
       "effects": {
         "kind": "write",
         "paths": [
+          "internal/service/bounded_delivery.go",
           "internal/observe/metrics.go",
           "internal/observe/log.go",
+          "internal/observe/envelope.go",
           "internal/observe/log_test.go",
+          "internal/observe/metrics_test.go",
+          "internal/observe/edge_test.go",
+          "internal/service/bounded_delivery_test.go",
+          "cmd/mcp-bridge/logging_contract_test.go",
+          "docs/logging-contract.md",
+          "cmd/mcp-bridge/config_envelope_test.go"
+        ]
+      }
+    },
+    {
+      "status": "done",
+      "id": "T4",
+      "stage": "implementation",
+      "blockedBy": [
+        "T1"
+      ],
+      "requires": [],
+      "acceptanceIds": [
+        "AC3"
+      ],
+      "evidenceIds": [
+        "ev-t4-failure-duplicate-floor",
+        "ev-t4-ac3-guard-oracle",
+        "ev-t4-service-suite",
+        "ev-full-suite"
+      ],
+      "agentRoles": [
+        "engineer"
+      ],
+      "effects": {
+        "kind": "write",
+        "paths": [
           "internal/service/bounded_delivery.go",
           "internal/service/bounded_delivery_test.go"
         ]
-      },
-      "acceptanceIds": [
-        "AC12"
-      ],
-      "evidenceIds": [
-        "ev-t5-observability"
-      ],
-      "agentRoles": [
-        "engineer"
-      ]
-    },
-    {
-      "id": "T6",
-      "stage": "verification",
-      "status": "done",
-      "blockedBy": [
-        "T1",
-        "T2",
-        "T3",
-        "T4",
-        "T5"
-      ],
-      "requires": [],
-      "effects": {
-        "kind": "write",
-        "paths": [
-          "README.md",
-          "internal/service/result_paging_integration_test.go"
-        ]
-      },
-      "acceptanceIds": [
-        "AC13",
-        "AC14"
-      ],
-      "evidenceIds": [
-        "ev-t6-verification"
-      ],
-      "agentRoles": [
-        "engineer"
-      ]
+      }
     }
   ],
   "capabilities": [],
@@ -692,8 +441,7 @@
         "R1"
       ],
       "ownerTaskIds": [
-        "T3",
-        "T4"
+        "T1"
       ],
       "method": "test",
       "requiredEvidenceKinds": [
@@ -703,10 +451,10 @@
     {
       "id": "AC2",
       "requirementIds": [
-        "R2"
+        "R4"
       ],
       "ownerTaskIds": [
-        "T4"
+        "T3"
       ],
       "method": "test",
       "requiredEvidenceKinds": [
@@ -715,33 +463,6 @@
     },
     {
       "id": "AC3",
-      "requirementIds": [
-        "R3"
-      ],
-      "ownerTaskIds": [
-        "T2",
-        "T4"
-      ],
-      "method": "test",
-      "requiredEvidenceKinds": [
-        "test"
-      ]
-    },
-    {
-      "id": "AC4",
-      "requirementIds": [
-        "R4"
-      ],
-      "ownerTaskIds": [
-        "T4"
-      ],
-      "method": "test",
-      "requiredEvidenceKinds": [
-        "test"
-      ]
-    },
-    {
-      "id": "AC5",
       "requirementIds": [
         "R5"
       ],
@@ -754,12 +475,38 @@
       ]
     },
     {
+      "id": "AC4",
+      "requirementIds": [
+        "R2"
+      ],
+      "ownerTaskIds": [
+        "T2"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC5",
+      "requirementIds": [
+        "R3"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
       "id": "AC6",
       "requirementIds": [
         "R6"
       ],
       "ownerTaskIds": [
-        "T4"
+        "T1"
       ],
       "method": "test",
       "requiredEvidenceKinds": [
@@ -769,11 +516,10 @@
     {
       "id": "AC7",
       "requirementIds": [
-        "R7"
+        "R4"
       ],
       "ownerTaskIds": [
-        "T1",
-        "T4"
+        "T3"
       ],
       "method": "test",
       "requiredEvidenceKinds": [
@@ -783,10 +529,10 @@
     {
       "id": "AC8",
       "requirementIds": [
-        "R8"
+        "R4"
       ],
       "ownerTaskIds": [
-        "T2"
+        "T3"
       ],
       "method": "test",
       "requiredEvidenceKinds": [
@@ -796,104 +542,11 @@
     {
       "id": "AC9",
       "requirementIds": [
-        "R8"
+        "R2",
+        "R5"
       ],
       "ownerTaskIds": [
-        "T3"
-      ],
-      "method": "test",
-      "requiredEvidenceKinds": [
-        "test"
-      ]
-    },
-    {
-      "id": "AC10",
-      "requirementIds": [
-        "R9"
-      ],
-      "ownerTaskIds": [
-        "T2",
-        "T4"
-      ],
-      "method": "test",
-      "requiredEvidenceKinds": [
-        "test"
-      ]
-    },
-    {
-      "id": "AC11",
-      "requirementIds": [
-        "R10"
-      ],
-      "ownerTaskIds": [
-        "T2",
-        "T3"
-      ],
-      "method": "test",
-      "requiredEvidenceKinds": [
-        "test"
-      ]
-    },
-    {
-      "id": "AC12",
-      "requirementIds": [
-        "R11"
-      ],
-      "ownerTaskIds": [
-        "T5"
-      ],
-      "method": "test",
-      "requiredEvidenceKinds": [
-        "test"
-      ]
-    },
-    {
-      "id": "AC13",
-      "requirementIds": [
-        "R12"
-      ],
-      "ownerTaskIds": [
-        "T6"
-      ],
-      "method": "test",
-      "requiredEvidenceKinds": [
-        "test"
-      ]
-    },
-    {
-      "id": "AC14",
-      "requirementIds": [
-        "R12"
-      ],
-      "ownerTaskIds": [
-        "T6"
-      ],
-      "method": "test",
-      "requiredEvidenceKinds": [
-        "test"
-      ]
-    },
-    {
-      "id": "AC15",
-      "requirementIds": [
-        "R1",
-        "R7"
-      ],
-      "ownerTaskIds": [
-        "T4"
-      ],
-      "method": "test",
-      "requiredEvidenceKinds": [
-        "test"
-      ]
-    },
-    {
-      "id": "AC16",
-      "requirementIds": [
-        "R7"
-      ],
-      "ownerTaskIds": [
-        "T4"
+        "T2"
       ],
       "method": "test",
       "requiredEvidenceKinds": [
@@ -903,313 +556,308 @@
   ],
   "evidence": [
     {
-      "id": "ev-cr1-review-r7",
-      "kind": "inspection",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r7b-source-9583a0c1-20261128T141430Z.txt",
-        "sha256": "9583a0c159bb3fb5e80e2bf3635e3a568c92e2cb33c9f83b89c8c7080b756a17"
-      },
-      "feature": "token-efficient-tool-responses-ticket06-r7",
-      "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
-      "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1",
-      "taskIds": [
-        "CR1"
-      ],
-      "acceptanceIds": [],
-      "outcome": "pass",
-      "observedAt": "2026-11-28T14:14:30Z",
-      "producer": "coordinator",
-      "details": {
-        "rubric": "canonical independent review recorded for r7",
-        "observedOutcome": "CodeReviewer APPROVE (seq 128) on candidate r7b; canonical receipts recorded"
-      },
-      "contractAnchor": "fe3f481cc2a3d51ce13a522729de34bfa53b75e5f5069a9adeaf015ddb763e41",
-      "executionInput": {
-        "argv": [],
-        "cwd": "/home/opencode/projects/default/mcp-bridge",
-        "timeoutMs": 120000,
-        "declaredInputs": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/ticket06-spec-r7.md",
-            "sha256": "29f28e399596bb79fd2064c12820f6e8db89b3af27f8ce17f58ee0dcbb2cc782"
-          }
-        ],
-        "effectPaths": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/ticket06-spec-r7.md",
-            "sha256": "29f28e399596bb79fd2064c12820f6e8db89b3af27f8ce17f58ee0dcbb2cc782"
-          }
-        ]
-      }
-    },
-    {
-      "id": "ev-ct1-review-r7",
-      "kind": "inspection",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-ct-r7b-observation.json",
-        "sha256": "c7b1a32e7a06bf0d340356c0de6bacfa4a21523631e69d24a2cea14cbe2dec91"
-      },
-      "feature": "token-efficient-tool-responses-ticket06-r7",
-      "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
-      "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1",
-      "taskIds": [
-        "CT1"
-      ],
-      "acceptanceIds": [],
-      "outcome": "pass",
-      "observedAt": "2026-11-28T14:25:00Z",
-      "producer": "coordinator",
-      "details": {
-        "rubric": "canonical independent critic observation recorded for r7",
-        "observedOutcome": "Critic PASS on candidate r7b; canonical observation bound"
-      },
-      "contractAnchor": "24bc3abbc5a5e2eca9b17f4e0465816156da9dd2899c36a70c99dff589ade707",
-      "executionInput": {
-        "argv": [],
-        "cwd": "/home/opencode/projects/default/mcp-bridge",
-        "timeoutMs": 120000,
-        "declaredInputs": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/ticket06-spec-r7.md",
-            "sha256": "29f28e399596bb79fd2064c12820f6e8db89b3af27f8ce17f58ee0dcbb2cc782"
-          }
-        ],
-        "effectPaths": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/ticket06-spec-r7.md",
-            "sha256": "29f28e399596bb79fd2064c12820f6e8db89b3af27f8ce17f58ee0dcbb2cc782"
-          }
-        ]
-      }
-    },
-    {
-      "id": "ev-t1-ac7-identity",
+      "id": "ev-t1-focused-matrix",
       "kind": "test",
       "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/t1-focused-tests.log",
-        "sha256": "6db846c6b9ac289bd008c5ebf8eccf1011603adaa774ca7e7ee561ca0adcabdd"
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t1-focused-matrix.log",
+        "sha256": "4479f0e4828913fedbde0e5f50b6e17f0b85027caea7f3ef03d1cb86bdea5314"
       },
-      "feature": "token-efficient-tool-responses-ticket06-r7",
-      "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
-      "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1",
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
       "taskIds": [
         "T1"
+      ],
+      "acceptanceIds": [
+        "AC1",
+        "AC5",
+        "AC6"
+      ],
+      "outcome": "pass",
+      "observedAt": "2026-11-28T19:50:07Z",
+      "producer": "engineer",
+      "details": {
+        "command": "go test ./internal/service/ -run '^(TestPreviewBoundedAndMetadata|TestTerminalPreviewsBounded|TestDuplicateReferenceDelivery|TestBoundedFramesStructuredContentSchemaCompatible|TestDirectBoundaryFidelityUnchanged|TestBoundedPreviewDeliversUpstreamStructured|TestPagesConcatenateToOriginal)$' -count=1",
+        "exitCode": 0
+      },
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test",
+          "./internal/service/",
+          "-run",
+          "T1-focused-matrix",
+          "-count=1"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 300000,
+        "declaredInputs": [
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bounded-result-schema-compat/spec-r13.md",
+            "sha256": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65"
+          }
+        ],
+        "effectPaths": []
+      }
+    },
+    {
+      "id": "ev-t2-failure-page-envelope-read",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t2-failure-projection-headroom.log",
+        "sha256": "383702e8ae96c0c11c31115086d0e8e26ac39f462e41cc8324b053f7e0592c0e"
+      },
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
+      "taskIds": [
+        "T2"
+      ],
+      "acceptanceIds": [
+        "AC4"
+      ],
+      "outcome": "fail",
+      "observedAt": "2026-11-28T19:56:00Z",
+      "producer": "coordinator",
+      "details": {
+        "command": "go test ./internal/service/ -run ^TestProjectionSurfaceMaximalRequestHeadroomAndClamp$ -count=1",
+        "exitCode": 1
+      },
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test",
+          "./internal/service/",
+          "-count=1"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 300000,
+        "declaredInputs": [],
+        "effectPaths": []
+      }
+    },
+    {
+      "id": "ev-t2-service-suite",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t2-service.log",
+        "sha256": "6147e6dfe7a5919e5627af24b893629ffc60cf07ea329f29f9de31a2450ef740"
+      },
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
+      "taskIds": [
+        "T2"
+      ],
+      "acceptanceIds": [
+        "AC4"
+      ],
+      "outcome": "pass",
+      "observedAt": "2026-11-28T19:57:50Z",
+      "producer": "coordinator",
+      "details": {
+        "command": "go test ./internal/service/ -count=1",
+        "exitCode": 0
+      },
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 300000,
+        "declaredInputs": [],
+        "effectPaths": []
+      }
+    },
+    {
+      "id": "ev-t2-config-feasibility",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t2-config.log",
+        "sha256": "5e51aef8bd853f3bffaf98c5e33c13b4a7d805d030782ab73c5c1eb316499c14"
+      },
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
+      "taskIds": [
+        "T2"
+      ],
+      "acceptanceIds": [
+        "AC9"
+      ],
+      "outcome": "pass",
+      "observedAt": "2026-11-28T19:57:50Z",
+      "producer": "coordinator",
+      "details": {
+        "command": "go test ./internal/config/ -count=1",
+        "exitCode": 0
+      },
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 300000,
+        "declaredInputs": [],
+        "effectPaths": []
+      }
+    },
+    {
+      "id": "ev-t3-observe-vocabulary",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t3-observe-serial.log",
+        "sha256": "31aa0aa3d1fb71313debacf42f2615230fc5fdab6d1dda0d4ecb3831f3c97cca"
+      },
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
+      "taskIds": [
+        "T3"
+      ],
+      "acceptanceIds": [
+        "AC8"
+      ],
+      "outcome": "pass",
+      "observedAt": "2026-11-28T20:14:49Z",
+      "producer": "coordinator",
+      "details": {
+        "command": "go test ./internal/observe/ -count=1",
+        "exitCode": 0
+      },
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 300000,
+        "declaredInputs": [],
+        "effectPaths": []
+      }
+    },
+    {
+      "id": "ev-t3-cmd-wire",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t3-cmd-serial.log",
+        "sha256": "6958ea91d8bdfbe135aec2247a74266c9900d6b21337485b0ee760cf9cf8c25d"
+      },
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
+      "taskIds": [
+        "T3"
       ],
       "acceptanceIds": [
         "AC7"
       ],
       "outcome": "pass",
-      "observedAt": "2026-11-28T14:35:00Z",
-      "producer": "engineer",
+      "observedAt": "2026-11-28T20:14:49Z",
+      "producer": "coordinator",
       "details": {
-        "command": "go test ./internal/service -run 'TestInvocationIdentityKeyDomains|TestInvocationIdentityKeyMemoized' -count=1 && go vet ./internal/service",
+        "command": "go test ./cmd/mcp-bridge/ -count=1",
         "exitCode": 0
       },
-      "contractAnchor": "c6a4bfec7f490fd02b5d0ec7e4cd16bef096e1c6de355ba4142493df78d3e574",
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
       "executionInput": {
         "argv": [
           "go",
-          "test",
-          "./internal/service",
-          "-run",
-          "TestInvocationIdentityKeyDomains|TestInvocationIdentityKeyMemoized",
-          "-count=1",
-          "&&",
-          "go",
-          "vet",
-          "./internal/service"
+          "test"
         ],
         "cwd": "/home/opencode/projects/default/mcp-bridge",
-        "timeoutMs": 120000,
-        "declaredInputs": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_reuse.go",
-            "sha256": "ad690581327b4e2c78cee94521a5ec56381749bc2966c344aa08d43486ec247c"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_reuse_test.go",
-            "sha256": "0882542fc819fd6db03127a4abc05503ecb263c352a00698a08dc6284d66a714"
-          }
-        ],
-        "effectPaths": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_reuse.go",
-            "sha256": "ad690581327b4e2c78cee94521a5ec56381749bc2966c344aa08d43486ec247c"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_reuse_test.go",
-            "sha256": "0882542fc819fd6db03127a4abc05503ecb263c352a00698a08dc6284d66a714"
-          }
-        ]
+        "timeoutMs": 300000,
+        "declaredInputs": [],
+        "effectPaths": []
       }
     },
     {
-      "id": "ev-t2-store-identity",
+      "id": "ev-t3-service-emission",
       "kind": "test",
       "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/t2-focused-tests.log",
-        "sha256": "81d44006517dc490dba3adcec0839c2f29e0e3bc5b429ca9828a027a27a0d1ce"
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t3-service-serial.log",
+        "sha256": "93221f54b23070977787d274e50a6e9cea6d5fa08517c3ccb5a9a819e8a3b548"
       },
-      "feature": "token-efficient-tool-responses-ticket06-r7",
-      "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
-      "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1",
-      "taskIds": [
-        "T2"
-      ],
-      "acceptanceIds": [
-        "AC3",
-        "AC8",
-        "AC10",
-        "AC11"
-      ],
-      "outcome": "pass",
-      "observedAt": "2026-11-28T14:45:00Z",
-      "producer": "engineer",
-      "details": {
-        "command": "go test ./internal/service -run 'TestDuplicateIdentityMatchAndMiss|TestSmallResultRetainedForReuse|TestDuplicateChangedResultDeliversFreshStore|TestDuplicateEpochBumpIsolationStore' -count=1 && go test ./internal/service -count=1 && go vet ./internal/service",
-        "exitCode": 0
-      },
-      "contractAnchor": "7257dfd959df926f4b9da057b1186c90438fa291536ec22e6f92218e4e245b32",
-      "executionInput": {
-        "argv": [
-          "go",
-          "test",
-          "./internal/service",
-          "-run",
-          "TestDuplicateIdentityMatchAndMiss|TestSmallResultRetainedForReuse|TestDuplicateChangedResultDeliversFreshStore|TestDuplicateEpochBumpIsolationStore",
-          "-count=1",
-          "&&",
-          "go",
-          "test",
-          "./internal/service",
-          "-count=1",
-          "&&",
-          "go",
-          "vet",
-          "./internal/service"
-        ],
-        "cwd": "/home/opencode/projects/default/mcp-bridge",
-        "timeoutMs": 120000,
-        "declaredInputs": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_handle.go",
-            "sha256": "3a8499e76cd630b7d30fc3928fd1319788fbc3ba3b0095f203ab24322b14c62a"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_handle_test.go",
-            "sha256": "ca611f21978bc60f0703cc689173c357467bca51fad7b917aa56438329065f6c"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_reuse.go",
-            "sha256": "ad690581327b4e2c78cee94521a5ec56381749bc2966c344aa08d43486ec247c"
-          }
-        ],
-        "effectPaths": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_handle.go",
-            "sha256": "3a8499e76cd630b7d30fc3928fd1319788fbc3ba3b0095f203ab24322b14c62a"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_handle_test.go",
-            "sha256": "ca611f21978bc60f0703cc689173c357467bca51fad7b917aa56438329065f6c"
-          }
-        ]
-      }
-    },
-    {
-      "id": "ev-t3-seam",
-      "kind": "test",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/t3-focused-tests.log",
-        "sha256": "9322aba28b317198a7b261965e45096d5135e2565886c22dd4a674d6ec6b9974"
-      },
-      "feature": "token-efficient-tool-responses-ticket06-r7",
-      "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
-      "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1",
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
       "taskIds": [
         "T3"
       ],
       "acceptanceIds": [
-        "AC1",
-        "AC9",
-        "AC11"
+        "AC2"
       ],
       "outcome": "pass",
-      "observedAt": "2026-11-28T14:55:00Z",
-      "producer": "engineer",
+      "observedAt": "2026-11-28T20:14:49Z",
+      "producer": "coordinator",
       "details": {
-        "command": "go test ./internal/service -run 'TestDuplicateReferenceDelivery|TestDuplicateRetentionRefusalDeliversFull|TestDuplicateUnderCeilingFirstDeliveryByteIdentical|TestSessionlessPublisherNoDuplicateReuse|TestDuplicateNonNestingWithPaging|TestDuplicateProjectionGating' -count=1 && go test ./internal/service -count=1 && go vet ./internal/service",
+        "command": "go test ./internal/service/ -count=1",
         "exitCode": 0
       },
-      "contractAnchor": "4612a79595dee37d1c6d561cd0df831d9d3b9154d111b3a9386f2850df959660",
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
       "executionInput": {
         "argv": [
           "go",
-          "test",
-          "./internal/service",
-          "-run",
-          "TestDuplicateReferenceDelivery|TestDuplicateRetentionRefusalDeliversFull|TestDuplicateUnderCeilingFirstDeliveryByteIdentical|TestSessionlessPublisherNoDuplicateReuse|TestDuplicateNonNestingWithPaging|TestDuplicateProjectionGating",
-          "-count=1",
-          "&&",
-          "go",
-          "test",
-          "./internal/service",
-          "-count=1",
-          "&&",
-          "go",
-          "vet",
-          "./internal/service"
+          "test"
         ],
         "cwd": "/home/opencode/projects/default/mcp-bridge",
-        "timeoutMs": 120000,
-        "declaredInputs": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery.go",
-            "sha256": "baae6bb39157adb1c27e553db9220883654c40d2981f018cf405e4ee8f6c62b2"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery_test.go",
-            "sha256": "5ee9d304954c012f79fc60c2d3191a5c58cde16969ab72fcffc864bbd9f6009e"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/field_projection_surface_test.go",
-            "sha256": "10652c5dd64afd99246d1d10e2b2b7838c8ed28bc0729c50f30489f43fd060d6"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/retrieve_result_test.go",
-            "sha256": "9a38eea69a9283627f89ca76d991c9c08fbd63e36d7ff1599767b2c6652c4ff6"
-          }
-        ],
-        "effectPaths": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery.go",
-            "sha256": "baae6bb39157adb1c27e553db9220883654c40d2981f018cf405e4ee8f6c62b2"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery_test.go",
-            "sha256": "5ee9d304954c012f79fc60c2d3191a5c58cde16969ab72fcffc864bbd9f6009e"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/field_projection_surface_test.go",
-            "sha256": "10652c5dd64afd99246d1d10e2b2b7838c8ed28bc0729c50f30489f43fd060d6"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/retrieve_result_test.go",
-            "sha256": "9a38eea69a9283627f89ca76d991c9c08fbd63e36d7ff1599767b2c6652c4ff6"
-          }
-        ]
+        "timeoutMs": 300000,
+        "declaredInputs": [],
+        "effectPaths": []
       }
     },
     {
-      "id": "ev-t4-surfaces",
+      "id": "ev-t4-failure-duplicate-floor",
       "kind": "test",
       "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/t4-focused-tests.log",
-        "sha256": "c2a441e78f9880d9b857b7c205eb356a62d36d579ec0757c9ffa79b543cba084"
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t4-failure-duplicate-floor.log",
+        "sha256": "759f52beefe0e789b4df73a88881622a6592950aef0b8e9b47185a9ecc78cef2"
       },
-      "feature": "token-efficient-tool-responses-ticket06-r7",
-      "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
-      "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1",
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
+      "taskIds": [
+        "T4"
+      ],
+      "acceptanceIds": [
+        "AC3"
+      ],
+      "outcome": "fail",
+      "observedAt": "2026-11-28T20:17:33Z",
+      "producer": "coordinator",
+      "details": {
+        "command": "go test ./internal/service/ -run ^TestDuplicateReferenceDelivery/floor_ceiling_omits_upstream_code$ -count=1",
+        "exitCode": 1
+      },
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 300000,
+        "declaredInputs": [],
+        "effectPaths": []
+      }
+    },
+    {
+      "id": "ev-full-suite-coverage",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t4-full-suite.log",
+        "sha256": "ef1c3b35d67f9a920d2a6feb6379a06698bcd3c67afd66dc3cb603f1510a2ce7"
+      },
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
       "taskIds": [
         "T4"
       ],
@@ -1221,190 +869,112 @@
         "AC5",
         "AC6",
         "AC7",
-        "AC10",
-        "AC15",
-        "AC16"
+        "AC8",
+        "AC9"
       ],
-      "outcome": "pass",
-      "observedAt": "2026-11-28T15:05:00Z",
-      "producer": "engineer",
+      "outcome": "fail",
+      "observedAt": "2026-11-28T20:21:27Z",
+      "producer": "coordinator",
       "details": {
-        "command": "go test ./internal/service -run 'TestDuplicate' -count=1 && go test ./internal/service -count=1 && go test -race ./internal/service -run 'TestDuplicate|TestExposeSessionIsolation' -count=1 && go vet ./internal/service",
-        "exitCode": 0
+        "command": "go test ./... -count=1 -coverprofile=...",
+        "exitCode": 1
       },
-      "contractAnchor": "743627fc97224e729420f835c8facd44cc742dc9513bc81104bd46bf19830316",
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
       "executionInput": {
         "argv": [
           "go",
-          "test",
-          "./internal/service",
-          "-run",
-          "TestDuplicate",
-          "-count=1",
-          "&&",
-          "go",
-          "test",
-          "./internal/service",
-          "-count=1",
-          "&&",
-          "go",
-          "test",
-          "-race",
-          "./internal/service",
-          "-run",
-          "TestDuplicate|TestExposeSessionIsolation",
-          "-count=1",
-          "&&",
-          "go",
-          "vet",
-          "./internal/service"
+          "test"
         ],
         "cwd": "/home/opencode/projects/default/mcp-bridge",
-        "timeoutMs": 120000,
-        "declaredInputs": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/direct_execution.go",
-            "sha256": "08cc71f229fad9b117b6c6df7410110c3a1dc987f4d10b3a4272354ff7647fd4"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_paging_integration_test.go",
-            "sha256": "161b0199349b900f232c5cb0582ef734b428dab1f09a4b0c2f881eabf2be5db5"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
-            "sha256": "5229cbdbdeb12a8d0bde58ba17600eba624e1c74a941b898bab13eeb63330e91"
-          }
-        ],
-        "effectPaths": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/direct_execution.go",
-            "sha256": "08cc71f229fad9b117b6c6df7410110c3a1dc987f4d10b3a4272354ff7647fd4"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_paging_integration_test.go",
-            "sha256": "161b0199349b900f232c5cb0582ef734b428dab1f09a4b0c2f881eabf2be5db5"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
-            "sha256": "5229cbdbdeb12a8d0bde58ba17600eba624e1c74a941b898bab13eeb63330e91"
-          }
-        ]
+        "timeoutMs": 900000,
+        "declaredInputs": [],
+        "effectPaths": []
       }
     },
     {
-      "id": "ev-t5-observability",
+      "id": "ev-t4-ac3-guard-oracle",
       "kind": "test",
       "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/t5-focused-tests.log",
-        "sha256": "f8f6e936f35a0012ba278f36da05b36874f35e8f889621fa8cee62b0072032b4"
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t4-ac3-focused.log",
+        "sha256": "a8d01466b887960d0ed250dc6831b1ebfa46bbef743fc38e1418d5445a08fef8"
       },
-      "feature": "token-efficient-tool-responses-ticket06-r7",
-      "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
-      "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1",
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
       "taskIds": [
-        "T5"
+        "T4"
       ],
       "acceptanceIds": [
-        "AC12"
+        "AC3"
       ],
       "outcome": "pass",
-      "observedAt": "2026-11-28T15:10:00Z",
-      "producer": "engineer",
+      "observedAt": "2026-11-28T20:22:45Z",
+      "producer": "coordinator",
       "details": {
-        "command": "go test ./internal/observe -run TestLogLabelEnumeration -count=1 && go test ./internal/service -run TestReuseMetricsAndLogEvent -count=1 && go test ./internal/observe -count=1 && go test ./internal/service -count=1 && go vet ./internal/service ./internal/observe",
+        "command": "go test ./internal/service/ -run ^TestBoundedFrameHardFailsOnlyWhenEmpty$ -count=1",
         "exitCode": 0
       },
-      "contractAnchor": "b579331b5c2c1ca55cd6d0aa0594fc1a2a7b64e5853d4f45a7b591ba376eefeb",
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
       "executionInput": {
         "argv": [
           "go",
-          "test",
-          "./internal/observe",
-          "-run",
-          "TestLogLabelEnumeration",
-          "-count=1",
-          "&&",
-          "go",
-          "test",
-          "./internal/service",
-          "-run",
-          "TestReuseMetricsAndLogEvent",
-          "-count=1",
-          "&&",
-          "go",
-          "test",
-          "./internal/observe",
-          "-count=1",
-          "&&",
-          "go",
-          "test",
-          "./internal/service",
-          "-count=1",
-          "&&",
-          "go",
-          "vet",
-          "./internal/service",
-          "./internal/observe"
+          "test"
         ],
         "cwd": "/home/opencode/projects/default/mcp-bridge",
-        "timeoutMs": 120000,
-        "declaredInputs": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
-            "sha256": "6db255b1b13fd5cd4e5cf64ead38d959bfa82e27e0011634c078420d0bf5d9e8"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
-            "sha256": "d2bbfdcc00dc6126c58a13b6f67f7cb776f59ef693140187c76a07d61fe1aa21"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
-            "sha256": "914a7889d5b1f4523480187d5d4631d52b0c8dc07a078707e1ac834a210eee82"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery.go",
-            "sha256": "aa0552fd05401228d14146e53d4627596a278f3bcf54248fb1882a7dbb120d5b"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery_test.go",
-            "sha256": "9ce01057c3c3edbeeaf6a554cef61dcce7494648ceca0073d1f49597ac080b9c"
-          }
-        ],
-        "effectPaths": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
-            "sha256": "6db255b1b13fd5cd4e5cf64ead38d959bfa82e27e0011634c078420d0bf5d9e8"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
-            "sha256": "d2bbfdcc00dc6126c58a13b6f67f7cb776f59ef693140187c76a07d61fe1aa21"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
-            "sha256": "914a7889d5b1f4523480187d5d4631d52b0c8dc07a078707e1ac834a210eee82"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery.go",
-            "sha256": "aa0552fd05401228d14146e53d4627596a278f3bcf54248fb1882a7dbb120d5b"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery_test.go",
-            "sha256": "9ce01057c3c3edbeeaf6a554cef61dcce7494648ceca0073d1f49597ac080b9c"
-          }
-        ]
+        "timeoutMs": 900000,
+        "declaredInputs": [],
+        "effectPaths": []
       }
     },
     {
-      "id": "ev-t4-repair",
+      "id": "ev-t4-service-suite",
       "kind": "test",
       "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/t4-repair-tests.log",
-        "sha256": "63e2aa68c9ffd3142cb756f45cb33730fd5d86b6b1c19e7251eb2c03f25be22b"
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t4-service-serial.log",
+        "sha256": "1d61241d87e1426d948b47b9db629bcb699ae43d0031131fd7c3a3b7939bf77d"
       },
-      "feature": "token-efficient-tool-responses-ticket06-r7",
-      "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
-      "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1",
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
       "taskIds": [
+        "T4"
+      ],
+      "acceptanceIds": [
+        "AC3"
+      ],
+      "outcome": "pass",
+      "observedAt": "2026-11-28T20:22:45Z",
+      "producer": "coordinator",
+      "details": {
+        "command": "go test ./internal/service/ -count=1",
+        "exitCode": 0
+      },
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 900000,
+        "declaredInputs": [],
+        "effectPaths": []
+      }
+    },
+    {
+      "id": "ev-full-suite",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/t4-full-suite.log",
+        "sha256": "6709f9aeb255f0fca34549db4c19554fce6084001b03200fd054c4ac64220f49"
+      },
+      "feature": "bounded-result-schema-compat",
+      "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "selectedBranchId": "bounded-result-schema-compat-r13",
+      "taskIds": [
+        "T1",
+        "T2",
+        "T3",
         "T4"
       ],
       "acceptanceIds": [
@@ -1415,142 +985,32 @@
         "AC5",
         "AC6",
         "AC7",
-        "AC10",
-        "AC15",
-        "AC16"
+        "AC8",
+        "AC9"
       ],
       "outcome": "pass",
-      "observedAt": "2026-11-28T15:42:37.366Z",
-      "producer": "engineer",
+      "observedAt": "2026-11-28T20:22:45Z",
+      "producer": "coordinator",
       "details": {
-        "command": "go test ./internal/service -run 'TestDuplicate' -count=1 && go vet ./internal/service && go test ./... -run 'TestPromptPassThroughCT07|TestBridgeRebindsServerEndpointOnRestartAndReload' -count=1",
+        "command": "go test ./... -count=1",
         "exitCode": 0
       },
-      "contractAnchor": "c24cd7b745b3d1114a7f54473df5e047b2af7229ff5a016060df71c19b4e5edf",
+      "contractAnchor": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
       "executionInput": {
         "argv": [
           "go",
-          "test",
-          "./internal/service",
-          "-run",
-          "TestDuplicate",
-          "-count=1",
-          "&&",
-          "go",
-          "vet",
-          "./internal/service",
-          "&&",
-          "go",
-          "test",
-          "./...",
-          "-run",
-          "TestPromptPassThroughCT07|TestBridgeRebindsServerEndpointOnRestartAndReload",
-          "-count=1"
+          "test"
         ],
         "cwd": "/home/opencode/projects/default/mcp-bridge",
-        "timeoutMs": 120000,
-        "declaredInputs": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/direct_execution.go",
-            "sha256": "08cc71f229fad9b117b6c6df7410110c3a1dc987f4d10b3a4272354ff7647fd4"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_paging_integration_test.go",
-            "sha256": "5ab36df6d1dfa8b8612be9e81181593dc008133370c9938196084bdb9b7cb604"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
-            "sha256": "2c9638d86d3fa947c87cfaac6f546bca3dbf0aeb9ae0caa475b1713437941bff"
-          }
-        ],
-        "effectPaths": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/direct_execution.go",
-            "sha256": "08cc71f229fad9b117b6c6df7410110c3a1dc987f4d10b3a4272354ff7647fd4"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_paging_integration_test.go",
-            "sha256": "5ab36df6d1dfa8b8612be9e81181593dc008133370c9938196084bdb9b7cb604"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
-            "sha256": "2c9638d86d3fa947c87cfaac6f546bca3dbf0aeb9ae0caa475b1713437941bff"
-          }
-        ]
-      }
-    },
-    {
-      "id": "ev-t6-verification",
-      "kind": "test",
-      "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/t6-verification.log",
-        "sha256": "90c7b4ae33000774e3163b28601e4288f68c2f0dc0a25410b5f11fab81d1683f"
-      },
-      "feature": "token-efficient-tool-responses-ticket06-r7",
-      "packetDigest": "074c090c28ba227b578d8a4fdc9fd50b053800196da4e83da4f9beac9be23e73",
-      "selectedBranchId": "token-efficient-tool-responses-ticket06-r7-b1",
-      "taskIds": [
-        "T6"
-      ],
-      "acceptanceIds": [
-        "AC13",
-        "AC14"
-      ],
-      "outcome": "pass",
-      "observedAt": "2026-11-28T15:46:04.259Z",
-      "producer": "engineer",
-      "details": {
-        "command": "go test ./internal/service -run 'TestReadmeDuplicateReuseDocumented' -count=1 && go vet ./... && go test -p=1 ./... -count=1",
-        "exitCode": 0
-      },
-      "contractAnchor": "cffb51a04ffef2eae18c9fea92e6f4ec155a6ac87f5fc271acb5a63f559e9aef",
-      "executionInput": {
-        "argv": [
-          "go",
-          "test",
-          "./internal/service",
-          "-run",
-          "TestReadmeDuplicateReuseDocumented",
-          "-count=1",
-          "&&",
-          "go",
-          "vet",
-          "./...",
-          "&&",
-          "go",
-          "test",
-          "-p=1",
-          "./...",
-          "-count=1"
-        ],
-        "cwd": "/home/opencode/projects/default/mcp-bridge",
-        "timeoutMs": 120000,
-        "declaredInputs": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/README.md",
-            "sha256": "db40fa75d45804fde898230738776dcc3f2c837a57642a0efac7f19a5cc0f156"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_paging_integration_test.go",
-            "sha256": "5ab36df6d1dfa8b8612be9e81181593dc008133370c9938196084bdb9b7cb604"
-          }
-        ],
-        "effectPaths": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/README.md",
-            "sha256": "db40fa75d45804fde898230738776dcc3f2c837a57642a0efac7f19a5cc0f156"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_paging_integration_test.go",
-            "sha256": "5ab36df6d1dfa8b8612be9e81181593dc008133370c9938196084bdb9b7cb604"
-          }
-        ]
+        "timeoutMs": 900000,
+        "declaredInputs": [],
+        "effectPaths": []
       }
     }
   ],
   "blockers": [],
   "gate": {
-    "markerPath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/token-efficient-tool-responses-ticket06-r7/marker.json",
+    "markerPath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/bounded-result-schema-compat/marker.json",
     "activationEvidenceIds": []
   }
 }

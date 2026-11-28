@@ -1,0 +1,32 @@
+{
+  "intent": "Author the SpecDD specification for feature bounded-result-schema-compat (issue #174: bounded-result structuredContent must satisfy the advertised outputSchema)",
+  "instructions": "Planning-only dispatch. Repo: /home/opencode/projects/default/mcp-bridge (Go MCP bridge). Read-only: no edits, no mutating commands, no implementation. Return the COMPLETE nine-section specification through native structured yield (`specification`) plus `handoff` <=3072 UTF-8 bytes. Load skill://observability-contract before section 7.",
+  "workflowDispatch": {
+    "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+    "schemaVersion": 1,
+    "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+    "feature": "bounded-result-schema-compat",
+    "revision": "r0",
+    "requests": [
+      {
+        "name": "BoundedResultSchemaCompatSpecR1",
+        "taskId": "T1",
+        "agent": "planner",
+        "effects": {
+          "kind": "read",
+          "paths": [
+            ".scratch/bounded-result-schema-compat/issues/01-bounded-structured-content-schema-compat.md"
+          ]
+        }
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "name": "BoundedResultSchemaCompatSpecR1",
+      "agent": "planner",
+      "solutionSpace": "One compatibility contract is fixed by the owner (keep structuredContent upstream-shaped on the bounded path; AC2 = bridge-side substitution log; AC1 caller-side/out of repo; AC3 bridge failure boundary). Design freedom remains in how the paging envelope is relocated and what structuredContent holds when only a truncated prefix exists.",
+      "task": "# Target\nAuthor one complete SpecDD specification (your nine sections: STATUS, REQUIREMENTS, EVIDENCE AND UNCERTAINTY, DESIGN, ACCEPTANCE CRITERIA, TASK LEDGER, OBSERVABILITY, RELEASE AND RECOVERY, CRITIC HANDOFF) for feature `bounded-result-schema-compat`, covering exactly the single tracer-bullet ticket in the intake. Return the full specification via native structured yield (`specification`) plus `handoff` <=3072 UTF-8 bytes.\n\n# Authoritative intake (read all)\n- `.scratch/bounded-result-schema-compat/issues/01-bounded-structured-content-schema-compat.md` (ticket 01)\n- `.omp/artifacts/ticket174/owner-cause-comment.md` (owner's determinative cause comment - GOVERNS over the earlier evidence bundle)\n- `.omp/artifacts/ticket174/evidence.md` (issue #174 body + first-pass bundle)\n\n# Owner decisions (binding)\n- Contract: keep `structuredContent` upstream-shaped on the bounded path; relocate the envelope fields (`handle`, `total_bytes`, `paging_required`, `total_pages`, `remaining_bytes`, `remaining_pages`) out of `structuredContent`.\n- AC2: the bridge logs the substitution with the tool name and the advertised schema properties absent from the delivered envelope.\n- AC1 (caller-side fallback/warning) is explicitly OUT of this repository; do not plan it here. AC3 (hard failure only when neither `content[]` text nor valid `structuredContent` exists) stays with the bridge.\n- Preserve paging and handle retrieval end-to-end, DIRECT-path (under-ceiling) fidelity, and SEP-2106 structured output where the upstream object is available.\n\n# Verified evidence (do not re-derive; cite as given)\n- Ceiling gate `internal/service/bounded_delivery.go:37` (`len(payload) <= bounds.DeliveryCeilingBytes`); ceiling 8192 at `internal/config/bounds.go:225`; preview budget 1536 at `:226`.\n- Substitution path: `internal/service/bounded_delivery.go:95` -> `renderResultPreview:184-200` (`StructuredContent: metadata` at `:198`), `renderResultPage:203-226` (`:226`), `terminalResult:282-292` (`:292`), `previewSizingMetadata:297`, `pageSizingMetadata:309`, duplicate reference `renderDuplicateReference`/`duplicateResultPrefix:145-149`.\n- Entry `boundedCallToolResultWithIdentity:464` -> `deliverBoundedResultWithIdentity:480`; callers `internal/service/direct_execution.go:87-92`; DIRECT pass-through `direct_execution.go:79` (`StructuredContent: upstream.StructuredContent`).\n- Multiplexer envelope `internal/service/tools.go:1073-1085`, result `:1120-1125`.\n- Advertised output schema: `internal/service/tool_metadata.go:31-32` (`descriptor.OutputSchema = def.OutputSchema`), `internal/service/tools.go:662`, `internal/service/index.go:26`, `internal/core/core.go:206,235`.\n- Live wire frames (catalog 3532fae0..., tool `second_brain__wiki_read_note`): bounded (max_chars 4000) `structuredContent = {handle,is_error:false,paging_required:true,total_bytes:9034}` and `content[0].text` a mid-JSON byte prefix; direct (max_chars 100) `structuredContent` = the upstream 8-key object; retrieval frame `{handle,is_error,page,remaining_bytes,remaining_pages,total_bytes,total_pages}`.\n- Caller-side rejection: `mcp` 2.3.0 Python SDK `ClientSession.validate_tool_result` (`mcp/client/session.py:1154`) validates `structured_content` against its cached `tool.output_schema`.\n\n# Must resolve in the design\n- What `structuredContent` holds on the bounded path when only a truncated payload prefix exists (the owner left this to the specification), and how the envelope/paging metadata is exposed instead (e.g. `content[]` text and/or a namespaced sibling field) without breaking existing paging clients.\n- Whether the fix must cover preview, page, terminal, duplicate-reference and retrieval frames uniformly, and the exact contract for each.\n- The RED/GREEN oracle for the size-dependent boundary (payload just under vs just over the ceiling) and the substitution log.\n\n# Constraints\n- Planner owns ACs; keep stable R/AC/T IDs and map every R to acceptance coverage and each AC to a verification method.\n- Include observability (section 7) per the observability contract, scaled to an existing Loki/Prometheus setup.\n- One engineer owns production code and permanent tests; no implementation in this dispatch."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+ok  	github.com/jjohnson83853/mcp-bridge/cmd/covcheck	0.070s
+ok  	github.com/jjohnson83853/mcp-bridge/cmd/mcp-bridge	10.001s
+ok  	github.com/jjohnson83853/mcp-bridge/internal/auth	3.282s
+ok  	github.com/jjohnson83853/mcp-bridge/internal/catalog	0.010s
+ok  	github.com/jjohnson83853/mcp-bridge/internal/config	0.309s
+ok  	github.com/jjohnson83853/mcp-bridge/internal/core	0.005s
+ok  	github.com/jjohnson83853/mcp-bridge/internal/coveragecheck	0.019s
+ok  	github.com/jjohnson83853/mcp-bridge/internal/observe	0.275s
+?   	github.com/jjohnson83853/mcp-bridge/internal/observe/internal/genhttpwriter	[no test files]
+ok  	github.com/jjohnson83853/mcp-bridge/internal/search	0.162s
+ok  	github.com/jjohnson83853/mcp-bridge/internal/service	5.328s
+ok  	github.com/jjohnson83853/mcp-bridge/internal/storage	1.141s
+ok  	github.com/jjohnson83853/mcp-bridge/internal/upstream	0.706s

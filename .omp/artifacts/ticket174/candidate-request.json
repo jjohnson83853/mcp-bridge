@@ -1,0 +1,35 @@
+{
+  "candidateId": "bounded-result-schema-compat-r13",
+  "revision": "r13",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": ".scratch/bounded-result-schema-compat/spec-r13.md",
+      "sha256": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65"
+    },
+    {
+      "path": ".scratch/bounded-result-schema-compat/issues/01-bounded-structured-content-schema-compat.md",
+      "sha256": "1d19c3083504b390bb716e2720108fa6a7fe09af8a8faadf1143e88bf674497c"
+    },
+    {
+      "path": ".omp/artifacts/ticket174/owner-cause-comment.md",
+      "sha256": "c6d706a2c95d1f13ce342a0212a3dbdee19499fe6c524a36c343537e4cfd7f2f"
+    }
+  ],
+  "reviewers": [
+    {
+      "name": "ReviewBoundedResultSchemaCompatRound12",
+      "taskId": "CR1",
+      "reviewerId": "code-reviewer",
+      "payloadPath": ".omp/artifacts/ticket174/cr-payload-r13.json"
+    },
+    {
+      "name": "CritiqueBoundedResultSchemaCompatR13",
+      "taskId": "CT1",
+      "reviewerId": "critic",
+      "payloadPath": ".omp/artifacts/ticket174/ct-payload-r13.json"
+    }
+  ]
+}

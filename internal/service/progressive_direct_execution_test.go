@@ -168,6 +168,7 @@ type directToolResultWire struct {
 	} `json:"content"`
 	StructuredContent map[string]any `json:"structuredContent"`
 	IsError           bool           `json:"isError"`
+	Meta              json.RawMessage `json:"_meta"`
 }
 
 type directToolResponseWire struct {

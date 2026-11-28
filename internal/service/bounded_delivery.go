@@ -3,10 +3,12 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"math"
+	"sort"
 	"strconv"
 	"unicode/utf8"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
@@ -17,11 +19,34 @@ const resultPageMaxWidth = uint64(math.MaxUint32)
 
 const projectionRetainedEnvelopeHeadroom = uint64(6)
 
-func deliverBoundedResult(store *resultStore, result *mcp.CallToolResult, owner resultNamespace, resolve resultOwnerResolver, upstreamCode string, projection ...projectionDecision) *mcp.CallToolResult {
-	return deliverBoundedResultWithIdentity(store, result, owner, resolve, upstreamCode, nil, projection...)
+const pagingMetaKey = "mcp-bridge/paging"
+
+type structuredContentContract struct {
+	server             string
+	tool               string
+	requiredProperties []string
 }
 
-func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolResult, owner resultNamespace, resolve resultOwnerResolver, upstreamCode string, identity *resultInvocationIdentity, projection ...projectionDecision) *mcp.CallToolResult {
+func emptyContract() structuredContentContract {
+	return structuredContentContract{}
+}
+
+func outputSchemaContract(server, tool string, schema json.RawMessage) structuredContentContract {
+	contract := structuredContentContract{server: server, tool: tool}
+	var outputSchema struct {
+		Required []string `json:"required"`
+	}
+	if len(schema) > 0 && json.Unmarshal(schema, &outputSchema) == nil {
+		contract.requiredProperties = outputSchema.Required
+	}
+	return contract
+}
+
+func deliverBoundedResult(store *resultStore, result *mcp.CallToolResult, owner resultNamespace, resolve resultOwnerResolver, upstreamCode string, contract structuredContentContract, projection ...projectionDecision) *mcp.CallToolResult {
+	return deliverBoundedResultWithIdentity(store, result, owner, resolve, upstreamCode, nil, contract, projection...)
+}
+
+func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolResult, owner resultNamespace, resolve resultOwnerResolver, upstreamCode string, identity *resultInvocationIdentity, contract structuredContentContract, projection ...projectionDecision) *mcp.CallToolResult {
 	payload, err := json.Marshal(result)
 	if err != nil {
 		return errorResult(codeInternalError, "the bridge could not encode the tool result", core.ExecutionUnknown)
@@ -32,6 +57,10 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 		decision := projection[0]
 		decision.Fields = append([]string(nil), decision.Fields...)
 		disclosure = &decision
+	}
+	var reference any
+	if object, ok := result.StructuredContent.(map[string]any); ok && object != nil {
+		reference = object
 	}
 	identityForEntry := resultIdentityForDelivery(identity, owner, projection)
 	if uint64(len(payload)) <= bounds.DeliveryCeilingBytes {
@@ -46,13 +75,13 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 				if store.logger != nil {
 					logPagingEvent(store.logger, "info", "result_reused", "call_tool", "success", map[string]any{"total_bytes": len(entry.payload)})
 				}
-				return renderDuplicateReference(entry)
+				return renderDuplicateReferenceWithSubstitutionLog(entry, store.logger, store.metrics)
 			}
 			if store.metrics != nil {
 				store.metrics.RecordResultReuse("miss")
 			}
 		}
-		commit := store.commitWithIdentity(owner, resolve, payload, upstreamCode, result.IsError, identityForEntry, identityCommitProjection(identityForEntry, projection)...)
+		commit := store.commitWithIdentity(owner, resolve, payload, upstreamCode, result.IsError, identityForEntry, reference, contract, identityCommitProjection(identityForEntry, projection)...)
 		if store.metrics != nil && commit.retention == "" {
 			store.metrics.RecordSmallResultRetained()
 		}
@@ -65,7 +94,7 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 			if owner.epoch == "" {
 				retention = "result_epoch_unresolved"
 			}
-			return renderResultTerminal(payload, result.IsError, upstreamCode, retention, bounds, disclosure)
+			return renderResultTerminalWithSubstitutionLog(payload, result.IsError, upstreamCode, retention, bounds, disclosure, reference, contract, store.logger, store.metrics)
 		}
 	}
 	if identityForEntry != nil {
@@ -76,14 +105,14 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 			if store.logger != nil {
 				logPagingEvent(store.logger, "info", "result_reused", "call_tool", "success", map[string]any{"total_bytes": len(entry.payload)})
 			}
-			return renderDuplicateReference(entry)
+			return renderDuplicateReferenceWithSubstitutionLog(entry, store.logger, store.metrics)
 		}
 		if store.metrics != nil {
 			store.metrics.RecordResultReuse("miss")
 		}
 	}
 
-	commit := store.commitWithIdentity(owner, resolve, payload, upstreamCode, result.IsError, identityForEntry, identityCommitProjection(identityForEntry, projection)...)
+	commit := store.commitWithIdentity(owner, resolve, payload, upstreamCode, result.IsError, identityForEntry, reference, contract, identityCommitProjection(identityForEntry, projection)...)
 	if commit.handle != "" {
 		lookup := store.lookup(commit.handle, owner, resolve, 1)
 		if lookup.entry == nil {
@@ -92,9 +121,11 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 		if store.logger != nil {
 			logPagingEvent(store.logger, "info", "result_paged", "call_tool", "success", map[string]any{"total_bytes": len(payload)})
 		}
-		return renderResultPreview(lookup.entry)
+		frame := renderResultPreview(lookup.entry)
+		recordStructuredContentSubstitution(store.logger, store.metrics, "preview", lookup.entry.contract, lookup.entry.reference, frame.StructuredContent, lookup.entry.projection)
+		return frame
 	}
-	return renderResultTerminal(payload, result.IsError, upstreamCode, commit.retention, bounds, disclosure)
+	return renderResultTerminalWithSubstitutionLog(payload, result.IsError, upstreamCode, commit.retention, bounds, disclosure, reference, contract, store.logger, store.metrics)
 }
 
 func resultIdentityForDelivery(identity *resultInvocationIdentity, owner resultNamespace, projection []projectionDecision) *resultInvocationIdentity {
@@ -108,7 +139,7 @@ func resultIdentityForDelivery(identity *resultInvocationIdentity, owner resultN
 }
 
 func projectionDecisionIsZero(decision projectionDecision) bool {
-	return !decision.Applied && decision.Entry == "" && decision.Mode == "" && decision.Fields == nil && decision.Reason == ""
+	return !decision.Applied && decision.Entry == "" && decision.Mode == "" && decision.Fields == nil && decision.Reason == "" && !decision.Mutated
 }
 
 func identityCommitProjection(identity *resultInvocationIdentity, projection []projectionDecision) []projectionDecision {
@@ -117,6 +148,128 @@ func identityCommitProjection(identity *resultInvocationIdentity, projection []p
 	}
 	return projection
 }
+func pagingMetaMap(metadata map[string]any) map[string]any {
+	return map[string]any{pagingMetaKey: metadata}
+}
+
+func resultMeasurementBase(reference any, metadata map[string]any, isError bool) *mcp.CallToolResult {
+	return &mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{}},
+		StructuredContent: reference,
+		Meta:              pagingMetaMap(metadata),
+		IsError:           isError,
+	}
+}
+
+func structuredReferenceForFrame(reference any, contract structuredContentContract, decision *projectionDecision) any {
+	if contract.server == "" && contract.tool == "" {
+		return reference
+	}
+	object, ok := reference.(map[string]any)
+	if !ok || object == nil || (decision != nil && decision.Mutated) {
+		return nil
+	}
+	return object
+}
+
+func recordStructuredContentSubstitution(logger *observe.Logger, metrics *observe.Metrics, frameKind string, contract structuredContentContract, sourceReference, delivered any, decision *projectionDecision) {
+	if contract.tool == "" {
+		return
+	}
+	deliveredObject, isObject := delivered.(map[string]any)
+	missing := missingRequiredProperties(contract.requiredProperties, deliveredObject)
+	if isObject && len(missing) == 0 {
+		return
+	}
+	omissionReason := "upstream"
+	if decision != nil && decision.Mutated {
+		omissionReason = "projection"
+	} else if !isObject {
+		if object, ok := sourceReference.(map[string]any); ok && object != nil {
+			omissionReason = "budget"
+		}
+	}
+	if metrics != nil {
+		metrics.RecordStructuredContentSubstitution(frameKind)
+	}
+	if logger != nil {
+		logger.Log(observe.Entry{
+			Level: "warn", Event: "structured_content_substituted", Server: contract.server,
+			Operation: "call_tool", Outcome: "degraded",
+			Fields: map[string]any{
+				"tool": contract.tool, "frame_kind": frameKind,
+				"omission_reason": omissionReason, "missing_properties": missing,
+			},
+		})
+	}
+}
+
+func missingRequiredProperties(required []string, delivered map[string]any) []string {
+	capacity := len(required)
+	if capacity > 32 {
+		capacity = 32
+	}
+	missing := make([]string, 0, capacity)
+	for _, property := range required {
+		if delivered != nil {
+			if _, exists := delivered[property]; exists {
+				continue
+			}
+		}
+		index := sort.SearchStrings(missing, property)
+		if index < len(missing) && missing[index] == property {
+			continue
+		}
+		if len(missing) == 32 && index == len(missing) {
+			continue
+		}
+		if len(missing) == 32 {
+			missing = missing[:31]
+		}
+		missing = append(missing, "")
+		copy(missing[index+1:], missing[index:])
+		missing[index] = property
+	}
+	return missing
+}
+
+func renderDuplicateReferenceWithSubstitutionLog(entry *resultEntry, logger *observe.Logger, metrics *observe.Metrics) *mcp.CallToolResult {
+	frame := renderDuplicateReference(entry)
+	recordStructuredContentSubstitution(logger, metrics, "duplicate", entry.contract, entry.reference, frame.StructuredContent, entry.projection)
+	return frame
+}
+
+func renderResultTerminalWithSubstitutionLog(payload []byte, isError bool, upstreamCode, retention string, bounds config.RetainedResultBounds, decision *projectionDecision, reference any, contract structuredContentContract, logger *observe.Logger, metrics *observe.Metrics) *mcp.CallToolResult {
+	frame := renderResultTerminal(payload, isError, upstreamCode, retention, bounds, decision, reference, contract)
+	recordStructuredContentSubstitution(logger, metrics, "terminal", contract, reference, frame.StructuredContent, decision)
+	return frame
+}
+
+func resultReferenceFits(reference any, metadata map[string]any, isError bool, upstreamCode string, maxUpstreamCodeBytes, ceiling uint64) bool {
+	measured, err := measureResult(resultMeasurementBase(reference, metadata, isError))
+	if err != nil {
+		return false
+	}
+	codeWidth := escapedJSONLength(upstreamCode)
+	if codeWidth > maxUpstreamCodeBytes {
+		return false
+	}
+	return uint64(measured)+maxUpstreamCodeBytes-codeWidth <= ceiling
+}
+func guardEmptyBoundedFrame(frame *mcp.CallToolResult) *mcp.CallToolResult {
+	if frame.StructuredContent != nil {
+		return frame
+	}
+	for _, content := range frame.Content {
+		text, ok := content.(*mcp.TextContent)
+		if ok && text.Text != "" {
+			return frame
+		}
+	}
+	return errorResult(codeInternalError, "the bridge could not render the bounded tool result", core.ExecutionUnknown)
+}
+
+
 func renderDuplicateReference(entry *resultEntry) *mcp.CallToolResult {
 	metadata := map[string]any{
 		"already_delivered": true,
@@ -125,43 +278,67 @@ func renderDuplicateReference(entry *resultEntry) *mcp.CallToolResult {
 		"total_bytes":       uint64(len(entry.payload)),
 		"is_error":          entry.isError,
 	}
+	sizingMetadata := map[string]any{
+		"already_delivered": true,
+		"paging_required":   true,
+		"handle":            entry.handle,
+		"total_bytes":       uint64(math.MaxUint64),
+		"is_error":          false,
+		"upstream_code":     entry.upstreamCode,
+	}
 	if entry.upstreamCode != "" {
 		metadata["upstream_code"] = entry.upstreamCode
 	}
-	if entry.projection != nil {
-		metadata["projection"] = projectionDisclosure(*entry.projection)
+	if addProjectionDisclosure(sizingMetadata, entry.projection, entry.upstreamCode, entry.maxUpstreamCodeBytes, entry.previewCeilingBytes) {
+		metadata["projection"] = sizingMetadata["projection"]
 	}
-	content, includesUpstreamCode := duplicateResultPrefix(entry.payload, entry.previewCeilingBytes, metadata, entry.isError)
+	reference := structuredReferenceForFrame(entry.reference, entry.contract, entry.projection)
+	content, includesUpstreamCode, includesReference := duplicateResultPrefix(entry.payload, entry.previewCeilingBytes, metadata, sizingMetadata, entry.isError, reference)
 	if entry.upstreamCode != "" && !includesUpstreamCode {
 		delete(metadata, "upstream_code")
 	}
-	return &mcp.CallToolResult{
-		Content:           []mcp.Content{&mcp.TextContent{Text: content}},
-		StructuredContent: metadata,
-		IsError:           entry.isError,
+	if !includesReference {
+		reference = nil
 	}
+	return guardEmptyBoundedFrame(&mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{Text: content}},
+		StructuredContent: reference,
+		Meta:              pagingMetaMap(metadata),
+		IsError:           entry.isError,
+	})
 }
 
-func duplicateResultPrefix(payload []byte, ceiling uint64, metadata map[string]any, isError bool) (string, bool) {
+func duplicateResultPrefix(payload []byte, ceiling uint64, metadata, sizingMetadata map[string]any, isError bool, reference any) (string, bool, bool) {
 	_, includeUpstreamCode := metadata["upstream_code"]
-	base := &mcp.CallToolResult{
-		Content:           []mcp.Content{&mcp.TextContent{}},
-		StructuredContent: metadata,
-		IsError:           isError,
-	}
+	base := resultMeasurementBase(reference, sizingMetadata, isError)
 	measured, err := measureResult(base)
 	if err != nil {
-		return "", includeUpstreamCode
+		return "", includeUpstreamCode, false
 	}
+	includesReference := reference != nil
 	if uint64(measured) > ceiling && includeUpstreamCode {
 		delete(metadata, "upstream_code")
+		delete(sizingMetadata, "upstream_code")
 		includeUpstreamCode = false
 		measured, err = measureResult(base)
 	}
-	if err != nil || uint64(measured) > ceiling {
-		return "", includeUpstreamCode
+	if err == nil && uint64(measured) > ceiling && includesReference {
+		base.StructuredContent = nil
+		includesReference = false
+		measured, err = measureResult(base)
 	}
-	budget := ceiling - uint64(measured)
+	if err != nil || uint64(measured) > ceiling {
+		return "", includeUpstreamCode, includesReference
+	}
+	actualReference := reference
+	if !includesReference {
+		actualReference = nil
+	}
+	actualMeasured, err := measureResult(resultMeasurementBase(actualReference, metadata, isError))
+	if err != nil || uint64(actualMeasured) > ceiling {
+		return "", includeUpstreamCode, includesReference
+	}
+	budget := ceiling - uint64(actualMeasured)
 	var used uint64
 	end := 0
 	for offset := 0; offset < len(payload); {
@@ -177,9 +354,8 @@ func duplicateResultPrefix(payload []byte, ceiling uint64, metadata map[string]a
 		offset += width
 		end = offset
 	}
-	return string(payload[:end]), includeUpstreamCode
+	return string(payload[:end]), includeUpstreamCode, includesReference
 }
-
 
 func renderResultPreview(entry *resultEntry) *mcp.CallToolResult {
 	metadata := map[string]any{
@@ -191,13 +367,21 @@ func renderResultPreview(entry *resultEntry) *mcp.CallToolResult {
 	if entry.upstreamCode != "" {
 		metadata["upstream_code"] = entry.upstreamCode
 	}
-	addProjectionDisclosure(metadata, entry.projection, entry.upstreamCode, entry.maxUpstreamCodeBytes, entry.previewCeilingBytes)
-	content := boundedResultPrefix(entry.payload, entry.previewCeilingBytes, previewSizingMetadata(entry), entry.upstreamCode, entry.maxUpstreamCodeBytes)
-	return &mcp.CallToolResult{
-		Content:           []mcp.Content{&mcp.TextContent{Text: content}},
-		StructuredContent: metadata,
-		IsError:           entry.isError,
+	sizingMetadata := previewSizingMetadata(entry)
+	if _, ok := sizingMetadata["projection"]; ok {
+		metadata["projection"] = sizingMetadata["projection"]
 	}
+	reference := structuredReferenceForFrame(entry.reference, entry.contract, entry.projection)
+	if !resultReferenceFits(reference, sizingMetadata, entry.isError, entry.upstreamCode, entry.maxUpstreamCodeBytes, entry.previewCeilingBytes) {
+		reference = nil
+	}
+	content := boundedResultPrefix(entry.payload, entry.previewCeilingBytes, sizingMetadata, entry.upstreamCode, entry.maxUpstreamCodeBytes, reference, entry.isError)
+	return guardEmptyBoundedFrame(&mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{Text: content}},
+		StructuredContent: reference,
+		Meta:              pagingMetaMap(metadata),
+		IsError:           entry.isError,
+	})
 }
 
 func renderResultPage(entry *resultEntry, page int) *mcp.CallToolResult {
@@ -222,9 +406,9 @@ func renderResultPage(entry *resultEntry, page int) *mcp.CallToolResult {
 	}
 	addProjectionDisclosure(metadata, entry.projection, entry.upstreamCode, entry.maxUpstreamCodeBytes, entry.deliveryCeilingBytes)
 	return &mcp.CallToolResult{
-		Content:           []mcp.Content{&mcp.TextContent{Text: string(entry.payload[start:end])}},
-		StructuredContent: metadata,
-		IsError:           entry.isError,
+		Content: []mcp.Content{&mcp.TextContent{Text: string(entry.payload[start:end])}},
+		Meta:    pagingMetaMap(metadata),
+		IsError: entry.isError,
 	}
 }
 
@@ -264,17 +448,21 @@ func resultPageLayout(entry *resultEntry, requested int) (total, start, end int)
 	return total, start, end
 }
 
-func renderResultTerminal(payload []byte, isError bool, upstreamCode, retention string, bounds config.RetainedResultBounds, decision *projectionDecision) *mcp.CallToolResult {
+func renderResultTerminal(payload []byte, isError bool, upstreamCode, retention string, bounds config.RetainedResultBounds, decision *projectionDecision, reference any, contract structuredContentContract) *mcp.CallToolResult {
 	sizingMetadata := terminalSizingMetadata(retention, upstreamCode)
 	var included []projectionDecision
 	if addProjectionDisclosure(sizingMetadata, decision, upstreamCode, bounds.MaxUpstreamCodeBytes, bounds.PreviewCeilingBytes) {
 		included = append(included, *decision)
 	}
-	content := boundedResultPrefix(payload, bounds.PreviewCeilingBytes, sizingMetadata, upstreamCode, bounds.MaxUpstreamCodeBytes)
-	return terminalResult(content, isError, len(payload), retention, upstreamCode, included...)
+	reference = structuredReferenceForFrame(reference, contract, decision)
+	if !resultReferenceFits(reference, sizingMetadata, isError, upstreamCode, bounds.MaxUpstreamCodeBytes, bounds.PreviewCeilingBytes) {
+		reference = nil
+	}
+	content := boundedResultPrefix(payload, bounds.PreviewCeilingBytes, sizingMetadata, upstreamCode, bounds.MaxUpstreamCodeBytes, reference, isError)
+	return guardEmptyBoundedFrame(terminalResult(content, isError, len(payload), retention, upstreamCode, reference, included...))
 }
 
-func terminalResult(content string, isError bool, totalBytes int, retention, upstreamCode string, projection ...projectionDecision) *mcp.CallToolResult {
+func terminalResult(content string, isError bool, totalBytes int, retention, upstreamCode string, reference any, projection ...projectionDecision) *mcp.CallToolResult {
 	metadata := map[string]any{
 		"retention":       retention,
 		"execution_state": "executed",
@@ -289,7 +477,8 @@ func terminalResult(content string, isError bool, totalBytes int, retention, ups
 	}
 	return &mcp.CallToolResult{
 		Content:           []mcp.Content{&mcp.TextContent{Text: content}},
-		StructuredContent: metadata,
+		StructuredContent: reference,
+		Meta:              pagingMetaMap(metadata),
 		IsError:           isError,
 	}
 }
@@ -335,12 +524,8 @@ func terminalSizingMetadata(retention, upstreamCode string, projection ...projec
 	return metadata
 }
 
-func boundedResultPrefix(payload []byte, ceiling uint64, metadata map[string]any, upstreamCode string, maxUpstreamCodeBytes uint64) string {
-	base := &mcp.CallToolResult{
-		Content:           []mcp.Content{&mcp.TextContent{}},
-		StructuredContent: metadata,
-	}
-	measured, err := measureResult(base)
+func boundedResultPrefix(payload []byte, ceiling uint64, metadata map[string]any, upstreamCode string, maxUpstreamCodeBytes uint64, reference any, isError bool) string {
+	measured, err := measureResult(resultMeasurementBase(reference, metadata, isError))
 	if err != nil {
 		return ""
 	}
@@ -369,11 +554,7 @@ func boundedResultPrefix(payload []byte, ceiling uint64, metadata map[string]any
 }
 
 func resultEnvelopeContentBudget(metadata map[string]any, upstreamCode string, maxUpstreamCodeBytes, ceiling uint64) (uint64, bool) {
-	base := &mcp.CallToolResult{
-		Content:           []mcp.Content{&mcp.TextContent{}},
-		StructuredContent: metadata,
-	}
-	measured, err := measureResult(base)
+	measured, err := measureResult(resultMeasurementBase(nil, metadata, false))
 	if err != nil {
 		return 0, false
 	}
@@ -457,11 +638,11 @@ func projectionFieldsBudgetForMetadata(metadata map[string]any, ceiling uint64, 
 	return int(fieldBudget)
 }
 
-func (t *ToolSurface) boundedCallToolResult(request mcp.Request, result *mcp.CallToolResult, upstreamCode string, projection ...projectionDecision) *mcp.CallToolResult {
-	return t.boundedCallToolResultWithIdentity(request, result, upstreamCode, nil, projection...)
+func (t *ToolSurface) boundedCallToolResult(request mcp.Request, result *mcp.CallToolResult, upstreamCode string, contract structuredContentContract, projection ...projectionDecision) *mcp.CallToolResult {
+	return t.boundedCallToolResultWithIdentity(request, result, upstreamCode, nil, contract, projection...)
 }
 
-func (t *ToolSurface) boundedCallToolResultWithIdentity(request mcp.Request, result *mcp.CallToolResult, upstreamCode string, identity *resultInvocationIdentity, projection ...projectionDecision) *mcp.CallToolResult {
+func (t *ToolSurface) boundedCallToolResultWithIdentity(request mcp.Request, result *mcp.CallToolResult, upstreamCode string, identity *resultInvocationIdentity, contract structuredContentContract, projection ...projectionDecision) *mcp.CallToolResult {
 	if t.cfg.RetainedResults == nil {
 		return result
 	}
@@ -477,7 +658,7 @@ func (t *ToolSurface) boundedCallToolResultWithIdentity(request mcp.Request, res
 		t.results.mu.Unlock()
 	}
 	owner, resolve := t.resultOwner(request, true)
-	return deliverBoundedResultWithIdentity(t.results, result, owner, resolve, upstreamCode, identity, projection...)
+	return deliverBoundedResultWithIdentity(t.results, result, owner, resolve, upstreamCode, identity, contract, projection...)
 }
 
 func (t *ToolSurface) sweepRetainedResults() {

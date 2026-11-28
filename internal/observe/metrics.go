@@ -41,6 +41,10 @@ var retentionCodes = map[string]struct{}{
 
 var resultReuseOutcomes = map[string]struct{}{"hit": {}, "miss": {}}
 
+var structuredContentFrameKinds = map[string]struct{}{
+	"preview": {}, "terminal": {}, "duplicate": {},
+}
+
 // requestOperations and requestOutcomes bound inbound metric labels to their
 // finite vocabularies, so unrecognized values cannot create metric series.
 var (
@@ -150,6 +154,7 @@ type Metrics struct {
 	retentionEvictions     prometheus.Counter
 	logOperationViolations prometheus.Counter
 	resultReuseTotal        *prometheus.CounterVec
+	structuredContentSubstitutions *prometheus.CounterVec
 	smallResultsRetained    prometheus.Counter
 }
 
@@ -200,6 +205,10 @@ func NewMetrics(serverIDs []string) *Metrics {
 			Name: "bridge_result_reuse_total",
 			Help: "Retained tool results reused by identity lookup outcome.",
 		}, []string{"outcome"}),
+		structuredContentSubstitutions: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "bridge_structured_content_substitutions_total",
+			Help: "Bounded structured-content substitutions by frame kind.",
+		}, []string{"frame_kind"}),
 		resultsPaged: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "bridge_results_paged_total",
 			Help: "Results retained and delivered using paging.",
@@ -236,6 +245,7 @@ func NewMetrics(serverIDs []string) *Metrics {
 		m.retentionEvictions,
 		m.logOperationViolations,
 		m.resultReuseTotal,
+		m.structuredContentSubstitutions,
 		m.smallResultsRetained,
 	)
 	return m
@@ -331,6 +341,18 @@ func (m *Metrics) RecordResultReuse(outcome string) bool {
 		return false
 	}
 	m.resultReuseTotal.WithLabelValues(outcome).Inc()
+	return true
+}
+
+// RecordStructuredContentSubstitution counts an event with a closed frame-kind label.
+func (m *Metrics) RecordStructuredContentSubstitution(frameKind string) bool {
+	if m == nil {
+		return false
+	}
+	if _, ok := structuredContentFrameKinds[frameKind]; !ok {
+		return false
+	}
+	m.structuredContentSubstitutions.WithLabelValues(frameKind).Inc()
 	return true
 }
 

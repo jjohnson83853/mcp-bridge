@@ -370,6 +370,9 @@ func eventMessage(event string) string {
 		return "tool result retained for paging"
 	case "result_reused":
 		return "tool result reused"
+	case "structured_content_substituted":
+		return "bounded structured content substituted"
+
 	case "result_page_served":
 		return "retained tool result page served"
 	case "result_expired":

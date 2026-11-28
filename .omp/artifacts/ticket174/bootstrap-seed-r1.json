@@ -1,0 +1,453 @@
+{
+  "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/bounded-result-schema-compat/execution-state.json",
+  "markerPath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/bounded-result-schema-compat/marker.json",
+  "state": {
+    "schemaVersion": 2,
+    "feature": "bounded-result-schema-compat",
+    "revision": "r13",
+    "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+    "spec": {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bounded-result-schema-compat/spec-r13.md",
+      "sha256": "791dd2d9e37b02b7b2035fae2707f7c6083370e65d011762b15efd9683701f65",
+      "sectionBindings": {
+        "requirements": {
+          "revision": "r13",
+          "sha256": "2733dd5d16f86f7c8cb6d6d35f789c9675cdf0d34627cbb0d7df10cd742bd9f7"
+        },
+        "design": {
+          "revision": "r13",
+          "sha256": "d783fceecfe2eee4432969ffabb5206772d180a8874e8cbcc221ddc29937a838"
+        },
+        "tasks": {
+          "revision": "r13",
+          "sha256": "1a01bc4807829951bfec4e82b5c6d80343c6d10e365567455b67cadbcd5ac70e"
+        },
+        "envelope": {
+          "revision": "r13",
+          "sha256": "98406773774e6d41742693d609cc37e7de09b582467e49e1963bef2d57aa6a1f"
+        }
+      }
+    },
+    "packet": {
+      "digest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+      "branches": [
+        {
+          "id": "bounded-result-schema-compat-r13",
+          "answerIds": [],
+          "taskIds": [
+            "CR1",
+            "CT1",
+            "T1",
+            "T2",
+            "T3",
+            "T4"
+          ],
+          "envelopeId": "env-1",
+          "sectionBindings": {
+            "requirements": {
+              "revision": "r13",
+              "sha256": "2733dd5d16f86f7c8cb6d6d35f789c9675cdf0d34627cbb0d7df10cd742bd9f7"
+            },
+            "design": {
+              "revision": "r13",
+              "sha256": "d783fceecfe2eee4432969ffabb5206772d180a8874e8cbcc221ddc29937a838"
+            },
+            "tasks": {
+              "revision": "r13",
+              "sha256": "1a01bc4807829951bfec4e82b5c6d80343c6d10e365567455b67cadbcd5ac70e"
+            },
+            "envelope": {
+              "revision": "r13",
+              "sha256": "98406773774e6d41742693d609cc37e7de09b582467e49e1963bef2d57aa6a1f"
+            }
+          }
+        }
+      ],
+      "selectedBranchId": "bounded-result-schema-compat-r13"
+    },
+    "actors": {
+      "plannerId": "planner",
+      "implementerIds": [
+        "engineer"
+      ]
+    },
+    "requirements": [
+      {
+        "id": "R1",
+        "summary": "Every bounded frame (preview, page/retrieval, terminal, duplicate-reference) delivers structuredContent that is upstream-verbatim or absent, never a bridge envelope key."
+      },
+      {
+        "id": "R2",
+        "summary": "The per-frame paging envelope relocates to result._meta[\"mcp-bridge/paging\"] with today's exact key sets; paging and handle retrieval work end to end and pages concatenate byte-equal to the retained payload."
+      },
+      {
+        "id": "R3",
+        "summary": "Under-ceiling (DIRECT) results are unchanged: content and structuredContent pass through exactly as today with no paging meta."
+      },
+      {
+        "id": "R4",
+        "summary": "A bounded whole-result frame whose delivered structuredContent lacks an advertised required property logs one warn event structured_content_substituted with server, tool, frame kind and sorted missing_properties, and increments a counter."
+      },
+      {
+        "id": "R5",
+        "summary": "Hard failure only when a rendered bounded frame would carry neither non-empty content[] text nor structuredContent."
+      },
+      {
+        "id": "R6",
+        "summary": "SEP-2106 structured output is preserved verbatim where the upstream object is available and fits the frame budget."
+      }
+    ],
+    "authorization": null,
+    "reviews": null,
+    "sources": [],
+    "decisions": [],
+    "envelope": {
+      "id": "env-1",
+      "root": "/home/opencode/projects/default/mcp-bridge",
+      "allowedTaskIds": [
+        "CR1",
+        "CT1",
+        "T1",
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "readPaths": [
+        "internal/",
+        ".scratch/bounded-result-schema-compat/",
+        "docs/",
+        "go.mod",
+        "README.md",
+        ".omp/artifacts/"
+      ],
+      "writePaths": [
+        "internal/service/bounded_delivery.go",
+        "internal/service/result_handle.go",
+        "internal/service/direct_execution.go",
+        "internal/service/tools.go",
+        "internal/observe/metrics.go",
+        "internal/observe/log.go",
+        "internal/service/field_projection.go",
+        "internal/config/bounds.go",
+        "internal/config/validate_edge_test.go",
+        "internal/observe/envelope.go",
+        "docs/logging-contract.md",
+        "cmd/mcp-bridge/logging_contract_test.go",
+        "internal/observe/log_test.go",
+        "internal/observe/metrics_test.go",
+        "internal/observe/edge_test.go",
+        "internal/service/bounded_delivery_test.go",
+        "internal/service/result_handle_test.go",
+        "internal/service/field_projection_surface_test.go",
+        "internal/service/result_paging_integration_test.go",
+        "internal/service/retrieve_result_test.go",
+        "internal/service/discovery_paging_test.go",
+        "internal/service/progressive_direct_execution_test.go"
+      ],
+      "allowedEffects": [
+        "read",
+        "write",
+        "test"
+      ],
+      "forbiddenEffects": [
+        "network",
+        "publish",
+        "deploy",
+        "schedule",
+        "credentials",
+        "infrastructure"
+      ],
+      "decisionPolicy": {
+        "technicalDecisionIds": [],
+        "ownerCategories": []
+      },
+      "retryPolicy": {
+        "maxAttempts": 1,
+        "resetOn": [
+          "owner-signal",
+          "material-evidence"
+        ]
+      }
+    },
+    "tasks": [
+      {
+        "status": "pending",
+        "id": "CR1",
+        "stage": "research",
+        "blockedBy": [],
+        "requires": [],
+        "effects": {
+          "kind": "read",
+          "paths": [
+            ".scratch/bounded-result-schema-compat/spec-r13.md"
+          ]
+        },
+        "acceptanceIds": [],
+        "evidenceIds": [],
+        "agentRoles": [
+          "code-reviewer"
+        ]
+      },
+      {
+        "status": "pending",
+        "id": "CT1",
+        "stage": "research",
+        "blockedBy": [],
+        "requires": [],
+        "effects": {
+          "kind": "read",
+          "paths": [
+            ".scratch/bounded-result-schema-compat/spec-r13.md"
+          ]
+        },
+        "acceptanceIds": [],
+        "evidenceIds": [],
+        "agentRoles": [
+          "critic"
+        ]
+      },
+      {
+        "status": "pending",
+        "id": "T1",
+        "stage": "implementation",
+        "blockedBy": [],
+        "requires": [],
+        "acceptanceIds": [
+          "AC1",
+          "AC5",
+          "AC6"
+        ],
+        "evidenceIds": [],
+        "agentRoles": [
+          "engineer"
+        ],
+        "effects": {
+          "kind": "write",
+          "paths": [
+            "internal/service/bounded_delivery.go",
+            "internal/service/result_handle.go",
+            "internal/service/direct_execution.go",
+            "internal/service/tools.go",
+            "internal/service/field_projection.go",
+            "internal/service/bounded_delivery_test.go",
+            "internal/service/field_projection_surface_test.go",
+            "internal/service/retrieve_result_test.go",
+            "internal/service/result_handle_test.go"
+          ]
+        }
+      },
+      {
+        "status": "pending",
+        "id": "T2",
+        "stage": "implementation",
+        "blockedBy": [
+          "T1"
+        ],
+        "requires": [],
+        "acceptanceIds": [
+          "AC4",
+          "AC9"
+        ],
+        "evidenceIds": [],
+        "agentRoles": [
+          "engineer"
+        ],
+        "effects": {
+          "kind": "write",
+          "paths": [
+            "internal/service/bounded_delivery.go",
+            "internal/service/result_paging_integration_test.go",
+            "internal/service/retrieve_result_test.go",
+            "internal/service/discovery_paging_test.go",
+            "internal/service/progressive_direct_execution_test.go",
+            "internal/config/bounds.go",
+            "internal/config/validate_edge_test.go"
+          ]
+        }
+      },
+      {
+        "status": "pending",
+        "id": "T3",
+        "stage": "implementation",
+        "blockedBy": [
+          "T1"
+        ],
+        "requires": [],
+        "acceptanceIds": [
+          "AC2",
+          "AC7",
+          "AC8"
+        ],
+        "evidenceIds": [],
+        "agentRoles": [
+          "engineer"
+        ],
+        "effects": {
+          "kind": "write",
+          "paths": [
+            "internal/service/bounded_delivery.go",
+            "internal/observe/metrics.go",
+            "internal/observe/log.go",
+            "internal/observe/envelope.go",
+            "internal/observe/log_test.go",
+            "internal/observe/metrics_test.go",
+            "internal/observe/edge_test.go",
+            "internal/service/bounded_delivery_test.go",
+            "cmd/mcp-bridge/logging_contract_test.go",
+            "docs/logging-contract.md"
+          ]
+        }
+      },
+      {
+        "status": "pending",
+        "id": "T4",
+        "stage": "implementation",
+        "blockedBy": [
+          "T1"
+        ],
+        "requires": [],
+        "acceptanceIds": [
+          "AC3"
+        ],
+        "evidenceIds": [],
+        "agentRoles": [
+          "engineer"
+        ],
+        "effects": {
+          "kind": "write",
+          "paths": [
+            "internal/service/bounded_delivery.go",
+            "internal/service/bounded_delivery_test.go"
+          ]
+        }
+      }
+    ],
+    "capabilities": [],
+    "acceptance": [
+      {
+        "id": "AC1",
+        "requirementIds": [
+          "R1"
+        ],
+        "ownerTaskIds": [
+          "T1"
+        ],
+        "method": "test",
+        "requiredEvidenceKinds": [
+          "test"
+        ]
+      },
+      {
+        "id": "AC2",
+        "requirementIds": [
+          "R4"
+        ],
+        "ownerTaskIds": [
+          "T3"
+        ],
+        "method": "test",
+        "requiredEvidenceKinds": [
+          "test"
+        ]
+      },
+      {
+        "id": "AC3",
+        "requirementIds": [
+          "R5"
+        ],
+        "ownerTaskIds": [
+          "T4"
+        ],
+        "method": "test",
+        "requiredEvidenceKinds": [
+          "test"
+        ]
+      },
+      {
+        "id": "AC4",
+        "requirementIds": [
+          "R2"
+        ],
+        "ownerTaskIds": [
+          "T2"
+        ],
+        "method": "test",
+        "requiredEvidenceKinds": [
+          "test"
+        ]
+      },
+      {
+        "id": "AC5",
+        "requirementIds": [
+          "R3"
+        ],
+        "ownerTaskIds": [
+          "T1"
+        ],
+        "method": "test",
+        "requiredEvidenceKinds": [
+          "test"
+        ]
+      },
+      {
+        "id": "AC6",
+        "requirementIds": [
+          "R6"
+        ],
+        "ownerTaskIds": [
+          "T1"
+        ],
+        "method": "test",
+        "requiredEvidenceKinds": [
+          "test"
+        ]
+      },
+      {
+        "id": "AC7",
+        "requirementIds": [
+          "R4"
+        ],
+        "ownerTaskIds": [
+          "T3"
+        ],
+        "method": "test",
+        "requiredEvidenceKinds": [
+          "test"
+        ]
+      },
+      {
+        "id": "AC8",
+        "requirementIds": [
+          "R4"
+        ],
+        "ownerTaskIds": [
+          "T3"
+        ],
+        "method": "test",
+        "requiredEvidenceKinds": [
+          "test"
+        ]
+      },
+      {
+        "id": "AC9",
+        "requirementIds": [
+          "R2",
+          "R5"
+        ],
+        "ownerTaskIds": [
+          "T2"
+        ],
+        "method": "test",
+        "requiredEvidenceKinds": [
+          "test"
+        ]
+      }
+    ],
+    "evidence": [],
+    "blockers": [],
+    "gate": {
+      "markerPath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/bounded-result-schema-compat/marker.json",
+      "activationEvidenceIds": []
+    }
+  }
+}

@@ -20,6 +20,56 @@ func TestLogRejectsInvalidEnvelopeFields(t *testing.T) {
 	}
 	assertFallbackLine(t, stderr.String())
 }
+
+func TestSubstitutionLogValidJSON(t *testing.T) {
+	entry := Entry{
+		Level: "warn", Event: "structured_content_substituted", Server: "alpha",
+		Operation: "call_tool", Outcome: "degraded",
+		Fields: map[string]any{
+			"tool": "fixture-tool", "frame_kind": "preview", "omission_reason": "upstream",
+			"missing_properties": []string{"content"},
+		},
+	}
+	var stdout, stderr bytes.Buffer
+	NewLogger(&stdout, &stderr).Log(entry)
+	if stdout.Len() != 0 || strings.Count(stderr.String(), "\n") != 1 {
+		t.Fatalf("warn delivery stdout=%q stderr=%q; want one line on stderr", stdout.String(), stderr.String())
+	}
+	var record map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(stderr.Bytes()), &record); err != nil {
+		t.Fatalf("decode substitution record: %v: %q", err, stderr.String())
+	}
+	wantKeys := map[string]bool{
+		"schema_version": true, "level": true, "service": true, "event": true,
+		"message": true, "operation": true, "outcome": true, "server": true,
+		"tool": true, "frame_kind": true, "omission_reason": true, "missing_properties": true,
+	}
+	if len(record) != len(wantKeys) {
+		t.Fatalf("application record keys = %#v; want exactly %#v", record, wantKeys)
+	}
+	for key := range record {
+		if !wantKeys[key] {
+			t.Errorf("unexpected application record key %q", key)
+		}
+	}
+	for key := range wantKeys {
+		if _, exists := record[key]; !exists {
+			t.Errorf("application record is missing key %q", key)
+		}
+	}
+	if record["schema_version"] != float64(SchemaVersion) || record["event"] != entry.Event || record["server"] != "alpha" {
+		t.Fatalf("substitution application record = %#v", record)
+	}
+	for _, collectorField := range []string{"timestamp", "time", "environment", "version"} {
+		if _, exists := record[collectorField]; exists {
+			t.Errorf("collector-owned field %q was emitted by the application", collectorField)
+		}
+	}
+
+	var oppositeLane bytes.Buffer
+	NewLogger(&oppositeLane, &fallbackFailWriter{}).Log(entry)
+	assertFallbackLine(t, oppositeLane.String())
+}
 func TestMetricsHelpersBoundLabelsAndExposeAcceptedUpdates(t *testing.T) {
 	m := NewMetrics([]string{"alpha"})
 	if !m.RecordRequest("prompts_list", "success") || m.RecordRequest("", "success") {

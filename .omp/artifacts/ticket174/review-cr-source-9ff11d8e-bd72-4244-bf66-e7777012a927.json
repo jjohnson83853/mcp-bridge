@@ -1,0 +1,61 @@
+{
+  "role": "code-reviewer",
+  "reviewerId": "code-reviewer",
+  "candidateId": "bounded-result-schema-compat-r11",
+  "revision": "r11",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bounded-result-schema-compat/spec-r11.md",
+      "sha256": "672810cbeeda53af496a5a5b95775e3521d1ca6c9206618927ed0ed7e9bf639d"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bounded-result-schema-compat/issues/01-bounded-structured-content-schema-compat.md",
+      "sha256": "0ae49b8e8774efac49063a618e6571a8875cb28ec7583ab3c0e53d35c201e91c"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket174/owner-cause-comment.md",
+      "sha256": "c6d706a2c95d1f13ce342a0212a3dbdee19499fe6c524a36c343537e4cfd7f2f"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewBoundedResultSchemaCompatRound10",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/bounded-result-schema-compat/spec-r11.md"
+        ]
+      },
+      "targetCandidateId": "bounded-result-schema-compat-r11",
+      "targetRevision": "r11",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "62e7e0ff4d2e79120e2f38a7f0f1614958b4818051544ecc7c38f1156acdc7e5",
+      "instructionsSha256": "ccd4a51bc93de67cc4f7cfd780df8203f21b7979bc35c938d350506fc3fe35e4",
+      "requestSha256": "3d897f0fbd0b61a520b1f7816c3ea06c1e8b67796dbdf1d33825ffbb826d1e25"
+    },
+    {
+      "name": "CritiqueBoundedResultSchemaCompatR11",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/bounded-result-schema-compat/spec-r11.md"
+        ]
+      },
+      "targetCandidateId": "bounded-result-schema-compat-r11",
+      "targetRevision": "r11",
+      "reviewerId": "critic",
+      "taskSha256": "05a70c329f2c99aaef4d9ba600446622927e41cd1d83dc1b83c5fb16ae90679a",
+      "instructionsSha256": "ccd4a51bc93de67cc4f7cfd780df8203f21b7979bc35c938d350506fc3fe35e4",
+      "requestSha256": "5c9e7bbcc63db4b639fcded22c593510bf8c92457c5c4215c6dcaf82a180a26c"
+    }
+  ],
+  "output": "## Code Review Summary\n\n**Subject mode:** specification · **Pass:** initial\n**Candidate:** `bounded-result-schema-compat-r11` (rev r11, author planner). Inputs: `spec-r11.md`, ticket 01, `owner-cause-comment.md`, `evidence.md`, `review-code-r10.md`. Live anchors re-read: `internal/service/bounded_delivery.go:109-200`, `internal/observe/envelope.go:254-343`, go-sdk v1.8.0 `mcp/protocol.go`.\n**Files Reviewed:** 1 spec (+5 supporting). **Issues:** 1 new LOW + 5 retained LOW advisories.\n\n### r11-vs-r10 content-difference claim — VERIFIED TRUE\nr11 differs from r10 only at `spec-r11.md:1` (`(r11, DRAFT)`) and `:6` (`revision r11`); byte-identical elsewhere (grep `r11` in r11 → `:1,:6` only; `r11` absent in r10; raw comparison of §1 `:6-11` and §2/§5 lines `:40-41,:74-75` identical). Limit: no shell, so the supplied r11 sha256 (`672810cb…`) was not recomputed; the long §3/§4/§6/§7 lines beyond the 768-char render prefix were compared via identical grep match-columns and rendered text, not byte-exhaustively.\n\n### Stage 1 — spec compliance (VERIFIED)\nOwner contract preserved verbatim: `structuredContent` upstream-verbatim-or-absent; envelope under `_meta[\"mcp-bridge/paging\"]` (SDK `CallToolResult.Meta json:\"_meta,omitempty\"`, `protocol.go:269/287`); AC2=bridge log; AC1 out-of-repo; AC3=bridge guard; paging/retrieval/DIRECT fidelity preserved; SEP-2106 preserved where the upstream object is available. R1-R6→AC1-AC8→T1-T4 map complete; oracles distinct; no acceptance weakened. Stage-2 anchors: `duplicateResultPrefix` builds its own `measureResult` base and is called only from `renderDuplicateReference` (`bounded_delivery.go:120-200`) — CR9-01 site-6 premise holds; `frame_kind`/`missing_properties`/`omission_reason` absent from `internal/observe` today (grep: no matches), `tool` whitelisted (`envelope.go:317`), `server` at `:192`.\n\n### Issues\n**[LOW][statement-contradiction] CR11-01 — r11 label not propagated to §1 provenance**\nFile: `spec-r11.md:1,:6` vs `:9-11`. Conf: HIGH.\nIssue: header/status say r11, but §1 still cites prior r9, \"the complete r10 text\" (`:10`), delta `revision:\"r10\"`/prior r9 (`:11`), and a ticket refresh target of spec-r10 (`:9`); the document disagrees on its own revision. Advisory (past round 2; LOW).\nFix: refresh §1 `:9-11` to r11/r10, or keep the r10 label — the re-cut changed only `:1/:6`.\n\n### Retained advisories (r10 ledger, unchanged, still open)\n**CR10-L1** [ticket-mirror-drift][LOW] `spec-r11.md:9` — note says the ticket carries `(spec-r9)`/refreshes to spec-r10; ticket `:32` now reads `(spec-r11)`. Fix: refresh the note.\n**CR10-L2** [lifecycle-hazard][LOW] `spec-r11.md` R1/§4 vs `protocol.go:287` — omission must assign untyped nil `StructuredContent`; a typed-nil map marshals `\"structuredContent\":null` (owner-rejected Option 3). Fix: require untyped nil and assert JSON absence in AC1.\n**CR10-L3** [maintainability][LOW] `spec-r11.md` §7/AD6 — the 64-byte per-name cap truncates on bytes, can split a rune. Fix: truncate on a rune boundary + AC8 fixture.\n**CR10-L4** [observability][LOW] `spec-r11.md` §7 — a `frame_kind`-labeled counter is `*prometheus.CounterVec`, not `Counter`. Fix: pin the concrete type.\n**CR10-L5** [verification][LOW][report-only] `spec-lint-core.mjs:41-57` — shared-oracle segmentation is blind here; independently TRUE that AC1-AC8 name distinct tests.\n\n### Open Question (low-confidence)\n[LOW conf] AD8/R4: a valid non-object upstream value is logged `omission_reason=upstream` although upstream succeeded. Optional documentation note; no behavior change.\n\n### Positive Observations\nLabel-only re-cut independently confirmed; owner contract verbatim; rejected options 2/3 preserved; six-site sizing census (CR9-01) internally coherent.\n\n### Recommendation\nAPPROVE\n",
+  "invocationId": "9ff11d8e-bd72-4244-bf66-e7777012a927"
+}

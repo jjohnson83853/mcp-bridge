@@ -347,8 +347,8 @@ func retainedResultDiagnostic(configPath, key string, node *yaml.Node, code, pro
 
 func retainedResultEnvelopeFits(metadata map[string]any, upstreamCodeBytes, ceiling uint64) bool {
 	encoded, err := json.Marshal(&mcp.CallToolResult{
-		Content:           []mcp.Content{&mcp.TextContent{Text: ""}},
-		StructuredContent: metadata,
+		Content: []mcp.Content{&mcp.TextContent{Text: ""}},
+		Meta:    map[string]any{"mcp-bridge/paging": metadata},
 	})
 	if err != nil {
 		return false

@@ -1,0 +1,34 @@
+{
+  "task_id": "T4",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/ticket174/receipt_T4.json",
+  "telemetry_ref": null,
+  "summary": "T4: AC3 renderer-level guard guardEmptyBoundedFrame at the three whole-result return seams (renderDuplicateReference :303, renderResultPreview :379, renderResultTerminal :462) - empty Content AND omitted structuredContent -> errorResult(codeInternalError); under-ceiling pass-through untouched. Duplicate degradation fixture recalibrated by measurement (M=331, C=371 inside M+25<=C<M+58), MaxUpstreamCodeBytes unchanged, no assertion weakened; the earlier RED proved the pre-guard empty-frame success. Full suite clean.",
+  "error_code": null,
+  "evidence": [
+    {
+      "command": "go test ./internal/service/ -run ^TestBoundedFrameHardFailsOnlyWhenEmpty$ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok  \tgithub.com/jjohnson83853/mcp-bridge/internal/service\t0.006s"
+    },
+    {
+      "command": "go test ./internal/service/ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok  \tgithub.com/jjohnson83853/mcp-bridge/internal/service\t3.646s"
+    },
+    {
+      "command": "go test ./... -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "12 packages ok; 0 failures"
+    }
+  ],
+  "decisions": [],
+  "unrun": [],
+  "notes": [
+    "Full-suite recipe: do NOT pass -coverprofile here - this toolchain lacks the covdata tool and the profile run fails with 'go: no such tool \"covdata\"' although every package reports ok. Per-package coverage from that run: internal/service 89.1%, cmd/mcp-bridge 94.1%, internal/config 91.0%, internal/observe 73.1%; the repository's own coverage gates (internal/coveragecheck, cmd/covcheck) exit ok.",
+    "TestStartupGracefulShutdownEmitsNoStartupFailure is load-flaky: it failed once at 20.01s inside a back-to-back full-suite run and passes alone in 0.037s and in a full-package run (9.3s, exit 0); the clean full suite exits 0."
+  ]
+}

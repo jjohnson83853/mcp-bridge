@@ -1,0 +1,19 @@
+--- FAIL: TestDuplicateReferenceDelivery (0.00s)
+    --- FAIL: TestDuplicateReferenceDelivery/floor_ceiling_omits_upstream_code (0.00s)
+panic: interface conversion: interface {} is nil, not string [recovered, repanicked]
+
+goroutine 20 [running]:
+testing.tRunner.func1.2({0xc15ac0, 0xc000344cf0})
+	/home/opencode/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.0.linux-amd64/src/testing/testing.go:1872 +0x237
+testing.tRunner.func1()
+	/home/opencode/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.0.linux-amd64/src/testing/testing.go:1875 +0x35b
+panic({0xc15ac0?, 0xc000344cf0?})
+	/home/opencode/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.0.linux-amd64/src/runtime/panic.go:783 +0x132
+github.com/jjohnson83853/mcp-bridge/internal/service.TestDuplicateReferenceDelivery.func3(0xc0001828c0)
+	/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery_test.go:1391 +0xade
+testing.tRunner(0xc0001828c0, 0xd6a058)
+	/home/opencode/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.0.linux-amd64/src/testing/testing.go:1934 +0xea
+created by testing.(*T).Run in goroutine 19
+	/home/opencode/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.25.0.linux-amd64/src/testing/testing.go:1997 +0x465
+FAIL	github.com/jjohnson83853/mcp-bridge/internal/service	0.008s
+FAIL
