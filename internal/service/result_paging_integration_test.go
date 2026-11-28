@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -340,4 +341,340 @@ func assertUpstreamInvocationCount(t *testing.T, upstream *directExecutionUpstre
 	if got := len(upstream.calls); got != want {
 		t.Fatalf("upstream invocation count = %d, want %d", got, want)
 	}
+}
+
+func TestDuplicateIdentityIgnoresBridgeDecoration(t *testing.T) {
+	harness, sessionID, upstream, _, _, assembly := newCountedPagingHarness(t)
+	first := invokeCountedCallTool(t, harness, sessionID, assembly)
+	second := invokeCountedCallTool(t, harness, sessionID, assembly)
+
+	assertUpstreamInvocationCount(t, upstream, 2)
+	firstHandle, ok := structuredResult(first)["handle"].(string)
+	if !ok || firstHandle == "" {
+		t.Fatalf("first delivery handle = %#v, want retained handle", structuredResult(first)["handle"])
+	}
+	if got := duplicateReferenceHandle(t, second); got != firstHandle {
+		t.Fatalf("duplicate handle = %q, want original handle %q", got, firstHandle)
+	}
+}
+
+func TestDuplicateExecutionCountAndMutation(t *testing.T) {
+	t.Run("deterministic result still executes twice", func(t *testing.T) {
+		harness, sessionID, upstream, _, _, assembly := newCountedPagingHarness(t)
+		invokeCountedCallTool(t, harness, sessionID, assembly)
+		second := invokeCountedCallTool(t, harness, sessionID, assembly)
+
+		assertUpstreamInvocationCount(t, upstream, 2)
+		duplicateReferenceHandle(t, second)
+	})
+
+	t.Run("mutated result is delivered fresh", func(t *testing.T) {
+		harness, sessionID, upstream, _, _, assembly := newCountedPagingHarness(t)
+		upstream.result = json.RawMessage(`{"content":[{"type":"text","text":"ordinal-1"}],"isError":true}`)
+		first := invokeCountedCallTool(t, harness, sessionID, assembly)
+		if got := pagingTextContent(t, first); !strings.Contains(got, "ordinal-1") {
+			t.Fatalf("first result text = %q, want ordinal-1", got)
+		}
+
+		upstream.result = json.RawMessage(`{"content":[{"type":"text","text":"ordinal-2"}],"isError":true}`)
+		second := invokeCountedCallTool(t, harness, sessionID, assembly)
+		assertUpstreamInvocationCount(t, upstream, 2)
+		assertNotDuplicateReference(t, second)
+		if got := pagingTextContent(t, second); !strings.Contains(got, "ordinal-2") {
+			t.Fatalf("second result text = %q, want ordinal-2", got)
+		}
+	})
+
+	t.Run("direct invocation reuses only after execution", func(t *testing.T) {
+		harness, sessionID, upstream, _, _, _ := newCountedPagingHarness(t)
+		owner := harness.owner(t, sessionID)
+		projection := harness.projection(owner)
+		if projection == nil || len(projection.tools) == 0 {
+			t.Fatal("session projection has no direct tool")
+		}
+		invoke := func() *mcp.CallToolResult {
+			response := harness.send(t, http.MethodPost, sessionID, directCallBody(projection.tools[0].Name, `{}`), nil)
+			return decodePagingToolResult(t, response)
+		}
+		invoke()
+		second := invoke()
+
+		assertUpstreamInvocationCount(t, upstream, 2)
+		duplicateReferenceHandle(t, second)
+	})
+}
+
+func TestDuplicateChangedResultDeliversFreshHarness(t *testing.T) {
+	harness, sessionID, upstream, _, _, assembly := newCountedPagingHarness(t)
+	upstream.result = json.RawMessage(`{"content":[{"type":"text","text":"result-one"}],"isError":true}`)
+	invokeCountedCallTool(t, harness, sessionID, assembly)
+
+	upstream.result = json.RawMessage(`{"content":[{"type":"text","text":"result-two"}],"isError":true}`)
+	second := invokeCountedCallTool(t, harness, sessionID, assembly)
+	assertUpstreamInvocationCount(t, upstream, 2)
+	assertNotDuplicateReference(t, second)
+	if got := pagingTextContent(t, second); got != "result-two" {
+		t.Fatalf("second result text = %q, want fresh result-two", got)
+	}
+}
+
+func TestDuplicateCrossSessionRejection(t *testing.T) {
+	harness, sessionA, upstream, _, _, assembly := newCountedPagingHarness(t)
+	first := invokeCountedCallTool(t, harness, sessionA, assembly)
+	handle, ok := structuredResult(first)["handle"].(string)
+	if !ok || handle == "" {
+		t.Fatalf("session A handle = %#v, want retained handle", structuredResult(first)["handle"])
+	}
+
+	sessionB := harness.initialize(t)
+	fresh := invokeCountedCallTool(t, harness, sessionB, assembly)
+	assertNotDuplicateReference(t, fresh)
+	assertUpstreamInvocationCount(t, upstream, 2)
+
+	rejected := retrievePagingTestPage(t, harness, sessionB, handle, 1)
+	if got := structuredResult(rejected)["code"]; got != "invalid_handle" {
+		t.Fatalf("cross-session retrieval code = %#v, want invalid_handle", got)
+	}
+	unknownHandle := strings.Repeat("A", 43)
+	if unknownHandle == handle {
+		unknownHandle = strings.Repeat("B", 43)
+	}
+	baseline := retrievePagingTestPage(t, harness, sessionB, unknownHandle, 1)
+	if got, want := marshalPagingResult(t, rejected), marshalPagingResult(t, baseline); !bytes.Equal(got, want) {
+		t.Fatalf("cross-session rejection differs from invalid_handle baseline:\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestDuplicateReferenceRoundTripRetrieval(t *testing.T) {
+	harness, sessionID, _, _, _, assembly := newCountedPagingHarness(t)
+	invokeCountedCallTool(t, harness, sessionID, assembly)
+	duplicate := invokeCountedCallTool(t, harness, sessionID, assembly)
+	handle := duplicateReferenceHandle(t, duplicate)
+	payload := retainedPagingPayload(t, harness, handle)
+
+	var reconstructed strings.Builder
+	for page := 1; ; page++ {
+		result := retrievePagingTestPage(t, harness, sessionID, handle, page)
+		metadata := structuredResult(result)
+		remaining, ok := metadata["remaining_pages"].(float64)
+		if !ok {
+			t.Fatalf("page %d remaining_pages = %#v", page, metadata["remaining_pages"])
+		}
+		reconstructed.WriteString(pagingTextContent(t, result))
+		if remaining == 0 {
+			break
+		}
+		if page >= 128 {
+			t.Fatalf("retrieval exceeded 128 pages, remaining_pages=%v", remaining)
+		}
+	}
+	if got := []byte(reconstructed.String()); !bytes.Equal(got, payload) {
+		t.Fatalf("duplicate handle pages do not reconstruct retained envelope (%d bytes vs %d)", len(got), len(payload))
+	}
+}
+
+func TestDuplicateExpiryAndFreshFallback(t *testing.T) {
+	harness, sessionID, upstream, now, handleTTL, assembly := newCountedPagingHarness(t)
+	first := invokeCountedCallTool(t, harness, sessionID, assembly)
+	oldHandle, ok := structuredResult(first)["handle"].(string)
+	if !ok || oldHandle == "" {
+		t.Fatalf("first delivery handle = %#v, want retained handle", structuredResult(first)["handle"])
+	}
+
+	*now = now.Add(handleTTL + time.Nanosecond)
+	fresh := invokeCountedCallTool(t, harness, sessionID, assembly)
+	assertNotDuplicateReference(t, fresh)
+	newHandle, ok := structuredResult(fresh)["handle"].(string)
+	if !ok || newHandle == "" || newHandle == oldHandle {
+		t.Fatalf("expired repeat handle = %#v, want a fresh handle distinct from %q", structuredResult(fresh)["handle"], oldHandle)
+	}
+
+	third := invokeCountedCallTool(t, harness, sessionID, assembly)
+	if got := duplicateReferenceHandle(t, third); got != newHandle {
+		t.Fatalf("third repeat handle = %q, want new retained handle %q", got, newHandle)
+	}
+	assertExpiredRetrievalShape(t, retrievePagingTestPage(t, harness, sessionID, oldHandle, 1))
+	assertUpstreamInvocationCount(t, upstream, 3)
+}
+
+func TestDuplicateBridgeGeneratedSurfaceReuse(t *testing.T) {
+	assertFullPayload := func(t *testing.T, surface string, result *mcp.CallToolResult, requiredField string) {
+		t.Helper()
+		if result == nil || result.IsError {
+			t.Fatalf("%s result = %#v, want full successful discovery payload", surface, result)
+		}
+		metadata := structuredResult(result)
+		if _, exists := metadata["already_delivered"]; exists {
+			t.Fatalf("%s returned duplicate reference: %#v", surface, metadata)
+		}
+		if revision, ok := metadata["catalog_revision"].(string); !ok || revision == "" {
+			t.Fatalf("%s catalog_revision = %#v, want full payload revision", surface, metadata["catalog_revision"])
+		}
+		if _, exists := metadata[requiredField]; !exists {
+			t.Fatalf("%s full payload omitted %q: %#v", surface, requiredField, metadata)
+		}
+	}
+
+	t.Run("search_tools", func(t *testing.T) {
+		harness, sessionID, _, _, _, _ := newCountedPagingHarness(t)
+		invoke := func() *mcp.CallToolResult {
+			response := harness.send(t, http.MethodPost, sessionID,
+				pagingToolCallBody(catalog.ToolSearchTools, `{"query":"old","top_k":4}`), nil)
+			return decodePagingToolResult(t, response)
+		}
+		assertFullPayload(t, "search_tools", invoke(), "results")
+		assertFullPayload(t, "search_tools", invoke(), "results")
+	})
+
+	t.Run("describe_tool", func(t *testing.T) {
+		harness, sessionID, _, _, _, assembly := newCountedPagingHarness(t)
+		arguments := fmt.Sprintf(`{"tool_name":"alpha__old","catalog_revision":%q}`, assembly.CatalogRevision())
+		invoke := func() *mcp.CallToolResult {
+			response := harness.send(t, http.MethodPost, sessionID,
+				pagingToolCallBody(catalog.ToolDescribeTool, arguments), nil)
+			return decodePagingToolResult(t, response)
+		}
+		assertFullPayload(t, "describe_tool", invoke(), "tool_name")
+		assertFullPayload(t, "describe_tool", invoke(), "tool_name")
+	})
+
+	t.Run("expose_tools", func(t *testing.T) {
+		harness, sessionID, _, _, _, assembly := newCountedPagingHarness(t)
+		arguments := fmt.Sprintf(`{"tool_names":["alpha__old"],"catalog_revision":%q}`, assembly.CatalogRevision())
+		invoke := func() *mcp.CallToolResult {
+			response := harness.send(t, http.MethodPost, sessionID,
+				pagingToolCallBody(catalog.ToolExposeTools, arguments), nil)
+			return decodePagingToolResult(t, response)
+		}
+		assertFullPayload(t, "expose_tools", invoke(), "declared")
+		assertFullPayload(t, "expose_tools", invoke(), "declared")
+	})
+}
+
+func TestDuplicateProjectionGatingHarness(t *testing.T) {
+	newHarness := func() (*progressiveSessionHarness, string, *Assembly) {
+		harness, sessionID, _, _, _, assembly := newCountedPagingHarness(t)
+		return harness, sessionID, assembly
+	}
+	invokeProjected := func(t *testing.T, harness *progressiveSessionHarness, sessionID string, assembly *Assembly) *mcp.CallToolResult {
+		arguments := fmt.Sprintf(`{"tool_name":"alpha__old","catalog_revision":%q,"arguments":{},"projection":{"full":true}}`, assembly.CatalogRevision())
+		response := harness.send(t, http.MethodPost, sessionID, pagingToolCallBody(catalog.ToolCallTool, arguments), nil)
+		return decodePagingToolResult(t, response)
+	}
+
+	t.Run("projected repeats stay full", func(t *testing.T) {
+		harness, sessionID, assembly := newHarness()
+		invokeProjected(t, harness, sessionID, assembly)
+		second := invokeProjected(t, harness, sessionID, assembly)
+		assertNotDuplicateReference(t, second)
+		if _, exists := structuredResult(second)["projection"]; !exists {
+			t.Fatalf("projected repeat omitted its current projection disclosure: %#v", structuredResult(second))
+		}
+	})
+
+	t.Run("projected delivery does not match plain repeat", func(t *testing.T) {
+		harness, sessionID, assembly := newHarness()
+		invokeProjected(t, harness, sessionID, assembly)
+		plain := invokeCountedCallTool(t, harness, sessionID, assembly)
+		assertNotDuplicateReference(t, plain)
+	})
+
+	t.Run("plain delivery does not match projected repeat", func(t *testing.T) {
+		harness, sessionID, assembly := newHarness()
+		invokeCountedCallTool(t, harness, sessionID, assembly)
+		projected := invokeProjected(t, harness, sessionID, assembly)
+		assertNotDuplicateReference(t, projected)
+	})
+
+	t.Run("plain repeats reuse", func(t *testing.T) {
+		harness, sessionID, assembly := newHarness()
+		invokeCountedCallTool(t, harness, sessionID, assembly)
+		duplicateReferenceHandle(t, invokeCountedCallTool(t, harness, sessionID, assembly))
+	})
+}
+
+func TestDuplicateEpochBumpIsolationHarness(t *testing.T) {
+	harness, sessionID, upstream, _, _, assembly := newCountedPagingHarness(t)
+	oldOwner := harness.owner(t, sessionID)
+	first := invokeCountedCallTool(t, harness, sessionID, assembly)
+	oldHandle, ok := structuredResult(first)["handle"].(string)
+	if !ok || oldHandle == "" {
+		t.Fatalf("first delivery handle = %#v, want retained handle", structuredResult(first)["handle"])
+	}
+
+	newOwner := oldOwner
+	newOwner.epoch++
+	harness.inbound.mu.Lock()
+	record, exists := harness.inbound.sessions[sessionID]
+	if !exists || record.epoch != oldOwner.epoch {
+		harness.inbound.mu.Unlock()
+		t.Fatalf("inbound session epoch = %d, want %d", record.epoch, oldOwner.epoch)
+	}
+	record.epoch = newOwner.epoch
+	harness.inbound.sessions[sessionID] = record
+	harness.inbound.mu.Unlock()
+
+	coordinator := harness.surface.projectionCoordinator()
+	coordinator.barrier.Lock()
+	projection := coordinator.projections[oldOwner]
+	if projection == nil {
+		coordinator.barrier.Unlock()
+		t.Fatal("old epoch projection is missing")
+	}
+	delete(coordinator.projections, oldOwner)
+	delete(coordinator.liveOwners, oldOwner)
+	coordinator.projections[newOwner] = projection
+	coordinator.liveOwners[newOwner] = struct{}{}
+	coordinator.barrier.Unlock()
+
+	fresh := invokeCountedCallTool(t, harness, sessionID, assembly)
+	assertNotDuplicateReference(t, fresh)
+	newHandle, ok := structuredResult(fresh)["handle"].(string)
+	if !ok || newHandle == "" || newHandle == oldHandle {
+		t.Fatalf("new epoch handle = %#v, want fresh handle distinct from %q", structuredResult(fresh)["handle"], oldHandle)
+	}
+	if got := duplicateReferenceHandle(t, invokeCountedCallTool(t, harness, sessionID, assembly)); got != newHandle {
+		t.Fatalf("new epoch repeat handle = %q, want %q", got, newHandle)
+	}
+	assertUpstreamInvocationCount(t, upstream, 3)
+}
+
+func duplicateReferenceHandle(t *testing.T, result *mcp.CallToolResult) string {
+	t.Helper()
+	metadata := structuredResult(result)
+	if metadata["already_delivered"] != true || metadata["paging_required"] != true {
+		t.Fatalf("duplicate metadata = %#v, want already_delivered and paging_required", metadata)
+	}
+	handle, ok := metadata["handle"].(string)
+	if !ok || len(handle) != 43 {
+		t.Fatalf("duplicate handle = %#v, want a 43-character handle", metadata["handle"])
+	}
+	content := pagingTextContent(t, result)
+	if content == "" || !utf8.ValidString(content) {
+		t.Fatalf("duplicate preview length=%d valid_utf8=%v, want non-empty valid UTF-8", len(content), utf8.ValidString(content))
+	}
+	return handle
+}
+
+func assertNotDuplicateReference(t *testing.T, result *mcp.CallToolResult) {
+	t.Helper()
+	if _, exists := structuredResult(result)["already_delivered"]; exists {
+		t.Fatalf("result unexpectedly became a duplicate reference: %#v", structuredResult(result))
+	}
+}
+
+func retainedPagingPayload(t *testing.T, harness *progressiveSessionHarness, handle string) []byte {
+	t.Helper()
+	store := harness.surface.results
+	store.mu.Lock()
+	entry := store.entries[handle]
+	var payload []byte
+	if entry != nil {
+		payload = append([]byte(nil), entry.payload...)
+	}
+	store.mu.Unlock()
+	if entry == nil {
+		t.Fatalf("retained entry %q is missing", handle)
+	}
+	return payload
 }
