@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "feature": "bounded-result-schema-compat",
+  "entries": [
+    {
+      "id": "bounded-result-schema-compat:bounded-result-schema-compat-r13:r13:reviews.specification",
+      "feature": "bounded-result-schema-compat",
+      "candidateId": "bounded-result-schema-compat-r13",
+      "revision": "r13",
+      "checkpoint": "reviews.specification",
+      "reason": "Owner Option 1 determination: r13 approved by CodeReviewer; Critic C4 task-dependency finding resolved via authorized execution amendment",
+      "receipt": {
+        "sourceId": "source-owner-determination-option1",
+        "recordedAt": "2026-11-28T19:19:32.724Z",
+        "response": {
+          "origin": "user",
+          "explicit": true,
+          "timedOut": false,
+          "automatic": false,
+          "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+          "selectedBranchId": "bounded-result-schema-compat-r13",
+          "milestone": true
+        }
+      },
+      "reportIds": [
+        "eef91bb376886678ee0fef7d0f411cc037a587bed945d52bbde354e5022d8cc7"
+      ],
+      "recordedAt": "2026-11-28T19:19:32.724Z"
+    },
+    {
+      "id": "bounded-result-schema-compat:bounded-result-schema-compat-r13:r13:reviews.tasks",
+      "feature": "bounded-result-schema-compat",
+      "candidateId": "bounded-result-schema-compat-r13",
+      "revision": "r13",
+      "checkpoint": "reviews.tasks",
+      "reason": "Owner Option 1 determination: task boundaries sequenced with isolated T1 GREEN assertion subset per owner-determination-option1",
+      "receipt": {
+        "sourceId": "source-owner-determination-option1",
+        "recordedAt": "2026-11-28T19:19:32.724Z",
+        "response": {
+          "origin": "user",
+          "explicit": true,
+          "timedOut": false,
+          "automatic": false,
+          "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+          "selectedBranchId": "bounded-result-schema-compat-r13",
+          "milestone": true
+        }
+      },
+      "reportIds": [
+        "e34250e9c905bf4c7fc67e996d949eaab3a02a637802fbe6e6dc4ec7fb1949ff"
+      ],
+      "recordedAt": "2026-11-28T19:19:32.724Z"
+    }
+  ]
+}

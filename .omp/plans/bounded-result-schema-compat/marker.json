@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "feature": "bounded-result-schema-compat",
+  "revision": "r13",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "authorizationId": "auth-milestone-option1",
+  "envelopeId": "env-1",
+  "packetDigest": "f1d7473bd03fa7215b5819801b2c231f3cef75806d3bc90c28a0c156ac6de785",
+  "selectedBranchId": "bounded-result-schema-compat-r13"
+}
