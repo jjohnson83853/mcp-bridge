@@ -79,10 +79,17 @@ func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*
 		StructuredContent: upstream.StructuredContent,
 		IsError:           upstream.IsError,
 	}
-	if projectionDecisionDisclosed(projectionDecisionValue) {
-		return e.surface.boundedCallToolResult(e.request, result, directUpstreamCode(upstream.StructuredContent), projectionDecisionValue), nil
+	upstreamCode := directUpstreamCode(upstream.StructuredContent)
+	identity := e.surface.invocationIdentityForResult(
+		e.request, e.binding.ServerID, e.binding.RawName, e.assembly.CatalogRevision(), args, upstream, projectionDecisionValue,
+	)
+	if identity != nil {
+		return e.surface.boundedCallToolResultWithIdentity(e.request, result, upstreamCode, identity), nil
 	}
-	return e.surface.boundedCallToolResult(e.request, result, directUpstreamCode(upstream.StructuredContent)), nil
+	if projectionDecisionDisclosed(projectionDecisionValue) {
+		return e.surface.boundedCallToolResult(e.request, result, upstreamCode, projectionDecisionValue), nil
+	}
+	return e.surface.boundedCallToolResult(e.request, result, upstreamCode), nil
 }
 func directUpstreamCode(structured any) string {
 	content, ok := structured.(map[string]any)

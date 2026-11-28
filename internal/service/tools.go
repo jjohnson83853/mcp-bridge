@@ -1124,6 +1124,12 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 		StructuredContent: payload,
 		IsError:           upstream.IsError,
 	}
+	identity := t.invocationIdentityForResult(
+		req, binding.ServerID, binding.RawName, assembly.CatalogRevision(), args, upstream, projectionResultDecision,
+	)
+	if identity != nil {
+		return t.boundedCallToolResultWithIdentity(req, result, upstreamCode, identity), nil
+	}
 	if projectionDecisionDisclosed(projectionResultDecision) {
 		return t.boundedCallToolResult(req, result, upstreamCode, projectionResultDecision), nil
 	}
@@ -1595,6 +1601,39 @@ func projectionFailure(decision projectionDecision, reason string) projectionDec
 	decision.Applied = false
 	decision.Reason = reason
 	return decision
+}
+
+// invocationIdentityForResult builds a reuse key only for retained, session-scoped
+// deliveries with a resolved exposure epoch and no projection decision.
+func (t *ToolSurface) invocationIdentityForResult(
+	request mcp.Request,
+	serverID, toolName, catalogRevision string,
+	arguments json.RawMessage,
+	result any,
+	decision projectionDecision,
+) *resultInvocationIdentity {
+	if t.cfg.RetainedResults == nil || !projectionDecisionIsZero(decision) {
+		return nil
+	}
+	owner, _ := t.resultOwner(request, false)
+	if owner.publisher || owner.sessionID == "" || owner.epoch == "" {
+		return nil
+	}
+	epoch, ok := requestExposureEpoch(request)
+	if !ok || epoch == 0 {
+		return nil
+	}
+	resultBytes, err := json.Marshal(result)
+	if err != nil {
+		return nil
+	}
+	return &resultInvocationIdentity{
+		serverID:        serverID,
+		toolName:        toolName,
+		catalogRevision: catalogRevision,
+		arguments:       canonicalArgumentBytes(arguments),
+		result:          resultBytes,
+	}
 }
 
 func transformProjectionResult(result *mcp.CallToolResult, decision projectionDecision, server, tool, path string, args map[string]any, fieldsBudget int) (projectionDecision, error) {
