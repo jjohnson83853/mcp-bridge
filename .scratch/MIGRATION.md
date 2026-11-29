@@ -3,8 +3,10 @@
 Migrated 130 tickets and 34 feature specifications from the local Markdown tracker
 (`.scratch/<feature>/`) to GitHub issues in this repository on 2026-11-26.
 
-GitHub issues are now the authoritative tracker. The files under `.scratch/` are retained as the
-migration source: they are not updated further, and where they disagree with an issue, the issue wins.
+GitHub issues are the only tracker, and the local backlog is **closed** (migrated 2026-11-26,
+closed off 2026-11-29). The files under `.scratch/` are a frozen migration source: no ticket is
+created, read, updated or resolved from here, and where a file disagrees with an issue, the issue
+wins. See `README.md` in this directory.
 
 Mapping rules:
 
