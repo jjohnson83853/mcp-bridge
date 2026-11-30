@@ -78,9 +78,13 @@ func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*
 			e.surface.recordProjectionDecision(e.binding.ServerID, projectionDecisionValue, outcome, logEvent)
 		}
 	}
+	structuredContent := upstream.StructuredContent
+	if upstream.IsError {
+		structuredContent = attributedUpstreamStructured(upstream.StructuredContent, attribution)
+	}
 	result := &mcp.CallToolResult{
 		Content:           upstream.Content,
-		StructuredContent: upstream.StructuredContent,
+		StructuredContent: structuredContent,
 		IsError:           upstream.IsError,
 	}
 	upstreamCode := directUpstreamCode(upstream.StructuredContent)

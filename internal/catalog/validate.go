@@ -797,6 +797,19 @@ func representableSchema(schema *jsonschema.Schema, dialect catalogDialect) bool
 		if !schemaFieldPresent(schema, field) {
 			continue
 		}
+		if field == "Extra" {
+			extra := value.Field(index)
+			if extra.Kind() != reflect.Map || extra.Type().Key().Kind() != reflect.String {
+				return false
+			}
+			entries := extra.MapRange()
+			for entries.Next() {
+				if !inertAnnotationKey(entries.Key().String()) {
+					return false
+				}
+			}
+			continue
+		}
 		if !allowedSchemaField(field) {
 			return false
 		}
@@ -815,6 +828,17 @@ func representableSchema(schema *jsonschema.Schema, dialect catalogDialect) bool
 func allowedSchemaField(field string) bool {
 	switch field {
 	case "Schema", "ID", "Ref", "Anchor", "Title", "Description", "Default", "Examples", "Comment", "Format", "ReadOnly", "WriteOnly", "Deprecated", "Defs", "Definitions", "ContentEncoding", "ContentMediaType", "Type", "Types", "Enum", "Const", "MultipleOf", "Minimum", "Maximum", "ExclusiveMinimum", "ExclusiveMaximum", "MinLength", "MaxLength", "Pattern", "MinItems", "MaxItems", "UniqueItems", "PrefixItems", "Items", "ItemsArray", "AdditionalItems", "Required", "MinProperties", "MaxProperties", "Properties", "PatternProperties", "AdditionalProperties", "PropertyNames", "DependentRequired", "DependentSchemas", "AllOf", "AnyOf", "OneOf", "Not", "If", "Then", "Else":
+		return true
+	default:
+		return false
+	}
+}
+
+// inertAnnotationKey reports whether an Extra key is a documented inert annotation.
+// The only member today is x-mcp-header; an x-mcp- prefix alone is not sufficient.
+func inertAnnotationKey(key string) bool {
+	switch key {
+	case "x-mcp-header":
 		return true
 	default:
 		return false

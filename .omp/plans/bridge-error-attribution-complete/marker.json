@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "feature": "bridge-error-attribution-complete",
+  "revision": "r4",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "authorizationId": "pending",
+  "envelopeId": "env-1",
+  "packetDigest": "d256cd5145fa4c710e47325ff3f2cd71b0e1ab77b047984be177c5e62b70aaee",
+  "selectedBranchId": null
+}

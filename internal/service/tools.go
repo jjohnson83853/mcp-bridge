@@ -568,6 +568,22 @@ func resolveBinding(catalog *core.Bridge, toolName string) (*core.Binding, strin
 	return nil, "", false
 }
 
+// classifyLookupMiss derives the miss class from the published catalog.
+func classifyLookupMiss(catalog *core.Bridge, toolName string) (kind, segment string) {
+	serverID, _, ok := config.ParseWireToolName(toolName)
+	if !ok {
+		return "unparseable_name", ""
+	}
+	if catalog != nil {
+		for _, binding := range catalog.Bindings() {
+			if binding.ServerID == serverID {
+				return "unknown_tool", ""
+			}
+		}
+	}
+	return "unknown_server", serverID
+}
+
 // describeTool answers one exact stored definition (plan §4.4).
 func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	var requestID string
@@ -614,6 +630,7 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 	}
 	binding, pub, ok := resolveBinding(assembly.catalog, wire.ToolName)
 	if !ok {
+		attribution.lookupMiss, attribution.missSegment = classifyLookupMiss(assembly.catalog, wire.ToolName)
 		return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, attribution), nil
 	}
 	attribution.server = binding.ServerID
@@ -766,8 +783,10 @@ func (t *ToolSurface) exposeTools(ctx context.Context, req *mcp.CallToolRequest)
 	for _, name := range wire.ToolNames {
 		binding, publicName, found := resolveBinding(assembly.catalog, name)
 		if !found {
-			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, catalog.ToolExposeTools, "unknown_tool", errorAttribution{toolName: boundedAttributionValue(name, maxAttributedToolNameBytes)})
-			return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, errorAttribution{toolName: name}), nil
+			lookupMiss, missSegment := classifyLookupMiss(assembly.catalog, name)
+			attribution := errorAttribution{toolName: name, lookupMiss: lookupMiss, missSegment: missSegment}
+			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, catalog.ToolExposeTools, "unknown_tool", attribution)
+			return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, attribution), nil
 		}
 		target := logicalToolTarget{serverID: binding.ServerID, rawName: binding.RawName}
 		if _, duplicate := targets[target]; !duplicate {
@@ -936,6 +955,7 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 	}
 	binding, pub, ok := resolveBinding(assembly.catalog, wire.ToolName)
 	if !ok {
+		attribution.lookupMiss, attribution.missSegment = classifyLookupMiss(assembly.catalog, wire.ToolName)
 		t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "unknown_tool", attribution)
 		return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, attribution), nil
 	}

@@ -29,7 +29,7 @@ func newPagingTestObservation(t *testing.T, surfaceName string, logger *observe.
 			calls:  make(chan directExecutionCall, 2),
 			result: json.RawMessage(upstreamResult),
 		}
-		harness, sessionID, owner, projection, _, assembly := newDirectExecutionFixture(t, upstream)
+		harness, sessionID, owner, projection, projected, assembly := newDirectExecutionFixture(t, upstream)
 		configurePagingTestSurface(harness, logger)
 		if surfaceName == "direct_invocation" {
 			if owner.kind != projectionSession || projection == nil || harness.projection(owner) == nil || len(projection.tools) == 0 {
@@ -37,7 +37,9 @@ func newPagingTestObservation(t *testing.T, surfaceName string, logger *observe.
 			}
 			response := harness.send(t, http.MethodPost, sessionID, directCallBody(projection.tools[0].Name, `{}`), nil)
 			result := decodePagingToolResult(t, response)
-			return harness, sessionID, result, upstreamResult
+			structuredGolden := fmt.Sprintf(`{"code":"upstream-code","server":%q,"tool_name":%q}`, projected.binding.ServerID, publishedToolName(projected.binding.ServerID, projected.binding.RawName))
+			golden := fmt.Sprintf(`{"content":[{"type":"text","text":%q}],"structuredContent":%s,"isError":true}`, text, structuredGolden)
+			return harness, sessionID, result, golden
 		}
 
 		arguments := fmt.Sprintf(`{"tool_name":"alpha__old","catalog_revision":%q,"arguments":{}}`, assembly.CatalogRevision())

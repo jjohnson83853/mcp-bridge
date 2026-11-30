@@ -32,13 +32,7 @@ func TestDeliveryFailureAttribution(t *testing.T) {
 		if _, exists := payload["property_path"]; exists {
 			t.Fatalf("delivery failure unexpectedly has property_path: %#v", payload)
 		}
-		if len(result.Content) != 1 {
-			t.Fatalf("delivery failure content has %d blocks, want one", len(result.Content))
-		}
-		text, ok := result.Content[0].(*mcp.TextContent)
-		if !ok || text.Text != wantMessage {
-			t.Fatalf("delivery failure content = %#v, want message %q", result.Content[0], wantMessage)
-		}
+		assertFailureTextMatchesStructured(t, result)
 	}
 	attribution := errorAttribution{toolName: toolName, server: server}
 	assertNoAdmissionLog := func(t *testing.T, logs *bytes.Buffer) {

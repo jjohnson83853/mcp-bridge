@@ -70,6 +70,36 @@ func TestSchemaAdmissionDistinguishesStructureFromResolvability(t *testing.T) {
 		t.Fatal("unresolvable schema accepted as applicable")
 	}
 }
+func TestInertAnnotationsKeepPropertyPath(t *testing.T) {
+	const githubSchema = `{"type":"object","properties":{"method":{"enum":["get","patch"],"x-mcp-header":"method"},"owner":{"type":"string","x-mcp-header":"owner"},"repo":{"type":"string","x-mcp-header":"repo"},"issue_number":{"type":"integer","x-mcp-header":"issue_number"}},"required":["method","owner","repo","issue_number"]}`
+	tests := []struct {
+		name        string
+		schema      string
+		instance    string
+		wantPointer string
+	}{
+		{"inert-annotated single type offender", githubSchema, `{"method":"get","owner":"octocat","repo":"hello-world","issue_number":"abc"}`, "/issue_number"},
+		{"inert-annotated single enum offender", githubSchema, `{"method":"del","owner":"o","repo":"r","issue_number":1}`, "/method"},
+		{"inert-annotated single missing required", githubSchema, `{"owner":"octocat","repo":"hello-world","issue_number":1}`, "/method"},
+		{"inert-annotated multi-offender omission", githubSchema, `{"method":"del","owner":"o","repo":"r","issue_number":"abc"}`, ""},
+		{"Portainer control", `{"type":"object","additionalProperties":false}`, `{"environment_id":"x"}`, "/environment_id"},
+		{"inert-only node", `{"type":"object","properties":{"a":{"type":"integer","x-mcp-header":"h"}}}`, `{"a":"bad"}`, "/a"},
+		{"non-inert Extra still omitted", `{"type":"object","properties":{"a":{"type":"integer","x-custom-assert":1}}}`, `{"a":"bad"}`, ""},
+		{"existing unrepresentable row", `{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:root","$defs":{"outer":{"$dynamicAnchor":"node","type":"integer"}},"properties":{"x":{"$id":"urn:sub","$defs":{"inner":{"$dynamicAnchor":"node","type":"string"}},"$dynamicRef":"#node"},"z":{}}}`, `{"x":"ok","z":1}`, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := catalog.ValidateSchema(tc.schema, tc.instance); err == nil {
+				t.Fatal("ValidateSchema unexpectedly succeeded")
+			}
+			pointer, ok := catalog.FirstInvalidPropertyPath(tc.schema, tc.instance)
+			if ok != (tc.wantPointer != "") || pointer != tc.wantPointer {
+				t.Fatalf("FirstInvalidPropertyPath() = (%q, %t), want (%q, %t)", pointer, ok, tc.wantPointer, tc.wantPointer != "")
+			}
+		})
+	}
+}
+
 func TestFirstInvalidPropertyPath(t *testing.T) {
 	const draft7 = `"$schema":"http://json-schema.org/draft-07/schema#",`
 	const draft7HTTPS = `"$schema":"https://json-schema.org/draft-07/schema#",`

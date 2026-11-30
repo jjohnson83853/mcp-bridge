@@ -170,8 +170,8 @@ type directToolResultWire struct {
 		Type string `json:"type"`
 		Text string `json:"text"`
 	} `json:"content"`
-	StructuredContent map[string]any `json:"structuredContent"`
-	IsError           bool           `json:"isError"`
+	StructuredContent map[string]any  `json:"structuredContent"`
+	IsError           bool            `json:"isError"`
 	Meta              json.RawMessage `json:"_meta"`
 }
 
@@ -236,13 +236,7 @@ func assertDirectErrorResult(t *testing.T, result *mcp.CallToolResult, code, mes
 		t.Fatalf("direct error structured content has type %T, want an object", result.StructuredContent)
 	}
 	assertDirectErrorFields(t, result.IsError, structured, code, message, executionState, toolName, server)
-	if len(result.Content) != 1 {
-		t.Fatalf("direct error content has %d blocks, want 1", len(result.Content))
-	}
-	content, ok := result.Content[0].(*mcp.TextContent)
-	if !ok || content.Text != message {
-		t.Fatalf("direct error content = %#v, want text %q", result.Content[0], message)
-	}
+	assertFailureTextMatchesStructured(t, result)
 }
 
 func TestProgressiveMetadataCapturedDirectExecution(t *testing.T) {
@@ -499,8 +493,8 @@ func TestProgressiveMetadataDirectLeaseOwnership(t *testing.T) {
 			t.Fatalf("tool-reported error content = %#v, want the original upstream text block", result.Content)
 		}
 		details, ok := result.StructuredContent["details"].(map[string]any)
-		if len(result.StructuredContent) != 2 || !ok || result.StructuredContent["origin"] != "upstream" || len(details) != 1 || details["count"] != float64(2) {
-			t.Fatalf("tool-reported error structured content = %#v, want the original upstream object", result.StructuredContent)
+		if len(result.StructuredContent) != 4 || !ok || result.StructuredContent["origin"] != "upstream" || len(details) != 1 || details["count"] != float64(2) || result.StructuredContent["tool_name"] != publishedToolName(projected.binding.ServerID, projected.binding.RawName) || result.StructuredContent["server"] != projected.binding.ServerID {
+			t.Fatalf("tool-reported error structured content = %#v, want upstream fields plus tool_name and server", result.StructuredContent)
 		}
 		if _, substituted := result.StructuredContent["code"]; substituted {
 			t.Fatalf("tool-reported error was replaced with a bridge error envelope: %#v", result.StructuredContent)
@@ -703,6 +697,121 @@ func TestProgressiveMetadataDirectLeaseOwnership(t *testing.T) {
 		}
 		if leases := trackerLeaseCount(server.tracker); leases != 0 {
 			t.Fatalf("draining rejection retained %d leases", leases)
+		}
+	})
+}
+
+func TestUpstreamErrorCarriesAttribution(t *testing.T) {
+	execute := func(t *testing.T, rawResult string) (directToolResultWire, projectedTool, *progressiveSessionHarness) {
+		t.Helper()
+		upstream := &directExecutionUpstream{
+			calls:  make(chan directExecutionCall, 1),
+			result: json.RawMessage(rawResult),
+		}
+		harness, sessionID, _, projection, projected, _ := newDirectExecutionFixture(t, upstream)
+		response := harness.send(t, http.MethodPost, sessionID, directCallBody(projection.tools[0].Name, `{}`), nil)
+		if response.Response == nil || response.Response.StatusCode != http.StatusOK {
+			t.Fatalf("upstream error response: %#v %s", response.Response, response.body)
+		}
+		result := decodeDirectToolResponse(t, response.body).Result
+		if !result.IsError {
+			t.Fatal("upstream error lost IsError=true")
+		}
+		if len(result.Content) != 1 || result.Content[0].Type != "text" || result.Content[0].Text != "upstream-reported failure" {
+			t.Fatalf("upstream error content = %#v, want the original upstream text block", result.Content)
+		}
+		if got := len(upstream.calls); got != 1 {
+			t.Fatalf("upstream error dispatch count is %d, want 1", got)
+		}
+		if leases := trackerLeaseCount(harness.assembly.servers[projected.binding.ServerID].tracker); leases != 0 {
+			t.Fatalf("upstream error retained %d leases", leases)
+		}
+		return result, projected, harness
+	}
+	assertAttribution := func(t *testing.T, structured map[string]any, projected projectedTool) {
+		t.Helper()
+		if structured["tool_name"] != publishedToolName(projected.binding.ServerID, projected.binding.RawName) || structured["server"] != projected.binding.ServerID {
+			t.Fatalf("upstream error attribution = %#v, want tool_name and server from the binding", structured)
+		}
+	}
+
+	t.Run("missing structured content", func(t *testing.T) {
+		result, projected, _ := execute(t, `{"content":[{"type":"text","text":"upstream-reported failure"}],"isError":true}`)
+		if len(result.StructuredContent) != 2 {
+			t.Fatalf("upstream error structured content = %#v, want exactly tool_name and server", result.StructuredContent)
+		}
+		assertAttribution(t, result.StructuredContent, projected)
+		for _, key := range []string{"code", "message", "execution_state", "retryable"} {
+			if _, exists := result.StructuredContent[key]; exists {
+				t.Errorf("upstream error synthesized %q: %#v", key, result.StructuredContent)
+			}
+		}
+	})
+	t.Run("preserves upstream fields", func(t *testing.T) {
+		result, projected, _ := execute(t, `{"content":[{"type":"text","text":"upstream-reported failure"}],"structuredContent":{"code":"not_found","message":"upstream message","retryable":true},"isError":true}`)
+		if len(result.StructuredContent) != 5 || result.StructuredContent["code"] != "not_found" || result.StructuredContent["message"] != "upstream message" || result.StructuredContent["retryable"] != true {
+			t.Fatalf("upstream error structured content = %#v, want upstream fields preserved with attribution", result.StructuredContent)
+		}
+		assertAttribution(t, result.StructuredContent, projected)
+	})
+	t.Run("preserves upstream tool name", func(t *testing.T) {
+		result, projected, _ := execute(t, `{"content":[{"type":"text","text":"upstream-reported failure"}],"structuredContent":{"tool_name":"upstream-tool"},"isError":true}`)
+		if len(result.StructuredContent) != 2 || result.StructuredContent["tool_name"] != "upstream-tool" || result.StructuredContent["server"] != projected.binding.ServerID {
+			t.Fatalf("upstream error structured content = %#v, want upstream tool_name and attributed server", result.StructuredContent)
+		}
+	})
+	t.Run("replaces non-object structured content", func(t *testing.T) {
+		upstream := &directExecutionUpstream{
+			calls:  make(chan directExecutionCall, 1),
+			result: json.RawMessage(`{"content":[{"type":"text","text":"upstream-reported failure"}],"structuredContent":"upstream details","isError":true}`),
+		}
+		harness, _, _, _, projected, assembly := newDirectExecutionFixture(t, upstream)
+		execution := directAdapterForTest(t, harness.surface, assembly, projected, nil)
+		result, err := execution.call(context.Background(), json.RawMessage(`{}`))
+		if err != nil || result == nil {
+			t.Fatalf("non-object upstream error result: result=%#v err=%v", result, err)
+		}
+		if !result.IsError || len(result.Content) != 1 {
+			t.Fatalf("non-object upstream error result = %#v, want one upstream text block and IsError=true", result)
+		}
+		text, ok := result.Content[0].(*mcp.TextContent)
+		if !ok || text.Text != "upstream-reported failure" {
+			t.Fatalf("non-object upstream error content = %#v, want the original upstream text", result.Content)
+		}
+		structured, ok := result.StructuredContent.(map[string]any)
+		if !ok || len(structured) != 2 {
+			t.Fatalf("non-object upstream error structured content = %#v, want exactly tool_name and server", result.StructuredContent)
+		}
+		assertAttribution(t, structured, projected)
+		if got := len(upstream.calls); got != 1 {
+			t.Fatalf("non-object upstream error dispatch count is %d, want 1", got)
+		}
+		if leases := trackerLeaseCount(assembly.servers[projected.binding.ServerID].tracker); leases != 0 {
+			t.Fatalf("non-object upstream error retained %d leases", leases)
+		}
+	})
+	t.Run("preserves origin and details while adding attribution", func(t *testing.T) {
+		result, projected, _ := execute(t, `{"content":[{"type":"text","text":"upstream-reported failure"}],"structuredContent":{"origin":"upstream","details":{"count":2}},"isError":true}`)
+		details, ok := result.StructuredContent["details"].(map[string]any)
+		if len(result.StructuredContent) != 4 || !ok || result.StructuredContent["origin"] != "upstream" || len(details) != 1 || details["count"] != float64(2) {
+			t.Fatalf("upstream error structured content = %#v, want all upstream fields preserved", result.StructuredContent)
+		}
+		assertAttribution(t, result.StructuredContent, projected)
+		if _, exists := result.StructuredContent["code"]; exists {
+			t.Fatalf("upstream error synthesized code: %#v", result.StructuredContent)
+		}
+	})
+	t.Run("admission errors retain their bridge shape", func(t *testing.T) {
+		upstream := &directExecutionUpstream{calls: make(chan directExecutionCall, 1)}
+		harness, _, _, _, projected, assembly := newDirectExecutionFixture(t, upstream)
+		execution := directAdapterForTest(t, harness.surface, assembly, projected, json.RawMessage(`{"type":"object","required":["value"],"properties":{"value":{"type":"string"}}}`))
+		result, err := execution.call(context.Background(), json.RawMessage(`[]`))
+		if err != nil || result == nil {
+			t.Fatalf("admission error result: result=%#v err=%v", result, err)
+		}
+		assertDirectErrorResult(t, result, "invalid_arguments", "arguments do not satisfy the tool's stored input schema", core.ExecutionNotStarted, publishedToolName(projected.binding.ServerID, projected.binding.RawName), projected.binding.ServerID)
+		if got := len(upstream.calls); got != 0 {
+			t.Fatalf("admission error dispatched %d upstream calls", got)
 		}
 	})
 }

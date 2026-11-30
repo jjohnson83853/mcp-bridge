@@ -337,8 +337,8 @@ func assertExpiredRetrievalShape(t *testing.T, result *mcp.CallToolResult) {
 	if result == nil || !result.IsError {
 		t.Fatalf("expired retrieval = %#v, want an error tool result", result)
 	}
-	if got := pagingTextContent(t, result); got != "result handle expired" {
-		t.Fatalf("expired retrieval text = %q, want fixed expiry message", got)
+	if got := assertFailureTextMatchesStructured(t, result)["message"]; got != "result handle expired" {
+		t.Fatalf("expired retrieval message = %v, want fixed expiry message", got)
 	}
 	metadata := structuredResult(result)
 	if len(metadata) != 4 || metadata["code"] != "result_expired" {

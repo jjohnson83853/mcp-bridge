@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -838,8 +839,8 @@ func TestErrorPayloadNamesTargetTool(t *testing.T) {
 		t.Fatalf("shape-invalid attribution = %#v", malformedPayload)
 	}
 	missing := call(`{"arguments":{"limit":1}}`)
-	if payload := missing.StructuredContent.(map[string]any); len(payload) != 4 {
-		t.Fatalf("missing-name payload keys = %#v", payload)
+	if payload := missing.StructuredContent.(map[string]any); len(payload) != 5 || payload["lookup_miss"] != "unparseable_name" || payload["tool_name"] != nil {
+		t.Fatalf("missing-name payload = %#v, want five keys with unparseable_name and no tool_name", payload)
 	}
 	describeUnknown := describe(`{"tool_name":"missing","catalog_revision":"` + assembly.CatalogRevision() + `"}`)
 	if payload := describeUnknown.StructuredContent.(map[string]any); payload["tool_name"] != "missing" || payload["server"] != nil {
@@ -954,6 +955,264 @@ func TestErrorPayloadNamesTargetTool(t *testing.T) {
 	}
 }
 
+func TestLookupMissClassification(t *testing.T) {
+	client := &toolEdgeClient{}
+	surface, assembly := newToolEdgeSurface(t, client)
+	call := func(body string) *mcp.CallToolResult {
+		t.Helper()
+		result, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	callNamed := func(name string) *mcp.CallToolResult {
+		t.Helper()
+		return call(fmt.Sprintf(`{"tool_name":%q,"catalog_revision":%q,"arguments":{}}`, name, assembly.CatalogRevision()))
+	}
+
+	server := NewMCPServer()
+	if err := surface.Register(server); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if err := surface.Published(assembly); err != nil {
+		t.Fatalf("Published: %v", err)
+	}
+	const token = "client-token"
+	inbound := NewInboundHandler(NewStreamableHandler(server), [][32]byte{sha256.Sum256([]byte(token))}, InboundOptions{ToolSurface: surface})
+	httpServer := httptest.NewServer(inbound)
+	t.Cleanup(httpServer.Close)
+	session := connectProgressiveDiscoveryClient(t, httpServer, token)
+	expose := func(name string) *mcp.CallToolResult {
+		t.Helper()
+		result, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "expose_tools",
+			Arguments: json.RawMessage(fmt.Sprintf(`{"tool_names":[%q],"catalog_revision":%q}`, name, assembly.CatalogRevision())),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	describeBody := fmt.Sprintf(`{"tool_name":%q,"catalog_revision":%q}`, "alpa__read", assembly.CatalogRevision())
+	described, err := surface.describeTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(describeBody)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const segmentBudget = 128
+	longAtBudget := strings.Repeat("x", segmentBudget) + "__read"
+	longOverBudget := strings.Repeat("x", segmentBudget+1) + "__read"
+	cases := []struct {
+		name, lookupMiss, missSegment, toolName string
+		result                                  *mcp.CallToolResult
+		keys                                    []string
+	}{
+		{name: "call unknown server", lookupMiss: "unknown_server", missSegment: "alpa", toolName: "alpa__read", result: callNamed("alpa__read"), keys: []string{"code", "message", "retryable", "execution_state", "tool_name", "lookup_miss", "miss_segment"}},
+		{name: "call unknown tool", lookupMiss: "unknown_tool", toolName: "alpha__not_registered", result: callNamed("alpha__not_registered"), keys: []string{"code", "message", "retryable", "execution_state", "tool_name", "lookup_miss"}},
+		{name: "public hash is unparseable", lookupMiss: "unparseable_name", toolName: core.PublicName("alpha", "missing"), result: callNamed(core.PublicName("alpha", "missing")), keys: []string{"code", "message", "retryable", "execution_state", "tool_name", "lookup_miss"}},
+		{name: "empty name is unparseable", lookupMiss: "unparseable_name", result: call(`{"arguments":{"limit":1}}`), keys: []string{"code", "message", "retryable", "execution_state", "lookup_miss"}},
+		{name: "describe unknown server", lookupMiss: "unknown_server", missSegment: "alpa", toolName: "alpa__read", result: described, keys: []string{"code", "message", "retryable", "execution_state", "tool_name", "lookup_miss", "miss_segment"}},
+		{name: "expose unknown server", lookupMiss: "unknown_server", missSegment: "alpa", toolName: "alpa__read", result: expose("alpa__read"), keys: []string{"code", "message", "retryable", "execution_state", "tool_name", "lookup_miss", "miss_segment"}},
+		{name: "expose unknown tool", lookupMiss: "unknown_tool", toolName: "alpha__not_registered", result: expose("alpha__not_registered"), keys: []string{"code", "message", "retryable", "execution_state", "tool_name", "lookup_miss"}},
+		{name: "miss segment at byte budget", lookupMiss: "unknown_server", missSegment: strings.Repeat("x", segmentBudget), result: callNamed(longAtBudget), keys: []string{"code", "message", "retryable", "execution_state", "lookup_miss", "miss_segment"}},
+		{name: "miss segment over byte budget", lookupMiss: "unknown_server", result: callNamed(longOverBudget), keys: []string{"code", "message", "retryable", "execution_state", "lookup_miss"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			payload := assertFailureTextMatchesStructured(t, tc.result)
+			if !tc.result.IsError || payload["code"] != codeUnknownTool || payload["message"] != "no such tool in the published catalog" || payload["retryable"] != false || payload["execution_state"] != core.ExecutionNotStarted {
+				t.Fatalf("lookup miss compatibility fields = isError:%v payload:%#v", tc.result.IsError, payload)
+			}
+			if len(payload) != len(tc.keys) {
+				t.Fatalf("lookup miss payload keys = %#v, want %v", payload, tc.keys)
+			}
+			for _, key := range tc.keys {
+				if _, exists := payload[key]; !exists {
+					t.Fatalf("lookup miss payload omitted %q: %#v", key, payload)
+				}
+			}
+			if payload["lookup_miss"] != tc.lookupMiss {
+				t.Fatalf("lookup_miss = %#v, want %q", payload["lookup_miss"], tc.lookupMiss)
+			}
+			if tc.missSegment == "" {
+				if _, exists := payload["miss_segment"]; exists {
+					t.Fatalf("unexpected miss_segment: %#v", payload)
+				}
+			} else if payload["miss_segment"] != tc.missSegment {
+				t.Fatalf("miss_segment = %#v, want %q", payload["miss_segment"], tc.missSegment)
+			}
+			if tc.toolName == "" {
+				if _, exists := payload["tool_name"]; exists {
+					t.Fatalf("unexpected tool_name: %#v", payload)
+				}
+			} else if payload["tool_name"] != tc.toolName {
+				t.Fatalf("tool_name = %#v, want %q", payload["tool_name"], tc.toolName)
+			}
+			if _, exists := payload["server"]; exists {
+				t.Fatalf("lookup miss claimed an owning server: %#v", payload)
+			}
+		})
+	}
+
+	shapeRejected := expose("missing")
+	payload := assertFailureTextMatchesStructured(t, shapeRejected)
+	if !shapeRejected.IsError || payload["code"] != search.CodeInvalidArguments || payload["message"] != "tool_names must contain between 1 and 8 unique public tool names" || payload["tool_name"] != "missing" || payload["retryable"] != false || payload["execution_state"] != core.ExecutionNotStarted || len(payload) != 5 {
+		t.Fatalf("expose shape rejection = isError:%v payload:%#v", shapeRejected.IsError, payload)
+	}
+	if _, exists := payload["lookup_miss"]; exists {
+		t.Fatalf("expose shape rejection was classified as a lookup miss: %#v", payload)
+	}
+	if client.calls != 0 {
+		t.Fatalf("lookup misses made %d upstream calls, want 0", client.calls)
+	}
+}
+
+func TestAttributionBaselinePreserved(t *testing.T) {
+	cases := []struct {
+		name, schema, arguments, propertyPath string
+	}{
+		{name: "multiple offenders", schema: `{"type":"object","properties":{"a":{"type":"integer"},"b":{"type":"integer"}}}`, arguments: `{"a":"bad","b":"bad"}`},
+		{name: "root reference pointer", schema: `{"type":"object","required":["z"],"properties":{"x":{"$ref":"#"},"z":{}}}`, arguments: `{"x":{},"z":1}`, propertyPath: "/x/z"},
+		{name: "one required property", schema: `{"type":"object","required":["needed"]}`, arguments: `{}`, propertyPath: "/needed"},
+		{name: "multiple required properties", schema: `{"type":"object","required":["a","z"]}`, arguments: `{}`},
+		{name: "2020 reference sibling multiple offenders", schema: `{"type":"object","properties":{"a":{"$ref":"#/$defs/str","type":"integer"},"z":{"type":"integer"}},"$defs":{"str":{"type":"string"}}}`, arguments: `{"a":"bad","z":"bad"}`},
+	}
+	client := &toolEdgeClient{}
+	definitions := make([]core.ToolDefinition, 0, len(cases))
+	for i, tc := range cases {
+		definitions = append(definitions, core.ToolDefinition{RawName: fmt.Sprintf("baseline_%d", i), InputSchema: []byte(tc.schema)})
+	}
+	surface, assembly := newToolEdgeSurface(t, client, definitions...)
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			name := core.PublicName("alpha", fmt.Sprintf("baseline_%d", i))
+			body := fmt.Sprintf(`{"tool_name":%q,"catalog_revision":%q,"arguments":%s}`, name, assembly.CatalogRevision(), tc.arguments)
+			result, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			payload := assertFailureTextMatchesStructured(t, result)
+			if !result.IsError || payload["code"] != search.CodeInvalidArguments || payload["message"] != "arguments do not satisfy the tool's stored input schema" || payload["tool_name"] != name || payload["server"] != "alpha" || payload["retryable"] != false || payload["execution_state"] != core.ExecutionNotStarted {
+				t.Fatalf("baseline argument rejection = isError:%v payload:%#v", result.IsError, payload)
+			}
+			if tc.propertyPath == "" {
+				if _, exists := payload["property_path"]; exists {
+					t.Fatalf("unowned rejection has property_path: %#v", payload)
+				}
+			} else if payload["property_path"] != tc.propertyPath {
+				t.Fatalf("property_path = %#v, want %q", payload["property_path"], tc.propertyPath)
+			}
+			if _, exists := payload["lookup_miss"]; exists {
+				t.Fatalf("ordinary argument rejection has lookup_miss: %#v", payload)
+			}
+		})
+	}
+	if client.calls != 0 {
+		t.Fatalf("argument rejections made %d upstream calls, want 0", client.calls)
+	}
+
+	t.Run("four key retrieval failure", func(t *testing.T) {
+		store, _, _, _ := newDeliveryOracle(t)
+		result := retrieveForOracle(t, &ToolSurface{results: store}, `{"handle":"`+strings.Repeat("A", 43)+`"}`)
+		payload := assertFailureTextMatchesStructured(t, result)
+		want := map[string]any{"code": "invalid_handle", "message": "result handle is invalid", "retryable": false, "execution_state": core.ExecutionUnknown}
+		if !result.IsError || !reflect.DeepEqual(payload, want) {
+			t.Fatalf("invalid-handle failure = isError:%v payload:%#v, want %#v", result.IsError, payload, want)
+		}
+	})
+	t.Run("four key delivery failure", func(t *testing.T) {
+		store, owner, resolve, bounds := newDeliveryOracle(t)
+		bounds.PreviewCeilingBytes = 0
+		store.bounds = bounds
+		attribution := errorAttribution{toolName: "alpha__read", server: "alpha"}
+		input := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 2048)}}}
+		result := deliverBoundedResultWithIdentity(store, input, owner, resolve, "", nil, attribution, emptyContract())
+		payload := assertFailureTextMatchesStructured(t, result)
+		want := map[string]any{"code": codeInternalError, "message": "the bridge could not render the bounded tool result", "retryable": false, "execution_state": core.ExecutionUnknown, "tool_name": attribution.toolName, "server": attribution.server}
+		if !result.IsError || !reflect.DeepEqual(payload, want) {
+			t.Fatalf("delivery guard = isError:%v payload:%#v, want %#v", result.IsError, payload, want)
+		}
+	})
+
+	var logs bytes.Buffer
+	surface.logger = observe.NewLogger(&logs, &logs)
+	server := NewMCPServer()
+	if err := surface.Register(server); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if err := surface.Published(assembly); err != nil {
+		t.Fatalf("Published: %v", err)
+	}
+	const token = "client-token"
+	inbound := NewInboundHandler(NewStreamableHandler(server), [][32]byte{sha256.Sum256([]byte(token))}, InboundOptions{ToolSurface: surface})
+	httpServer := httptest.NewServer(inbound)
+	t.Cleanup(httpServer.Close)
+	session := connectProgressiveDiscoveryClient(t, httpServer, token)
+	logs.Reset()
+	missBody := fmt.Sprintf(`{"tool_name":%q,"catalog_revision":%q,"arguments":{}}`, "alpa__read", assembly.CatalogRevision())
+	if _, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(missBody)}}); err != nil {
+		t.Fatal(err)
+	}
+	records := strings.Split(strings.TrimSpace(logs.String()), "\n")
+	if len(records) != 1 || !strings.Contains(records[0], `"event":"mcp_complete"`) || !strings.Contains(records[0], `"level":"warn"`) || strings.Contains(records[0], "lookup_miss") || strings.Contains(records[0], "miss_segment") {
+		t.Fatalf("lookup-miss log records = %q, want one mcp_complete warn without classification fields", logs.String())
+	}
+	logs.Reset()
+	describeBody := fmt.Sprintf(`{"tool_name":%q,"catalog_revision":%q}`, "alpa__read", assembly.CatalogRevision())
+	if _, err := surface.describeTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(describeBody)}}); err != nil {
+		t.Fatal(err)
+	}
+	if logs.Len() != 0 {
+		t.Fatalf("describe miss emitted records: %s", logs.String())
+	}
+
+	expose := func(names []string) *mcp.CallToolResult {
+		t.Helper()
+		args, err := json.Marshal(map[string]any{"tool_names": names, "catalog_revision": assembly.CatalogRevision()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "expose_tools", Arguments: json.RawMessage(args)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	t.Run("expose miss log stays unclassified", func(t *testing.T) {
+		result := expose([]string{"alpa__read"})
+		if !result.IsError {
+			t.Fatalf("expose miss result = %#v, want error", result)
+		}
+		records := strings.Split(strings.TrimSpace(logs.String()), "\n")
+		if len(records) != 1 || !strings.Contains(records[0], `"event":"mcp_complete"`) || !strings.Contains(records[0], `"level":"warn"`) || strings.Contains(records[0], "lookup_miss") || strings.Contains(records[0], "miss_segment") {
+			t.Fatalf("expose miss log records = %q, want one mcp_complete warn without classification fields", logs.String())
+		}
+		logs.Reset()
+	})
+	t.Run("empty expose keeps four keys", func(t *testing.T) {
+		result := expose([]string{})
+		if !result.IsError {
+			t.Fatalf("empty expose result = %#v, want error", result)
+		}
+		payload := assertFailureTextMatchesStructured(t, result)
+		want := map[string]any{"code": search.CodeInvalidArguments, "message": "tool_names must contain between 1 and 8 unique public tool names", "retryable": false, "execution_state": core.ExecutionNotStarted}
+		if !reflect.DeepEqual(payload, want) {
+			t.Fatalf("empty expose payload = %#v, want %#v", payload, want)
+		}
+	})
+	t.Run("expose shape rejection stays unclassified", func(t *testing.T) {
+		result := expose([]string{"missing"})
+		if !result.IsError {
+			t.Fatalf("shape rejection result = %#v, want error", result)
+		}
+		payload := assertFailureTextMatchesStructured(t, result)
+		want := map[string]any{"code": search.CodeInvalidArguments, "message": "tool_names must contain between 1 and 8 unique public tool names", "retryable": false, "execution_state": core.ExecutionNotStarted, "tool_name": "missing"}
+		if !reflect.DeepEqual(payload, want) {
+			t.Fatalf("expose shape-rejection payload = %#v, want %#v", payload, want)
+		}
+	})
+}
+
 func TestArgumentFailureNamesOffendingPropertyPath(t *testing.T) {
 	client := &toolEdgeClient{}
 	surface, assembly := newToolEdgeSurface(t, client)
@@ -1006,6 +1265,165 @@ func TestFailuresCarryOwningServer(t *testing.T) {
 	}
 }
 
+func assertFailureTextMatchesStructured(t *testing.T, result *mcp.CallToolResult) map[string]any {
+	t.Helper()
+	if result == nil {
+		t.Fatal("failure result is nil")
+	}
+	if len(result.Content) != 1 {
+		t.Fatalf("failure result content blocks = %d, want one", len(result.Content))
+	}
+	content, ok := result.Content[0].(*mcp.TextContent)
+	if !ok {
+		t.Fatalf("failure result content type = %T, want *mcp.TextContent", result.Content[0])
+	}
+	payload, ok := result.StructuredContent.(map[string]any)
+	if !ok {
+		t.Fatalf("failure structured content type = %T, want object", result.StructuredContent)
+	}
+	var textPayload map[string]any
+	if err := json.Unmarshal([]byte(content.Text), &textPayload); err != nil {
+		t.Fatalf("failure text is not a JSON object: %q: %v", content.Text, err)
+	}
+	if !reflect.DeepEqual(textPayload, payload) {
+		t.Fatalf("failure text object = %#v, want structured content %#v", textPayload, payload)
+	}
+	return payload
+}
+
+func TestFailureTextCarriesTheAttributionObject(t *testing.T) {
+	client := &toolEdgeClient{}
+	surface, assembly := newToolEdgeSurface(t, client)
+	call := func(name, arguments string) *mcp.CallToolResult {
+		t.Helper()
+		body := fmt.Sprintf(`{"tool_name":%q,"catalog_revision":%q,"arguments":%s}`, name, assembly.CatalogRevision(), arguments)
+		result, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	unknownName := core.PublicName("alpha", "not_registered")
+	server := NewMCPServer()
+	if err := surface.Register(server); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if err := surface.Published(assembly); err != nil {
+		t.Fatalf("Published: %v", err)
+	}
+	const token = "client-token"
+	inbound := NewInboundHandler(NewStreamableHandler(server), [][32]byte{sha256.Sum256([]byte(token))}, InboundOptions{ToolSurface: surface})
+	httpServer := httptest.NewServer(inbound)
+	t.Cleanup(httpServer.Close)
+	session := connectProgressiveDiscoveryClient(t, httpServer, token)
+	describeRequest := &mcp.CallToolParams{Name: "describe_tool", Arguments: json.RawMessage(fmt.Sprintf(`{"tool_name":%q,"catalog_revision":%q}`, unknownName, assembly.CatalogRevision()))}
+	described, err := session.CallTool(context.Background(), describeRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name, code, message, executionState, propertyPath string
+		result                                            *mcp.CallToolResult
+	}{
+		{name: "call_tool unknown tool", code: codeUnknownTool, message: dispatchMessage(codeUnknownTool), executionState: core.ExecutionNotStarted, result: call(unknownName, `{}`)},
+		{name: "invalid arguments", code: search.CodeInvalidArguments, message: "arguments do not satisfy the tool's stored input schema", executionState: core.ExecutionNotStarted, propertyPath: "/limit", result: call(core.PublicName("alpha", "read"), `{"limit":0}`)},
+		{name: "describe_tool unknown tool", code: codeUnknownTool, message: dispatchMessage(codeUnknownTool), executionState: core.ExecutionNotStarted, result: described},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			payload := assertFailureTextMatchesStructured(t, tc.result)
+			if !tc.result.IsError || payload["code"] != tc.code || payload["message"] != tc.message || payload["execution_state"] != tc.executionState {
+				t.Fatalf("failure compatibility fields = isError:%v payload:%#v", tc.result.IsError, payload)
+			}
+			if tc.propertyPath != "" && payload["property_path"] != tc.propertyPath {
+				t.Fatalf("property_path = %#v, want %q", payload["property_path"], tc.propertyPath)
+			}
+		})
+	}
+}
+
+func TestFourKeyFailuresKeepFourKeysWithObjectText(t *testing.T) {
+	t.Run("retrieve_result invalid handle", func(t *testing.T) {
+		store, _, _, _ := newDeliveryOracle(t)
+		result := retrieveForOracle(t, &ToolSurface{results: store}, `{"handle":"`+strings.Repeat("A", 43)+`"}`)
+		payload := assertFailureTextMatchesStructured(t, result)
+		want := map[string]any{"code": "invalid_handle", "message": "result handle is invalid", "retryable": false, "execution_state": core.ExecutionUnknown}
+		if !result.IsError || !reflect.DeepEqual(payload, want) {
+			t.Fatalf("invalid-handle failure = isError:%v payload:%#v, want %#v", result.IsError, payload, want)
+		}
+	})
+	t.Run("search_tools decode failure", func(t *testing.T) {
+		surface, _ := newToolEdgeSurface(t, &toolEdgeClient{})
+		result, err := surface.searchTools(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte("{")}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload := assertFailureTextMatchesStructured(t, result)
+		want := map[string]any{"code": search.CodeInvalidArguments, "message": "arguments are not a valid search request", "retryable": false, "execution_state": core.ExecutionNotStarted}
+		if !result.IsError || !reflect.DeepEqual(payload, want) {
+			t.Fatalf("search decode failure = isError:%v payload:%#v, want %#v", result.IsError, payload, want)
+		}
+	})
+	t.Run("attributed delivery guard", func(t *testing.T) {
+		store, owner, resolve, bounds := newDeliveryOracle(t)
+		bounds.PreviewCeilingBytes = 0
+		store.bounds = bounds
+		attribution := errorAttribution{toolName: "alpha__read", server: "alpha"}
+		input := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 2048)}}}
+		result := deliverBoundedResultWithIdentity(store, input, owner, resolve, "", nil, attribution, emptyContract())
+		payload := assertFailureTextMatchesStructured(t, result)
+		want := map[string]any{"code": codeInternalError, "message": "the bridge could not render the bounded tool result", "retryable": false, "execution_state": core.ExecutionUnknown, "tool_name": attribution.toolName, "server": attribution.server}
+		if !result.IsError || !reflect.DeepEqual(payload, want) {
+			t.Fatalf("attributed delivery guard = isError:%v payload:%#v, want %#v", result.IsError, payload, want)
+		}
+	})
+}
+
+func TestSuccessResultTextRenderingUnchanged(t *testing.T) {
+	const upstreamText = "upstream result remains verbatim"
+	client := &toolEdgeClient{rawResult: json.RawMessage(`{"content":[{"type":"text","text":"upstream result remains verbatim"}],"structuredContent":{"source":"upstream"}}`)}
+	surface, assembly := newToolEdgeSurface(t, client)
+	name := core.PublicName("alpha", "read")
+	body := fmt.Sprintf(`{"tool_name":%q,"catalog_revision":%q,"arguments":{"limit":1}}`, name, assembly.CatalogRevision())
+	result, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError || client.calls != 1 || len(result.Content) != 1 {
+		t.Fatalf("success result = %#v, upstream calls = %d", result, client.calls)
+	}
+	content, ok := result.Content[0].(*mcp.TextContent)
+	if !ok || content.Text != upstreamText {
+		t.Fatalf("success text = %#v, want verbatim %q", result.Content[0], upstreamText)
+	}
+	structured, ok := result.StructuredContent.(map[string]any)
+	if !ok {
+		t.Fatalf("success structured content has type %T, want object", result.StructuredContent)
+	}
+	wantUpstream := map[string]any{"content": []any{map[string]any{"type": "text", "text": upstreamText}}, "structuredContent": map[string]any{"source": "upstream"}}
+	if structured["server"] != "alpha" || structured["tool_name"] != name || !reflect.DeepEqual(structured["upstream_result"], wantUpstream) {
+		t.Fatalf("success structured content = %#v, want upstream result %#v with alpha attribution", structured, wantUpstream)
+	}
+}
+
+func TestInertAnnotationSchemaYieldsPropertyPathOnWire(t *testing.T) {
+	const githubSchema = `{"type":"object","properties":{"method":{"enum":["get","patch"],"x-mcp-header":"method"},"owner":{"type":"string","x-mcp-header":"owner"},"repo":{"type":"string","x-mcp-header":"repo"},"issue_number":{"type":"integer","x-mcp-header":"issue_number"}},"required":["method","owner","repo","issue_number"]}`
+	const rawName = "github_issue_read"
+	client := &toolEdgeClient{}
+	surface, assembly := newToolEdgeSurface(t, client, core.ToolDefinition{RawName: rawName, InputSchema: []byte(githubSchema)})
+	name := core.PublicName("alpha", rawName)
+	body := fmt.Sprintf(`{"tool_name":%q,"catalog_revision":%q,"arguments":{"method":"get","owner":"octocat","repo":"hello-world","issue_number":"abc"}}`, name, assembly.CatalogRevision())
+	result, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := assertFailureTextMatchesStructured(t, result)
+	if !result.IsError || client.calls != 0 || len(payload) != 7 || payload["code"] != search.CodeInvalidArguments || payload["message"] != "arguments do not satisfy the tool's stored input schema" || payload["execution_state"] != core.ExecutionNotStarted || payload["retryable"] != false || payload["tool_name"] != name || payload["server"] != "alpha" || payload["property_path"] != "/issue_number" {
+		t.Fatalf("inert-annotation wire failure = isError:%v calls:%d payload:%#v", result.IsError, client.calls, payload)
+	}
+}
+
 func TestFailurePayloadCompatibilityUnchanged(t *testing.T) {
 	client := &toolEdgeClient{}
 	surface, assembly := newToolEdgeSurface(t, client)
@@ -1022,10 +1440,7 @@ func TestFailurePayloadCompatibilityUnchanged(t *testing.T) {
 	if len(payload) != 7 || payload["tool_name"] != name || payload["server"] != "alpha" || payload["property_path"] != "/limit" {
 		t.Fatalf("failure attribution fields = %#v", payload)
 	}
-	text, ok := result.Content[0].(*mcp.TextContent)
-	if !ok || text.Text != payload["message"] {
-		t.Fatalf("error result text = %#v, payload %#v", result.Content, payload)
-	}
+	assertFailureTextMatchesStructured(t, result)
 	if payload["code"] != search.CodeInvalidArguments || payload["message"] != "arguments do not satisfy the tool's stored input schema" || payload["retryable"] != false || payload["execution_state"] != core.ExecutionNotStarted {
 		t.Fatalf("failure compatibility fields = %#v", payload)
 	}
@@ -1148,13 +1563,7 @@ func TestServiceArgumentFailurePropertyPathMatrix(t *testing.T) {
 			if len(payload) != wantFieldCount || payload["message"] != message || payload["retryable"] != false || payload["execution_state"] != core.ExecutionNotStarted {
 				t.Fatalf("argument failure compatibility fields = %#v", payload)
 			}
-			if len(result.Content) != 1 {
-				t.Fatalf("argument failure content blocks = %d, want one", len(result.Content))
-			}
-			text, ok := result.Content[0].(*mcp.TextContent)
-			if !ok || text.Text != message {
-				t.Fatalf("argument failure content = %#v, want text %q", result.Content[0], message)
-			}
+			assertFailureTextMatchesStructured(t, result)
 			for field, maxBytes := range map[string]int{"tool_name": maxAttributedToolNameBytes, "server": maxAttributedServerBytes, "property_path": maxAttributedPropertyPathBytes} {
 				value, exists := payload[field].(string)
 				if !exists {
