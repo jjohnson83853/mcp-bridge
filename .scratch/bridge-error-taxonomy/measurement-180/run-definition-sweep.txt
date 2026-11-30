@@ -1,0 +1,38 @@
+Run-definition sweep over extract-180-sessions.json (1,662 rows, 162 error rows, 43 sessions)
+generated 2026-11-30T17:20:08Z by /tmp/variants-180.mjs
+
+rows 1662 errors 162 first152 cutoff 1619
+
+cohort whole table: calls=1662 errors=162
+   V1 spec: session+tool, success breaks -> 30 runs / 62 calls
+   V2 session+tool, success ignored    -> 41 runs / 124 calls
+   V3 session+matching message         -> 20 runs / 40 calls
+   V4 matching message, session-blind  -> 21 runs / 42 calls
+   V5 tool only, session-blind         -> 31 runs / 64 calls
+
+cohort first 1511 calls: calls=1511 errors=135
+   V1 spec: session+tool, success breaks -> 24 runs / 50 calls
+   V2 session+tool, success ignored    -> 33 runs / 106 calls
+   V3 session+matching message         -> 17 runs / 34 calls
+   V4 matching message, session-blind  -> 18 runs / 36 calls
+   V5 tool only, session-blind         -> 25 runs / 52 calls
+
+cohort through 152nd error: calls=1619 errors=152
+   V1 spec: session+tool, success breaks -> 28 runs / 58 calls
+   V2 session+tool, success ignored    -> 39 runs / 119 calls
+   V3 session+matching message         -> 19 runs / 38 calls
+   V4 matching message, session-blind  -> 20 runs / 40 calls
+   V5 tool only, session-blind         -> 29 runs / 60 calls
+
+cohort up to 11-29 end: calls=1534 errors=140
+   V1 spec: session+tool, success breaks -> 25 runs / 52 calls
+   V2 session+tool, success ignored    -> 35 runs / 110 calls
+   V3 session+matching message         -> 17 runs / 34 calls
+   V4 matching message, session-blind  -> 18 runs / 36 calls
+   V5 tool only, session-blind         -> 26 runs / 54 calls
+
+wrapper-only cohorts (V1 definition):
+
+all tools        V1 30 runs / 62 calls  verbatim-in-run 49 (79%)
+call_tool only   V1 24 runs / 51 calls  verbatim-in-run 35 (69%)
+second_brain     V1  5 runs / 10 calls  verbatim-in-run  9 (90%)

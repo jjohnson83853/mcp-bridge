@@ -688,3 +688,20 @@ JSON payload). Verdicts: clause 1 INCONCLUSIVE, clause 2 INCONCLUSIVE, control P
   is INCONCLUSIVE per R4, not PASS. Control: retrieve_result has zero error rows, consistent with 0/50.
 - Instrument change this round: the classifier now reads the wrapped store form (both payload shapes), with self-test
   coverage for the wrapped failure and success forms. Self-test PASSES.
+
+## SESSION-AWARE RE-RUN AND RUN-DEFINITION SWEEP (#180, 2026-11-30) — AC1 cannot pass as written
+Source: `extract-180-sessions.json` (1,662 rows, 162 error rows, 43 sessions; `session_id` confirmed by
+`pragma table_info(messages)`).
+- Session-aware cohorts (spec ordering): first 1,511 calls 24 runs/50 calls; through the 152nd error (1,619 calls,
+  152 errors) 28/58; whole table 30/62; up to 2026-11-29 25/52; post-`W_start` 1/4.
+- The session dimension moved the numbers only slightly, so the earlier Gap 1 was NOT the cause of the calibration
+  failure — recorded to avoid a wrong causal claim.
+- Sweep of five run definitions (spec; success-ignoring; same-session matching message; session-blind matching
+  message; tool-only) over four cohort choices: **no combination reproduces the quoted 20 runs / 73 calls**. Closest:
+  30/62 whole table, 24/51 `call_tool`-only, 20/40 matching-message. The quoted verbatim-retry ratio (24/73 = 33%)
+  also disagrees with the measured 69-90% of run calls repeating their run's first message.
+- Therefore AC1 fails its calibration oracle (F6) and clause 1 is INCONCLUSIVE. Resolution requires an
+  owner-authorized amendment of the cohort and/or run definition — or acceptance that the quoted baseline is not
+  reproducible from this store. Artifact: `measurement-180/run-definition-sweep.txt` (sha256 `199474cd9ac4a742…`).
+- Unchanged from the previous round: R4's attribution fields are not witnessable from this store (no error row, pre-
+  or post-fix, carries `structuredContent`), so F3 must not be read as firing.

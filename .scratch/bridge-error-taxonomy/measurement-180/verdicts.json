@@ -2,16 +2,16 @@
   "generatedBy": "measure-180.mjs",
   "query": "select tool_name, content, timestamp, rowid\nfrom messages\nwhere role='tool' and tool_name like 'mcp__Tool__%'\n  and timestamp >= 1796049490\norder by timestamp, rowid;",
   "wStart": 1796049490,
-  "wEnd": 1796056447.255939,
-  "windowSeconds": 6957.255939006805,
-  "calls": 12,
-  "errorRows": 7,
+  "wEnd": 1796058646.9656672,
+  "windowSeconds": 9156.965667247772,
+  "calls": 43,
+  "errorRows": 10,
   "calibration": {
     "verdict": "FAIL",
     "reason": "no cutoff reproduces 1,511 calls / 152 error rows"
   },
   "share": 0,
-  "exactTestPValue": 0.010280717025280005,
+  "exactTestPValue": 0.0014455510594905715,
   "clause1": {
     "verdict": "INCONCLUSIVE",
     "reasons": [
@@ -57,6 +57,30 @@
     },
     {
       "message": "Note not found at path: _agent/does-not-exist.md. Did you mean: _agent/subagent-roster.md, _agent/todo.md, _agent/hermes-plugin-shortlist.md, _agent/landlord-suggestions.md, _agent/hermes-runtime-facts.md?",
+      "calls": 1,
+      "errorRows": 1,
+      "retryRuns": 0,
+      "retryCalls": 0,
+      "stratum": null
+    },
+    {
+      "message": "projection fields are not supported for this operation or budget",
+      "calls": 1,
+      "errorRows": 1,
+      "retryRuns": 0,
+      "retryCalls": 0,
+      "stratum": null
+    },
+    {
+      "message": "docker API request failed (HTTP 404) for GET /containers/40395c42202c2ceb8f8d05b7fc61ace2b12e4614522ce23b958da234a62eb05c/archive: {\"message\":\"Could not find the file /proc/1/environ in container 40395c42202c2ceb8f8d05b7fc61ace2b12e4614522ce23b958da234a62eb05c\"}\n",
+      "calls": 1,
+      "errorRows": 1,
+      "retryRuns": 0,
+      "retryCalls": 0,
+      "stratum": null
+    },
+    {
+      "message": "docker API request failed (HTTP 400) for POST /containers/faa39024c6e30a10bcf74746490886f13ff713de16fc7b39a06db89f0d72b566/exec: {\"message\":\"malformed Content-Type header (): mime: no media type\"}\n",
       "calls": 1,
       "errorRows": 1,
       "retryRuns": 0,

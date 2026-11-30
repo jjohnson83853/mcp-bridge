@@ -135,6 +135,24 @@ what the store can witness.
 
 **Control.** `retrieve_result` shows zero error rows in the window, consistent with its quoted 0/50 baseline.
 
+**Session-aware re-run** (extract with `session_id`, 1,662 rows / 162 error rows / **43 sessions**):
+
+| cohort | calls | error rows | runs | calls in runs |
+|---|---|---|---|---|
+| first 1,511 calls | 1,511 | 135 | 24 | 50 |
+| through the 152nd error | 1,619 | 152 | 28 | 58 |
+| whole table | 1,662 | 162 | 30 | 62 |
+| up to 2026-11-29 end | 1,534 | 140 | 25 | 52 |
+| post-`W_start` | 43 | 10 | 1 | 4 |
+
+The session dimension changed the numbers only slightly, so Gap 1 was **not** the cause of the calibration failure.
+A sweep of five plausible run definitions (spec ordering; success-ignoring; same-session matching message;
+session-blind matching message; tool-only) across four cohort choices, recorded verbatim in
+`run-definition-sweep.txt`, found **no combination reproducing the quoted 20 runs / 73 calls**: the closest are
+30 runs / 62 calls on the whole table, 24 / 51 restricted to `call_tool`, and 20 / 40 for matching-message runs. The
+quoted verbatim-retry ratio (24 of 73 = 33%) likewise does not match the measured 69–90 % of run calls that repeat
+their run's first message. AC1 therefore cannot pass on this table with the pre-registered definition, and F6 fires.
+
 
 
 ## 6. To unblock
@@ -142,10 +160,11 @@ what the store can witness.
 1. ~~A container running image digest `sha256:f765e389…`, so `W_start` exists.~~ **Done** — all three containers
    carry that digest, earliest `StartedAt` `2026-11-30T14:38:10Z` (epoch 1796049490).
 2. ~~A read-only SQL path to the store.~~ **Done** — an extract covering both cohorts has been evaluated in §5.
-3. **The session column.** Re-extract with the message table's session/thread column included (`pragma table_info(messages)`
-   names it); §5 Gap 1 shows the run algebra cannot be judged without it.
-4. **An owner-authorized amendment to the cohort delimitation.** §5 Gap 2: no cutoff holds 1,511 calls and 152 error
-   rows at once, so §4's rule as written cannot be satisfied by this table.
+3. ~~The session column.~~ **Done** — `session_id` re-extracted (43 sessions); §5 shows it changed the numbers only
+   slightly, so it was not the cause of the calibration failure.
+4. **An owner-authorized amendment to the cohort *and* run definitions.** §5 Gap 2: no cutoff holds 1,511 calls and
+   152 error rows at once. The sweep additionally shows no plausible run definition reproduces 20 runs / 73 calls on
+   any cohort. Both must be settled before AC1 can be judged.
 5. **A source that can witness R4's attribution fields** (a wire capture or a bridge-side log), or an owner decision
    to scope R4 to what the store records — §5's clause-2 note.
 6. A window of >= 24 h after `W_start` (opens `2026-12-01T14:38:10Z`) for the clause-1 verdict itself.
