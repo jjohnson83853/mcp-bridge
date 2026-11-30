@@ -1,0 +1,434 @@
+{
+  "schemaVersion": 2,
+  "feature": "bridge-error-taxonomy",
+  "revision": "r20",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "spec": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r20.md",
+    "sha256": "cba27ac550320c13697b26149a3128a86701094c4ba48d7ce5b388acd4856ec4",
+    "sectionBindings": {
+      "requirements": {
+        "revision": "r20",
+        "sha256": "5cac03defc6035d2cdd015b39e3c755392590144e18ca3acb61d324610c48395"
+      },
+      "design": {
+        "revision": "r20",
+        "sha256": "0c02d5583f0544a6812d4fcf3917a11fb3df41446e7f285a5594c41de5f90d6e"
+      },
+      "tasks": {
+        "revision": "r20",
+        "sha256": "28ae9b7eeeffa49190a187732469bdee75862ad821f00605c22a519519261f74"
+      },
+      "envelope": {
+        "revision": "r20",
+        "sha256": "056cc5b7c9f540032a0546be4c8c8263bcba64570436d5dd154cb90071973fc4"
+      }
+    }
+  },
+  "packet": {
+    "digest": "d27d6106ffea01e1ceb9a2e17e8ca2e068eac1105028bfef8cce7997d6c86653",
+    "branches": [
+      {
+        "id": "bridge-error-taxonomy-r20",
+        "answerIds": [],
+        "taskIds": [
+          "CR1",
+          "CT1",
+          "T1",
+          "T2",
+          "T3"
+        ],
+        "envelopeId": "env-1",
+        "sectionBindings": {
+          "requirements": {
+            "revision": "r20",
+            "sha256": "5cac03defc6035d2cdd015b39e3c755392590144e18ca3acb61d324610c48395"
+          },
+          "design": {
+            "revision": "r20",
+            "sha256": "0c02d5583f0544a6812d4fcf3917a11fb3df41446e7f285a5594c41de5f90d6e"
+          },
+          "tasks": {
+            "revision": "r20",
+            "sha256": "28ae9b7eeeffa49190a187732469bdee75862ad821f00605c22a519519261f74"
+          },
+          "envelope": {
+            "revision": "r20",
+            "sha256": "056cc5b7c9f540032a0546be4c8c8263bcba64570436d5dd154cb90071973fc4"
+          }
+        }
+      }
+    ],
+    "selectedBranchId": null
+  },
+  "actors": {
+    "plannerId": "planner",
+    "implementerIds": [
+      "engineer"
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R1",
+      "summary": "Every bridge failure payload carries tool_name whenever the request carried a parseable target name, including both post-resolution call_tool sinks (:1015, :1071) and the three call_tool-reachable delivery sinks (bounded_delivery.go:52,:119,:269); the no-generation branches use the bounded decoded wire.ToolName and lenient extraction happens only on strict-decode failures; search_tools/retrieve_result vacuous; among the resolved-delivery sinks only the handle-keyed retrieve_result rejections stay four-key."
+    },
+    {
+      "id": "R2",
+      "summary": "Argument-schema rejections carry a bridge-derived, value-free, bounded JSON-pointer property_path of the single position that provably owns the rejection under the schema's effective dialect. Ownership is aggregate: a pointer only for the unique offending position of a container, so a container with two independently offending positions omits even though each offence is individually provable (r16, C2). A position is a candidate only if its applicable set is built entirely from the POSITIVE closed construct class (leaf keywords on the position's own node; applicators whose every branch is recursively in the class; $ref within the same resource or a resolvable $defs/definitions pointer with dialect-gated sibling retention). Anything outside the list makes the position not a candidate and property_path is omitted (owner amendment A authorizes that class). Sets are conjunctive, expanded dialect-faithfully (2020-12: target plus one derived sibling node; draft-07: target alone) and deduplicated by *Schema pointer identity after expansion; the walk validates the position's own submitted value in place, using the document's own Resolved when the set is the document root and otherwise a conjoining node carrying the document's $schema and no $id. No probe cap, no search bound, no witness construction."
+    },
+    {
+      "id": "R3",
+      "summary": "Failures at or after binding resolution (dispatch, availability, post-resolution admission incl. :1015/:1071, and the attributed delivery sinks) carry the owning server identity."
+    },
+    {
+      "id": "R4",
+      "summary": "code/message/retryable/execution_state and IsError stay unchanged; unattributed failures keep exactly four fields; attribution fields are bounded, control-free and never echo submitted values."
+    },
+    {
+      "id": "R5",
+      "summary": "One published-name grammar implemented by two specified spelling predicates; both emit only pattern-admitted names; the single divergence class (admitted wire names longer than 64 bytes) is specified and pinned by AC10."
+    },
+    {
+      "id": "R6",
+      "summary": "Bridge-side observability obligation (skill://observability-contract under RULES.md S17, authorized by the owner's feature authorization): the admission-failure records the bridge ALREADY emits name the attributed tool through the existing vocabulary; no new event, emission site, field, metric or dashboard."
+    }
+  ],
+  "authorization": null,
+  "reviews": null,
+  "sources": [],
+  "decisions": [],
+  "envelope": {
+    "id": "env-1",
+    "root": "/home/opencode/projects/default/mcp-bridge",
+    "allowedTaskIds": [
+      "CR1",
+      "CT1",
+      "T1",
+      "T2",
+      "T3"
+    ],
+    "readPaths": [
+      "internal",
+      "docs",
+      "README.md",
+      "CHANGELOG.md",
+      ".omp/plans",
+      ".omp/artifacts",
+      ".scratch/bridge-error-taxonomy"
+    ],
+    "writePaths": [
+      "internal/service/error_attribution.go",
+      "internal/service/error_attribution_test.go",
+      "internal/service/bounded_delivery.go",
+      "internal/service/name_grammar_test.go",
+      "internal/service/bounded_delivery_attribution_test.go",
+      "internal/service/bounded_delivery_test.go",
+      "internal/service/field_projection_surface_test.go",
+      "internal/service/tools.go",
+      "internal/service/projection.go",
+      "internal/service/direct_execution.go",
+      "internal/service/service_edge_test.go",
+      "internal/service/progressive_direct_execution_test.go",
+      "internal/service/retrieve_result_test.go",
+      "internal/service/tools_test.go",
+      "internal/service/expose_tools_test.go",
+      "internal/catalog/validate.go",
+      "internal/catalog/schema_validation_test.go",
+      "README.md",
+      "docs/runbooks/header-parameters.md",
+      "CHANGELOG.md"
+    ],
+    "allowedEffects": [
+      "read",
+      "write",
+      "test"
+    ],
+    "forbiddenEffects": [
+      "network",
+      "publish",
+      "deploy",
+      "schedule",
+      "credentials",
+      "infrastructure"
+    ],
+    "decisionPolicy": {
+      "technicalDecisionIds": [],
+      "ownerCategories": []
+    },
+    "retryPolicy": {
+      "maxAttempts": 1,
+      "resetOn": [
+        "owner-signal",
+        "material-evidence"
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "id": "CR1",
+      "stage": "research",
+      "status": "pending",
+      "blockedBy": [],
+      "requires": [],
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/bridge-error-taxonomy/spec-r20.md"
+        ]
+      },
+      "acceptanceIds": [],
+      "evidenceIds": [],
+      "agentRoles": [
+        "code-reviewer"
+      ]
+    },
+    {
+      "id": "CT1",
+      "stage": "research",
+      "status": "pending",
+      "blockedBy": [],
+      "requires": [],
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/bridge-error-taxonomy/spec-r20.md"
+        ]
+      },
+      "acceptanceIds": [],
+      "evidenceIds": [],
+      "agentRoles": [
+        "critic"
+      ]
+    },
+    {
+      "id": "T1",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [],
+      "requires": [],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/service/tools.go",
+          "internal/service/projection.go",
+          "internal/service/name_grammar_test.go",
+          "internal/service/expose_tools_test.go"
+        ]
+      },
+      "acceptanceIds": [
+        "AC6",
+        "AC7",
+        "AC8",
+        "AC10"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ]
+    },
+    {
+      "id": "T2",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [],
+      "requires": [],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/catalog/validate.go",
+          "internal/catalog/schema_validation_test.go"
+        ]
+      },
+      "acceptanceIds": [
+        "AC3"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ]
+    },
+    {
+      "id": "T3",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [
+        "T1",
+        "T2"
+      ],
+      "requires": [],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/service/error_attribution.go",
+          "internal/service/error_attribution_test.go",
+          "internal/service/bounded_delivery.go",
+          "internal/service/tools.go",
+          "internal/service/direct_execution.go",
+          "internal/service/bounded_delivery_attribution_test.go",
+          "internal/service/bounded_delivery_test.go",
+          "internal/service/field_projection_surface_test.go",
+          "internal/service/service_edge_test.go",
+          "internal/service/progressive_direct_execution_test.go",
+          "internal/service/retrieve_result_test.go",
+          "internal/service/tools_test.go",
+          "README.md",
+          "docs/runbooks/header-parameters.md",
+          "CHANGELOG.md"
+        ]
+      },
+      "acceptanceIds": [
+        "AC1",
+        "AC2",
+        "AC4",
+        "AC5",
+        "AC9"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ]
+    }
+  ],
+  "capabilities": [],
+  "acceptance": [
+    {
+      "id": "AC1",
+      "requirementIds": [
+        "R1",
+        "R4"
+      ],
+      "ownerTaskIds": [
+        "T3"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC2",
+      "requirementIds": [
+        "R2",
+        "R4"
+      ],
+      "ownerTaskIds": [
+        "T3"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC3",
+      "requirementIds": [
+        "R2",
+        "R4"
+      ],
+      "ownerTaskIds": [
+        "T2"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC4",
+      "requirementIds": [
+        "R3"
+      ],
+      "ownerTaskIds": [
+        "T3"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC5",
+      "requirementIds": [
+        "R4"
+      ],
+      "ownerTaskIds": [
+        "T3"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC6",
+      "requirementIds": [
+        "R5"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC7",
+      "requirementIds": [
+        "R5"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC8",
+      "requirementIds": [
+        "R5"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC9",
+      "requirementIds": [
+        "R6"
+      ],
+      "ownerTaskIds": [
+        "T3"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC10",
+      "requirementIds": [
+        "R5"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    }
+  ],
+  "evidence": [],
+  "blockers": [],
+  "gate": {
+    "markerPath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/bridge-error-taxonomy/marker.json",
+    "activationEvidenceIds": []
+  }
+}

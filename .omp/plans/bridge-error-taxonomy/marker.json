@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "feature": "bridge-error-taxonomy",
+  "revision": "r21",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "authorizationId": "owner-authorization:12448f119184a57fc215789726783e31",
+  "envelopeId": "env-1",
+  "packetDigest": "700f27f8c785d62b2cd5dca73b3a4fc7bb0e44a898ab98cab340dfea7c8f1edb",
+  "selectedBranchId": "bridge-error-taxonomy-r21"
+}
