@@ -551,3 +551,102 @@ parser.
 - **Harness backlog filed:** `.scratch/critic-lifecycle-recording/issues/07-critic-observation-cannot-be-bound-from-a-prose-review-unnam.md`
   (index updated). Distinct from gate-reliability/17 (lineage fragmentation).
 - Budget: ceiling 34, consumed 32, remaining 2 — neither is the blocker; the blocker is harness capability.
+
+## DELIVERED (2026-11-30)
+- Branch `main`. Commits: `edf0675066531a64064fba81812af0e67b8cddd3` (feature), then
+  `ab2e05f5ee18903f939e4579569c78e839cc3b52` (adds the four new files the first commit missed:
+  `internal/service/error_attribution.go`, `error_attribution_test.go`, `bounded_delivery_attribution_test.go`,
+  `name_grammar_test.go`). The first commit left main non-compiling; the omission is recorded as harness ticket
+  `gate-reliability/18`.
+- Verified on the committed tree (`git archive HEAD` export): `go build ./...` exit 0, `go vet ./...` exit 0,
+  `go test ./... -count=1` all packages ok, aggregate coverage gate 90.1% (9461/10500, gate 90%: true).
+- Coverage gate history: HEAD before this feature 90.2% (8762/9717); after T1-T3 89.4% (9383/10499) -> one bounded
+  repair round (task T2 reopened under the owner delivery directive) -> 90.1%. That round also found and fixed a real
+  derivation defect: a boolean-`false` property subschema was mistaken for `additionalProperties: false`, so
+  `{"type":"object","properties":{"x":false}}` with `{"x":{"secret":1}}` returned `/x/secret` instead of `/x`.
+- Issues #178 and #179 closed with the delivery evidence. `#180` (re-measurement) remains out of scope.
+- `verify-delivery` returns E_GIT_STATUS: the worktree is shared and cannot be clean while other features' state and
+  untracked artifacts are present. Not a delivery failure — HEAD is a 40-char SHA and is pushed.
+- Environment defects encountered: the active Go 1.25 toolchain copy lacks the `covdata` tool (the documented merged
+  coverage command errors while still writing the profile), and the root filesystem reached 100% (5G of Go build
+  cache freed; verification now runs with `GOCACHE` on tmpfs).
+
+## REVIEW BUDGET — issue #180 planning task (owner-set 2026-11-30)
+- **Owner source:** owner directive in the active session, 2026-11-30, verbatim: "set budget to 10".
+- **Applies to:** the planning task for GitHub issue #180 (`[bridge-error-taxonomy] 03 — Integrated
+  re-measurement of the error taxonomy`), agent dispatch `PlanTicket180Remeasurement`, specification
+  `.scratch/bridge-error-taxonomy/spec-180-r1.md`.
+- **Resolved budget:** 10 completed substantive CodeReviewer units (S15 default of 5 overridden by this explicit
+  positive integer). One completed substantive CodeReviewer review consumes one unit, including the initial review;
+  planner revisions and Critic reviews consume none; counted cumulatively across candidates, revisions, sessions
+  and models for this planning task.
+- **Consumed: 0.** **Remaining: 10.**
+- **Reading note:** this is the budget of the NEW #180 planning task, not a reset of the delivered r21 lineage. The
+  r21 planning task's own ceiling was 34 with 32 consumed; that branch is delivered and closed, and its accounting is
+  preserved above, unreset, and is not reopened. The two integers are separate ledgers; nothing here extends or
+  revives the r21 line.
+- Next: await the planner's initial candidate, freeze and register it, then run the permitted review stages.
+
+## CANDIDATE FREEZE — issue #180 specification
+- File: `.scratch/bridge-error-taxonomy/spec-180-r1.md` — 197 lines, 44,800 bytes.
+- sha256 `e79e0d9a7e537b3f73d63c0f6a86c2b953552fc1f7702d8ae345a95da7c33cca` (frozen for review; any later change requires a new revision and re-freeze).
+- candidateId `bridge-error-taxonomy-180-r1`; lineage key `bridge-error-taxonomy-180` — deliberately a NEW lineage (new planning task, owner-set budget 10, ordinal 1), separate from the delivered `bridge-error-taxonomy` lineage whose 34/32 accounting stays closed.
+- spec-lint: clean (6 R, 6 AC); 8 specdd markers; headings ascending §2..§10.
+- Owner-settled content (2026-11-30): threshold adopted, run definition adopted as normative, caller-confound claim bounded, preconditions owner-performed.
+- [AUTO-DECISION]: the #180 spec review is run as a planner-reviewer dispatch against this frozen candidate and accounted in THIS ledger, rather than by appending a candidate to the delivered feature's `.omp/plans/review-sequence.json` registry. Why: that registry and its canonical state belong to the delivered r21 feature (`complete: true`, pushed); appending a foreign planning candidate would mix lineages and re-open the fragmentation class fixed as `gate-reliability/17`. Result: canonical state untouched; budget and outcomes tracked here, which is the ledger RULES S15/orchestration-continuation.md name for this purpose.
+- Review stage 1 (code-reviewer): dispatching, consumes unit 1 of 10.
+
+## #180 REVIEW STAGE — harness mechanism findings (2026-11-30, all verified in source)
+Owner chose, in session: run the transition bootstrap with a single ticket mirror.
+- Ticket mirror written: `.scratch/bridge-error-taxonomy-180/issues/01-integrated-re-measurement.md`.
+- `transition bridge-error-taxonomy-180` executed: the delivered feature state was archived to
+  `.omp/plans/bridge-error-taxonomy/execution-state.json` and the canonical state is now the planning-stage
+  `bridge-error-taxonomy-180` (revision `r0`, `spec: null`, 1 ticket source).
+- The stray candidate I had registered in the delivered `.omp/plans/review-sequence.json` was reverted
+  (`git checkout --`, byte-identical to HEAD; it was the only delta from HEAD in that file) after the review
+  proved impossible. This supersedes the earlier AUTO-DECISION note in this ledger.
+
+**Blocking mechanism, verified by reading the harness:**
+1. `execution-contract.mjs:146` — a planning-stage state (`spec === null`) may not dispatch `code-reviewer` or
+   `critic` at all: `E_REVIEW … review dispatches are unavailable during planning`. This is why the direct review
+   dispatch was refused before the transition.
+2. Writer commands require a bound state: `execution-state.mjs:1341-1348` refuses with `E_PLANNING_STATE`
+   ("canonical state is planning-stage; writer command requires a bound state") when `spec === null`.
+3. Reviews therefore require a **bound** state, installed by `bootstrap-feature <seed.json>`, whose seed is
+   `{statePath, markerPath, state}` carrying the whole schema-2 state (template:
+   `.omp/artifacts/bridge-error-taxonomy/bootstrap-seed-r21.json`), including `spec.sha256` and four
+   `sectionBindings` digests. Those digests were computed for the #180 spec with the harness's own parser
+   (`spec-revision-delta.mjs parseRevision`, `innerSha256`): requirements `2bcbca38…`, design `31fdc774…`,
+   tasks `88f722c2…`, envelope `05ee805e…`; file sha256 `e79e0d9a…`.
+4. **The measurement cannot be modelled as a harness task.** `execution-contract-binding.mjs:48` rejects an
+   envelope path outside the project root, `:171` enforces effect containment, and `:324` requires every effect
+   path to sit inside an authorized envelope root. The ticket's source of truth is `/srv/hermes/data/state.db`
+   (host path), outside the project root, so no honest bound state can declare the measurement's read effect.
+   Hand-building a state that pretended otherwise would fabricate the evidence source — not done.
+
+**Consequence:** #180's specification and settled acceptance wording stand (published on the issue), but neither
+its harness-bound review nor its execution can proceed as modelled. The review budget (10) stays unconsumed.
+
+## #180 MEASUREMENT PREPARATION (2026-11-30, this ticket, not harness work)
+- **Harness state restored.** The owner directed a restore after the harness attempt was abandoned. Canonical state
+  is again `bridge-error-taxonomy` r21 (the delivered feature, byte-identical to HEAD). The abandoned planning-state
+  archive `.omp/plans/bridge-error-taxonomy-180-planning/` was removed; the planning record lives in this ledger and
+  in the issue comments. Side effect observed and kept: the transition's archive step refreshed
+  `.omp/plans/bridge-error-taxonomy/execution-state.json` from a stale `r2` sidecar (spec-r2, sha `d371f52d…`) to the
+  delivered `r21` state. The stale sidecar was pre-existing repo state, not written by this ticket.
+- **Instrument implemented:** `.scratch/bridge-error-taxonomy/measurement-180/measure-180.mjs` — §4 of the frozen
+  specification (exact query, classifier, run algebra, calibration delimitation, verdict functions, control) with a
+  `--selftest`. Selftest PASSES, including a synthetic cohort that reproduces the quoted baseline exactly
+  (73 retry calls in 20 runs at 1,511 calls / 152 error rows) and the PASS/FAIL/INCONCLUSIVE gates.
+  Verified defect found and fixed during this work: the run algebra extended a run across a non-error row (a run may
+  only hold error rows), and the machine artifact initially embedded whole rows including `content` bodies, which
+  §4 forbids — it now publishes counts and class names only.
+- **T1 executed and BLOCKED**, with its required record: `.scratch/bridge-error-taxonomy/measurement-180/preconditions.json`
+  — fixed digest `sha256:f765e389…` required, running digest `sha256:4bcbb90e…` (started 2026-11-29T22:53:21Z),
+  store `/srv/hermes/data/state.db`, query does not execute (direct read absent; ssh refused with publickey; docker
+  proxy HTTP-only; no local copy). Because `W_start` must be the fixed container's `StartedAt` and no such container
+  exists, no cohort can be delimited.
+- **Report artifact:** `.scratch/bridge-error-taxonomy/measurement-180/report.md` — every clause BLOCKED, no PASS,
+  F1–F5 not evaluated, and the instrument's own verification recorded so the missing element is visibly the data.
+- Unblocks: (1) a container running `sha256:f765e389…`; (2) a read-only SQL path to the store; (3) >= 24 h of
+  post-deploy traffic, then the recorded command line.

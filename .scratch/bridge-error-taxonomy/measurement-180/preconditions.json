@@ -1,0 +1,35 @@
+{
+  "task": "T1 - precondition and build-identity verification (#180)",
+  "outcome": "BLOCKED",
+  "fixedImageDigestPrefix": "sha256:f765e389",
+  "runningImageDigest": "sha256:4bcbb90ec63a10d5c53f4a500835dcd521411c9e94dd31a541ec0f0fe8dd032d",
+  "runningStartedAt": "2026-11-29T22:53:21Z",
+  "storePath": "/srv/hermes/data/state.db",
+  "queryExecutes": false,
+  "probes": {
+    "directReads": [
+      [
+        "direct read of the container path",
+        "/opt/data/state.db",
+        false
+      ],
+      [
+        "direct read of the host path",
+        "/srv/hermes/data/state.db",
+        false
+      ],
+      [
+        "local sqlite3",
+        "sqlite3",
+        true
+      ]
+    ],
+    "sshExitStatus": 255,
+    "sshError": "claude@docker-lxc.localdomain: Permission denied (publickey)."
+  },
+  "blockingFacts": [
+    "no container has started the fixed image digest; the running build predates the delivery",
+    "no read-only path to the store exists from this session (direct read absent, ssh refused, docker proxy HTTP-only)"
+  ],
+  "note": "Every downstream task (T2-T5) is blocked on this record. This is not a measurement result and must never be reported as PASS."
+}
