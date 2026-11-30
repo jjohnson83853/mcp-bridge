@@ -667,3 +667,24 @@ its harness-bound review nor its execution can proceed as modelled. The review b
   read-only candidate, `telemetry-scout`, has no shell, so **no dispatchable agent can run a SQL query here**. The
   extraction therefore needs an owner-run read-only command, or an owner exception permitting this session's own
   read-only call through the docker proxy.
+
+## FIRST REAL MEASUREMENT ATTEMPT (#180, 2026-11-30) — INCONCLUSIVE, no PASS
+Source: an extract covering 2026-11-26T22:53:57Z..2026-11-30T16:34:07Z (1,631 rows; 159 error rows; 49 rows carry no
+JSON payload). Verdicts: clause 1 INCONCLUSIVE, clause 2 INCONCLUSIVE, control PASS.
+- §4 classifier facts resolved from real rows (§3 gaps (a)/(c)): the store records the caller's rendering, not the
+  bridge's payload. A failure is `{"error":"<message>"}` and a success is `{"result":…,"structuredContent":…}`, both
+  inside an `untrusted_tool_result` block; `isError` is never written.
+- **Gap 1: no session column in the extract.** With rows merged into one session the algebra gives 25 runs / 52 calls
+  at the 1,511-call prefix and 29 / 60 at the 152-error prefix, against the quoted 20 / 73. The table interleaves
+  sessions, so the session dimension is required before AC1 can be judged.
+- **Gap 2: §4's calibration rule is unsatisfiable here.** Cumulative errors: 1,000→103, 1,200→120, 1,400→130,
+  1,511→135, 1,619→152, 1,631→159. No prefix holds 1,511 calls *and* 152 errors, so calibration FAILS by rule (F6)
+  and clause 1 is INCONCLUSIVE. An owner-authorized amendment to the cohort definition is required.
+- **R4 is not witnessable from this source.** No error row, pre- or post-fix, carries `structuredContent`, while
+  successes do and the delivered producer sets `StructuredContent{code,message,retryable,execution_state,tool_name?,
+  server?,property_path?}` unconditionally. The store records the caller's rendering of failures, so F3 must NOT be
+  read as firing: the fields are absent from the recording, not shown absent from the response.
+- Clause 2 has no qualifying rows at all post-W_start (no transport-class failure occurred in the ~2 h window), so it
+  is INCONCLUSIVE per R4, not PASS. Control: retrieve_result has zero error rows, consistent with 0/50.
+- Instrument change this round: the classifier now reads the wrapped store form (both payload shapes), with self-test
+  coverage for the wrapped failure and success forms. Self-test PASSES.

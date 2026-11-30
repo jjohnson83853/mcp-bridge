@@ -86,28 +86,52 @@ export function binomialLowerTail(n, k, p0) {
 }
 
 // ---------------------------------------------------------------- classifier (§4)
+// Extracts the payload the store actually records: the caller wraps tool results in an `untrusted_tool_result`
+// block and puts the JSON payload after the header paragraph (spec §3 gaps (a)/(c), resolved from real rows on
+// 2026-11-30: failures serialize as `{"error": "<string>"}` and successes as `{"result":…,"structuredContent":…}`;
+// `isError` is never written by the store).
+export function embeddedPayload(text) {
+  if (typeof text !== 'string') return null;
+  const end = text.lastIndexOf('</untrusted_tool_result>');
+  const body = end === -1 ? text : text.slice(0, end);
+  const blank = body.indexOf('\n\n');
+  const candidate = (blank === -1 ? body : body.slice(blank + 2)).trim();
+  try {
+    const parsed = JSON.parse(candidate);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export function classifyRow(row, options = {}) {
   const errorKey = options.errorKey ?? 'isError';
   const raw = row.content ?? '';
-  let parsed;
+  let parsed = null;
   try {
-    parsed = JSON.parse(raw);
+    const direct = JSON.parse(raw);
+    parsed = direct && typeof direct === 'object' ? direct : null;
   } catch {
-    return { unclassifiable: true, row };
+    parsed = embeddedPayload(raw);
   }
-  if (!parsed || typeof parsed !== 'object') return { unclassifiable: true, row };
+  if (!parsed) return { unclassifiable: true, row };
   const primitiveError = parsed[errorKey];
   const isError = primitiveError === true || parsed.is_error === true
-    || (parsed.error !== undefined && parsed.error !== null && parsed.error !== false);
+    || parsed.error !== undefined
+    || (parsed.isError !== undefined && parsed.isError !== false);
   if (!isError) return { error: false, row, parsed };
+  const bare = typeof parsed.error === 'string' ? parsed.error : undefined;
   const structured = parsed.structuredContent ?? parsed.structured_content ?? {};
   const firstText = Array.isArray(parsed.content) && parsed.content[0] && typeof parsed.content[0].text === 'string'
     ? parsed.content[0].text
     : (typeof parsed.text === 'string' ? parsed.text : undefined);
-  const message = typeof structured.message === 'string' ? structured.message : firstText;
+  const message = typeof structured.message === 'string' ? structured.message : (bare ?? firstText);
   const target = typeof structured.tool_name === 'string' ? structured.tool_name : row.tool_name;
   const server = typeof structured.server === 'string' && structured.server.length > 0 ? structured.server : null;
-  return { error: true, row, parsed, structured, message, target, server };
+  const propertyPath = typeof structured.property_path === 'string' && structured.property_path.length > 0
+    ? structured.property_path
+    : null;
+  return { error: true, row, parsed, structured, message, target, server, propertyPath };
 }
 
 // ---------------------------------------------------------------- run algebra (§4, normative)
@@ -310,6 +334,20 @@ function selftest() {
   ok('classifier target falls back to column', textOnly.target === 'call_tool');
   ok('classifier server absent', textOnly.server === null);
   ok('classifier unparseable', classifyRow({ tool_name: 'x', content: 'not json' }).unclassifiable === true);
+  const wrapped = classifyRow({
+    tool_name: 'mcp__Tool__call_tool',
+    content: '<untrusted_tool_result source="mcp__Tool__call_tool">\nHeader text here.\n\n{"error":"no such tool in the published catalog"}\n</untrusted_tool_result>',
+  });
+  ok('classifier reads the wrapped store form', wrapped.error === true && wrapped.message === 'no such tool in the published catalog');
+  ok('classifier targets the row tool when no structured content',
+    wrapped.target === 'mcp__Tool__call_tool' && wrapped.server === null);
+  ok('classifier rejects wrapped non-payload text',
+    classifyRow({ tool_name: 'x', content: '<untrusted_tool_result source="x">\nHeader.\n\nnot json\n</untrusted_tool_result>' }).unclassifiable === true);
+  const wrappedSuccess = classifyRow({
+    tool_name: 'mcp__Tool__call_tool',
+    content: '<untrusted_tool_result source="mcp__Tool__call_tool">\nHeader.\n\n{"result":"ok","structuredContent":{"server":"portainer","tool_name":"portainer__EndpointList"}}\n</untrusted_tool_result>',
+  });
+  ok('classifier leaves wrapped successes out of the error set', wrappedSuccess.error === false);
 
   // (the cutoff search is covered end-to-end below on a cohort of real size)
 

@@ -1,0 +1,69 @@
+{
+  "generatedBy": "measure-180.mjs",
+  "query": "select tool_name, content, timestamp, rowid\nfrom messages\nwhere role='tool' and tool_name like 'mcp__Tool__%'\n  and timestamp >= 1796049490\norder by timestamp, rowid;",
+  "wStart": 1796049490,
+  "wEnd": 1796056447.255939,
+  "windowSeconds": 6957.255939006805,
+  "calls": 12,
+  "errorRows": 7,
+  "calibration": {
+    "verdict": "FAIL",
+    "reason": "no cutoff reproduces 1,511 calls / 152 error rows"
+  },
+  "share": 0,
+  "exactTestPValue": 0.010280717025280005,
+  "clause1": {
+    "verdict": "INCONCLUSIVE",
+    "reasons": [
+      "calibration failed (F6): the run definition is uncalibrated"
+    ]
+  },
+  "clause2": {
+    "verdict": "INCONCLUSIVE",
+    "reasons": [
+      "zero qualifying newly emitted transport rows"
+    ],
+    "count": 0
+  },
+  "control": {
+    "verdict": "PASS",
+    "errorRows": 0,
+    "baseline": "0/50"
+  },
+  "classTable": [
+    {
+      "message": "no such tool in the published catalog",
+      "calls": 2,
+      "errorRows": 2,
+      "retryRuns": 0,
+      "retryCalls": 0,
+      "stratum": "bridge-owned"
+    },
+    {
+      "message": "arguments do not satisfy the tool's stored input schema",
+      "calls": 2,
+      "errorRows": 2,
+      "retryRuns": 0,
+      "retryCalls": 0,
+      "stratum": "bridge-owned"
+    },
+    {
+      "message": "MCP server 'Tool' rejected the last 3 calls (it is reachable; see the error text those calls returned). Paused for ~57s. Do NOT repeat the same call — fix the arguments/URL/target or use a different approach.",
+      "calls": 2,
+      "errorRows": 2,
+      "retryRuns": 0,
+      "retryCalls": 0,
+      "stratum": null
+    },
+    {
+      "message": "Note not found at path: _agent/does-not-exist.md. Did you mean: _agent/subagent-roster.md, _agent/todo.md, _agent/hermes-plugin-shortlist.md, _agent/landlord-suggestions.md, _agent/hermes-runtime-facts.md?",
+      "calls": 1,
+      "errorRows": 1,
+      "retryRuns": 0,
+      "retryCalls": 0,
+      "stratum": null
+    }
+  ],
+  "sessionColumn": "session_id",
+  "errorKey": "isError"
+}

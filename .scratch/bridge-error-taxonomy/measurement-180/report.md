@@ -1,7 +1,9 @@
 # Issue #180 — integrated re-measurement: report
 
-**Status: BLOCKED — no verdict has been produced, and none may be reported as PASS.**
-Task T1 terminates BLOCKED, and by the specification every dependent task (T2–T5) is blocked with it.
+**Status: INCONCLUSIVE — first real attempt completed (§5).** Clause 1 INCONCLUSIVE, clause 2 INCONCLUSIVE,
+control PASS. Precondition 1 holds (the fixed build is serving and `W_start` = 1796049490), and the store has been
+read once. **No PASS is claimed and no verdict is final.** §5 records the measured numbers and the two gaps, §6
+what remains. No PASS may be reported for a clause whose verdict is INCONCLUSIVE.
 
 Specification: `.scratch/bridge-error-taxonomy/spec-180-r1.md` (sha256
 `e79e0d9a7e537b3f73d63c0f6a86c2b953552fc1f7702d8ae345a95da7c33cca`, `spec-lint: clean (6 R, 6 AC)`).
@@ -90,13 +92,60 @@ gating (PASS on a calibrated reduced cohort, FAIL when a transport row loses its
 samples and for a failed calibration, PASS for a clean control). The instrument's logic is therefore verified; what
 is missing is the data, not the method.
 
-## 5. To unblock
+## 5. First attempt on real rows (2026-11-30) — INCONCLUSIVE, with named reasons
+
+An extract covering `2026-11-26T22:53:57Z` .. `2026-11-30T16:34:07Z` was evaluated (1,631 rows, 159 error rows by
+the §4 classifier). Outcome: clause 1 **INCONCLUSIVE**, clause 2 **INCONCLUSIVE**, control **PASS**. No PASS is
+claimed, and this section is the evidence for the two gaps that must be closed before a verdict is possible.
+
+**Gap 1 — the extract has no session column, and the run algebra needs it.** The store serializes a failure as
+`{"error": "<message>"}` and a success as `{"result":…,"structuredContent":{…}}` — both wrapped in an
+`untrusted_tool_result` block (§3 gaps (a)/(c) now resolved from real rows: the error key is `error`, never
+`isError`). With the rows treated as one session, because no session column was extracted:
+
+| cohort | calls | error rows | retry runs | retry calls |
+|---|---|---|---|---|
+| first 1,511 calls | 1,511 | 135 | 25 | 52 |
+| through the 152nd error | 1,619 | 152 | 29 | 60 |
+| whole table | 1,631 | 159 | 30 | 62 |
+| up to 2026-11-29 end | 1,534 | 140 | 26 | 54 |
+| post-`W_start` | 12 | 7 | 1 | 2 |
+
+The table interleaves sessions, so merged ordering destroys most adjacency; the session dimension is what R1's
+run algebra is defined over, and its absence can only under-count runs. Re-extraction with the session column is
+required before AC1 can be judged.
+
+**Gap 2 — the calibration delimitation rule is unsatisfiable in this table.** §4 delimits the #177 cohort as the
+smallest cutoff with exactly 1,511 calls *and* 152 error rows. Measured cumulative error counts: 1,000→103,
+1,200→120, 1,400→130, **1,511→135**, **1,619→152**, 1,631→159. No prefix satisfies both numbers, so calibration
+terminates FAILED per §4 ("if no such cutoff exists the baseline is not reproducible") and clause 1 is
+INCONCLUSIVE by the F6 rule. This is a premise mismatch between the quotation (1,511 calls, 152 errors) and the
+table, not a defect of the delivered fix, and it needs an owner-authorized amended cohort definition — for
+example the cohort through the 152nd error, or #177's own window end — before any clause-1 verdict.
+
+**Clause 2 note.** Post-`W_start` the rows contain no transport-class failures at all (zero rows matching either
+message literal), so clause 2 is INCONCLUSIVE, not PASS, per R4. Separately, and importantly: **no error row in
+this store — before or after the fix — carries `structuredContent`**, while successful rows do, and the delivered
+producer sets `StructuredContent{code,message,retryable,execution_state,tool_name?,server?,property_path?}` on
+every failure it builds. The store therefore records the caller's rendering of a failure, not the bridge's
+payload, so this source cannot witness R4's attribution fields. F3 must not be read as firing on that basis: the
+absent fields are absent from the recording, not demonstrably absent from the response. Resolving it requires a
+source that captures the bridge's payload (wire capture or bridge-side log), or an owner decision to scope R4 to
+what the store can witness.
+
+**Control.** `retrieve_result` shows zero error rows in the window, consistent with its quoted 0/50 baseline.
+
+
+
+## 6. To unblock
 
 1. ~~A container running image digest `sha256:f765e389…`, so `W_start` exists.~~ **Done** — all three containers
    carry that digest, earliest `StartedAt` `2026-11-30T14:38:10Z` (epoch 1796049490).
-2. A read-only SQL path to the store. Minimal form, on the host:
-   `sqlite3 'file:/srv/hermes/data/state.db?mode=ro'` running §2's query and writing the JSON array in the extract
-   shape to `.scratch/bridge-error-taxonomy/measurement-180/extract-<stamp>.json`; any equivalent read-only channel
-   works too. This is the only thing still missing.
-3. A sufficient window for the clause-1 verdict opens at `2026-12-01T14:38:10Z`. Before then, the calibration leg
-   (AC1) and clause 2 can still be evaluated — and both are independent of the window.
+2. ~~A read-only SQL path to the store.~~ **Done** — an extract covering both cohorts has been evaluated in §5.
+3. **The session column.** Re-extract with the message table's session/thread column included (`pragma table_info(messages)`
+   names it); §5 Gap 1 shows the run algebra cannot be judged without it.
+4. **An owner-authorized amendment to the cohort delimitation.** §5 Gap 2: no cutoff holds 1,511 calls and 152 error
+   rows at once, so §4's rule as written cannot be satisfied by this table.
+5. **A source that can witness R4's attribution fields** (a wire capture or a bridge-side log), or an owner decision
+   to scope R4 to what the store records — §5's clause-2 note.
+6. A window of >= 24 h after `W_start` (opens `2026-12-01T14:38:10Z`) for the clause-1 verdict itself.
