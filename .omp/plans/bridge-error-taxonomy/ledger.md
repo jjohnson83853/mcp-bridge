@@ -650,3 +650,20 @@ its harness-bound review nor its execution can proceed as modelled. The review b
   F1–F5 not evaluated, and the instrument's own verification recorded so the missing element is visibly the data.
 - Unblocks: (1) a container running `sha256:f765e389…`; (2) a read-only SQL path to the store; (3) >= 24 h of
   post-deploy traffic, then the recorded command line.
+
+## DEPLOY VERIFIED, SOURCE STILL MISSING (2026-11-30)
+- All three bridge containers (`mcp-bridge`, `mcp-bridge-financial`, `mcp-bridge-network`) run the fixed digest
+  `sha256:f765e389a6a8ec95f54f6ac4a3d48db95116030da11b31986a46ba16f6f0a0ac`, earliest `StartedAt`
+  `2026-11-30T14:38:10.197216707Z` -> `W_start` = epoch **1796049490**. The pre-fix digest `sha256:4bcbb90e…` runs
+  nowhere. That image carries the tags `ab2e05f`, `6463669` and `latest` on one digest, so a container's age says
+  nothing about which code it runs; the running containers do include the delivered fix.
+- Precondition 1 (fixed build serving) is satisfied. Precondition 2 (read-only SQL path) is not: the store exists at
+  `/opt/data/state.db` inside `hermes`, but the only interfaces are an HTTP-only docker proxy and a login-gated UI.
+- T1 record refreshed (`preconditions.json`: outcome BLOCKED on the source only, `W_start` pinned, `fixedBuildServing`
+  true); report §1 and §5 updated. A sufficient clause-1 window opens `2026-12-01T14:38:10Z`; AC1's calibration leg
+  and clause 2 are independent of the window and evaluable as soon as the store is readable.
+- Dispatch attempts `operator` and `scientist` were both refused by the dispatch gate
+  (`E_READONLY_NOT_EXEMPT`: read-only preparation requires a read-only candidate profile). The only permitted
+  read-only candidate, `telemetry-scout`, has no shell, so **no dispatchable agent can run a SQL query here**. The
+  extraction therefore needs an owner-run read-only command, or an owner exception permitting this session's own
+  read-only call through the docker proxy.

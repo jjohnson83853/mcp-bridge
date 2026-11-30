@@ -406,24 +406,39 @@ function preconditionRecord(options) {
     ['local sqlite3', 'sqlite3', spawnSync('which', ['sqlite3'], { encoding: 'utf8' }).status === 0],
   ];
   const ssh = spawnSync('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=6', 'docker-lxc.localdomain', 'true'], { encoding: 'utf8' });
+  const fixed = options['fixed-digest'] ?? options.fixedDigest ?? null;
+  const running = options['running-digest'] ?? options.runningDigest ?? null;
+  const startedAt = options['running-started-at'] ?? options.runningStartedAt ?? null;
+  const startedEpoch = startedAt ? Math.floor(new Date(startedAt).getTime() / 1000) : null;
+  const learnedSourceReachable = options['source-reachable'] ?? options.sourceReachable;
+  const sourceReachable = learnedSourceReachable === undefined || learnedSourceReachable === null
+    ? null
+    : String(learnedSourceReachable) === 'yes';
+  const fixedBuildServing = Boolean(fixed && running && fixed === running);
+  const ready = fixedBuildServing && sourceReachable === true;
+  const blockingFacts = [];
+  if (!fixedBuildServing) blockingFacts.push('the running container does not carry the fixed image digest');
+  if (sourceReachable !== true) blockingFacts.push('no read-only path to the store exists from this session (direct read absent, ssh refused, docker proxy HTTP-only)');
   return {
     task: 'T1 - precondition and build-identity verification (#180)',
-    outcome: 'BLOCKED',
-    fixedImageDigestPrefix: FIXED_IMAGE_DIGEST,
-    runningImageDigest: options.imageDigest ?? null,
-    runningStartedAt: options.startedAt ?? null,
+    outcome: ready ? 'READY' : 'BLOCKED',
+    fixedImageDigest: fixed,
+    runningImageDigest: running,
+    runningStartedAt: startedAt,
+    fixedBuildServing,
+    wStart: startedEpoch,
     storePath: options.store ?? '/srv/hermes/data/state.db',
-    queryExecutes: false,
+    sourceReachable,
+    queryExecutes: ready,
     probes: {
       directReads: probes,
       sshExitStatus: ssh.status,
       sshError: (ssh.stderr || '').trim().split('\n').slice(-1)[0] ?? '',
     },
-    blockingFacts: [
-      'no container has started the fixed image digest; the running build predates the delivery',
-      'no read-only path to the store exists from this session (direct read absent, ssh refused, docker proxy HTTP-only)',
-    ],
-    note: 'Every downstream task (T2-T5) is blocked on this record. This is not a measurement result and must never be reported as PASS.',
+    blockingFacts,
+    note: ready
+      ? 'Preconditions hold: the fixed digest is serving and the store is reachable. The measurement may run; the window is sufficient only >= 24 h after wStart.'
+      : 'Every downstream task (T2-T5) is blocked on this record. This is not a measurement result and must never be reported as PASS.',
   };
 }
 

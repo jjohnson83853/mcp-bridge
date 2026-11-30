@@ -12,20 +12,23 @@ functions). Precondition record: `preconditions.json`.
 
 | Item | Value |
 |---|---|
-| Fixed image digest required | `sha256:f765e389…` (tag `mcp-bridge:ab2e05f`, built 2026-11-30T12:23:24Z) |
-| Digest actually running | `sha256:4bcbb90ec63a10d5c53f4a500835dcd521411c9e94dd31a541ec0f0fe8dd032d` (built 2026-11-28) |
-| Running container `StartedAt` | `2026-11-29T22:53:21Z` |
+| Fixed image digest required | `sha256:f765e389a6a8ec95f54f6ac4a3d48db95116030da11b31986a46ba16f6f0a0ac` (tags `ab2e05f`, `6463669`, `latest`; built 2026-11-30T12:23:24Z) |
+| Digest actually running | the same digest — containers `mcp-bridge`, `mcp-bridge-financial`, `mcp-bridge-network` all report it |
+| Earliest fixed-build `StartedAt` = `W_start` | `2026-11-30T14:38:10.197216707Z` = epoch **1796049490** |
+| Pre-fix digest `sha256:4bcbb90e…` | not running anywhere |
 | Store path | `/srv/hermes/data/state.db` (host), `/opt/data/state.db` inside container `hermes` |
 | Query executes? | **No** |
 
-Blocking facts, each observed: no container has ever started the fixed digest (a `GET /containers/json` filtered by
-that ancestor returns empty, and `:latest` resolves to it while the running container was not recreated); the store
-is unreachable from a read-only session — a direct read returns `Path '/opt/data/state.db' not found`, SSH to the
-host is refused (`claude@docker-lxc.localdomain: Permission denied (publickey)`, our key offered and rejected), and
-the docker proxy is HTTP-only with no file or exec channel. There is no local copy of the store.
+Precondition 1 now **holds**: the fixed build is serving, so `W_start` exists. Precondition 2 does not: the store exists
+at `/opt/data/state.db` inside `hermes` (a `HEAD /containers/hermes/archive?path=/opt/data/state.db` succeeds where a
+control path returns HTTP 404), but no read-only SQL channel to it is available from a measuring session — a direct
+read returns not-found, SSH to the host is refused (`Permission denied (publickey)`), the docker proxy is HTTP-only
+and the only live UI is login-gated. Nothing was written to the store.
 
-Because `W_start` must be the fixed container's `StartedAt`, and no such container exists, `W_start` is undefined
-and no post-deploy cohort can be delimited. This is precisely AC6's "an empty window is not a pass" case.
+Because `W_start` is `2026-11-30T14:38:10Z`, a sufficient window (>= 24 h) begins at `2026-12-01T14:38:10Z`. Running
+the measurement before then yields INCONCLUSIVE for clause 1 by the specification's own window rule; clause 2 and the
+control can still be evaluated, and the calibration leg (AC1) is independent of the window and evaluable as soon as
+the store is readable.
 
 ## 2. Procedure that will be executed (recorded now, for reproducibility)
 
@@ -89,6 +92,11 @@ is missing is the data, not the method.
 
 ## 5. To unblock
 
-1. A container running image digest `sha256:f765e389…`, so `W_start` exists.
-2. A read-only SQL path to `/srv/hermes/data/state.db` for the measuring session.
-3. Then >= 24 h of post-deploy traffic, and the command in §2.
+1. ~~A container running image digest `sha256:f765e389…`, so `W_start` exists.~~ **Done** — all three containers
+   carry that digest, earliest `StartedAt` `2026-11-30T14:38:10Z` (epoch 1796049490).
+2. A read-only SQL path to the store. Minimal form, on the host:
+   `sqlite3 'file:/srv/hermes/data/state.db?mode=ro'` running §2's query and writing the JSON array in the extract
+   shape to `.scratch/bridge-error-taxonomy/measurement-180/extract-<stamp>.json`; any equivalent read-only channel
+   works too. This is the only thing still missing.
+3. A sufficient window for the clause-1 verdict opens at `2026-12-01T14:38:10Z`. Before then, the calibration leg
+   (AC1) and clause 2 can still be evaluated — and both are independent of the window.
