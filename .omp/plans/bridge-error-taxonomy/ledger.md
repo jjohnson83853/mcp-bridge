@@ -705,3 +705,23 @@ Source: `extract-180-sessions.json` (1,662 rows, 162 error rows, 43 sessions; `s
   reproducible from this store. Artifact: `measurement-180/run-definition-sweep.txt` (sha256 `199474cd9ac4a742…`).
 - Unchanged from the previous round: R4's attribution fields are not witnessable from this store (no error row, pre-
   or post-fix, carries `structuredContent`), so F3 must not be read as firing.
+
+## LIVE WIRE CHECK OF THE DEPLOYED BRIDGE (2026-11-30) — attribution exists; two gaps are real
+Checked with a real MCP client against the serving bridge (catalog_revision 57e2e9f4...). Detail:
+`.scratch/bridge-error-taxonomy/attribution-live-check-20261130.md`.
+- tool_name: present on admission failures. Absent on upstream-reported errors (direct_execution.go:79-83 passthrough).
+- property_path: present for portainer (/environment_id), NEVER for github, even with exactly one offender. Cause:
+  `x-mcp-header` on owner/repo keeps `Extra` nonempty -> `representableSchema` fails (validate.go:800-801) ->
+  `verdictOmitted` (:361-366) -> `FirstInvalidPropertyPath` returns false (:204-205). Multi-offender omission
+  (:364-365) is a second, independent reason that also applies.
+- Distinguishable misses: not implemented; both are `unknown_tool` with the same message (tools.go:617,:940).
+- Text channel is message-only (error_attribution.go:61); the object rides in structuredContent and this client renders
+  both. A renderer reading only content[0].text sees the bare message. Making text an object is a contract change.
+- Fix boundary: tolerate inert x-mcp-header in representableSchema; keep single-offender paths, multi-offender
+  omission, and the Portainer control.
+- Deployment identity (Portainer, env 5): image `registry.bullprog.com:5000/mcp-bridge:latest`, digest
+  `sha256:f765e389...`, image Created `2026-11-30T12:23:24Z`; container Created `14:38:06Z`, StartedAt `14:38:10Z`.
+  `ab2e05f` is dated `12:21:15Z`, so the image was built ~2 min after it — consistent with containing it; a later
+  rebuild is indistinguishable because the image carries no OCI revision label. Published ports are 127.0.0.1:6080
+  (8080) and 127.0.0.1:6090 (8090). The socket proxy allows exec-create but returns 403 on exec-start, so no agent can
+  run the in-container probe; the loopback probe must run on the host (script default updated to :6080).
