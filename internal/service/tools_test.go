@@ -1372,3 +1372,87 @@ func TestToolSurfaceConcurrentSearcher(t *testing.T) {
 		}
 	}
 }
+
+func TestAdmissionFailureLogNamesTool(t *testing.T) {
+	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	var stdout, stderr syncBuffer
+	logger := observe.NewLogger(&stdout, &stderr)
+	h := newToolHarness(t, parseReloadConfig(t, toolSurfaceConfig), service.ToolSurfaceConfig{
+		Model:  search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+		Logger: logger,
+	})
+
+	mcpCompletions := func() []map[string]any {
+		t.Helper()
+		var completions []map[string]any
+		for _, record := range decodeToolLogRecords(t, stdout.String()+stderr.String()) {
+			if record["event"] == "mcp_complete" {
+				completions = append(completions, record)
+			}
+		}
+		return completions
+	}
+	reset := func() {
+		stdout.Reset()
+		stderr.Reset()
+	}
+	callArgs := func(name string, arguments map[string]any) map[string]any {
+		return map[string]any{"tool_name": name, "catalog_revision": h.assembly.CatalogRevision(), "arguments": arguments}
+	}
+
+	result := h.call(t, catalog.ToolCallTool, callArgs(h.readName, map[string]any{"limit": 0}))
+	payload := structured(t, result)
+	completions := mcpCompletions()
+	if len(completions) != 1 || completions[0]["level"] != "warn" || completions[0]["tool"] != payload["tool_name"] || completions[0]["server"] != "alpha" {
+		t.Fatalf("schema-rejection mcp_complete records = %#v; payload = %#v", completions, payload)
+	}
+
+	reset()
+	unknownName := "t_" + strings.Repeat("a", 52)
+	result = h.call(t, catalog.ToolCallTool, callArgs(unknownName, map[string]any{}))
+	payload = structured(t, result)
+	completions = mcpCompletions()
+	if len(completions) != 1 || completions[0]["tool"] != unknownName {
+		t.Fatalf("unknown-tool mcp_complete records = %#v", completions)
+	}
+	if _, exists := completions[0]["server"]; exists {
+		t.Fatalf("unknown-tool mcp_complete has server: %#v", completions[0])
+	}
+
+	reset()
+	result = h.call(t, catalog.ToolCallTool, callArgs("\x01bad", map[string]any{}))
+	if result == nil {
+		t.Fatal("control-character tool name returned no result")
+	}
+	completions = mcpCompletions()
+	if len(completions) != 1 {
+		t.Fatalf("sanitizer mcp_complete records = %#v; want the existing single emission", completions)
+	}
+	if _, exists := completions[0]["tool"]; exists {
+		t.Fatalf("control-character tool name was logged: %#v", completions[0])
+	}
+	rawLogs := strings.TrimSpace(stdout.String() + stderr.String())
+	for _, line := range strings.Split(rawLogs, "\n") {
+		var record map[string]any
+		if line == "" || json.Unmarshal([]byte(line), &record) != nil || record["schema_version"] == nil {
+			t.Fatalf("admission log is not a valid versioned JSON line: %q", line)
+		}
+	}
+
+	reset()
+	describeArgs := map[string]any{"tool_name": h.readName, "unexpected": true}
+	h.call(t, catalog.ToolDescribeTool, describeArgs)
+	if got := len(mcpCompletions()); got != 0 {
+		t.Fatalf("payload-only describe rejection emitted %d mcp_complete records", got)
+	}
+	reset()
+	duplicate := h.call(t, catalog.ToolExposeTools, map[string]any{"tool_names": []string{h.readName, h.readName}, "catalog_revision": h.assembly.CatalogRevision()})
+	duplicatePayload := structured(t, duplicate)
+	if !duplicate.IsError || duplicatePayload["tool_name"] != h.readName || len(duplicatePayload) != 5 {
+		t.Fatalf("duplicate expose attribution = %#v", duplicatePayload)
+	}
+	if got := len(mcpCompletions()); got != 0 {
+		t.Fatalf("payload-only duplicate expose rejection emitted %d mcp_complete records", got)
+	}
+}

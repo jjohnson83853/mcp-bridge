@@ -5,6 +5,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Published tool names and failure attribution.** Published names now conform to the advertised grammar, and failure responses carry bounded optional tool, server, and single-owner argument-path attribution without changing the existing error fields.
+
 ### Added
 - **Configured server reinstatement.** Re-adding a tombstoned configured server now admits it unbound, purges stale catalog and prompt rows before snapshot publication, and emits a structured warning after commit.
 

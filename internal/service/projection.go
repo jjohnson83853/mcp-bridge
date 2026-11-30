@@ -11,7 +11,6 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
 )
 
@@ -56,10 +55,10 @@ type toolProjection struct {
 	owner             projectionOwner
 	generation        uint64
 	runtimeGeneration uint64
-	builtinTools       []*mcp.Tool
-	tools              []*mcp.Tool
-	byName             map[string]projectedTool
-	interests          map[logicalToolTarget]struct{}
+	builtinTools      []*mcp.Tool
+	tools             []*mcp.Tool
+	byName            map[string]projectedTool
+	interests         map[logicalToolTarget]struct{}
 }
 
 type unionTool struct {
@@ -310,7 +309,7 @@ func preparePinProjection(owner projectionOwner, previous *toolProjection, assem
 		target := logicalToolTarget{serverID: pin.Binding.ServerID, rawName: pin.Binding.RawName}
 		pinnedTargets[target] = struct{}{}
 		specs = append(specs, projectionToolSpec{
-			name:    config.WireToolName(pin.PinnedTool.ServerID, pin.PinnedTool.RawName),
+			name:    publishedToolName(pin.PinnedTool.ServerID, pin.PinnedTool.RawName),
 			binding: pin.Binding,
 		})
 	}
@@ -668,7 +667,6 @@ func sameBuiltinTools(left, right []*mcp.Tool) bool {
 	}
 	return true
 }
-
 
 func (c *projectionCoordinator) replaceProjectionLocked(owner projectionOwner, next *toolProjection) (registryDelta, error) {
 	if next != nil {

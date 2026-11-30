@@ -68,6 +68,7 @@ func TestPageBoundsValidated(t *testing.T) {
 	if !invalid.IsError || structuredResult(invalid)["code"] != "invalid_arguments" {
 		t.Fatalf("out-of-range page result = %#v", structuredResult(invalid))
 	}
+	// Handle-only retrieval has no target identity, so its rejection stays four-key.
 	if len(invalid.Content) != 1 || len(structuredResult(invalid)) != 4 {
 		t.Fatalf("out-of-range rejection has page data: %#v", invalid)
 	}

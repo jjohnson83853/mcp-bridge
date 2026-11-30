@@ -37,11 +37,11 @@ func newDeliveryOracle(t *testing.T) (*resultStore, resultNamespace, resultOwner
 	return store, owner, resolve, bounds
 }
 func deliverBuiltinBoundedResult(store *resultStore, result *mcp.CallToolResult, owner resultNamespace, resolve resultOwnerResolver, upstreamCode string, projection ...projectionDecision) *mcp.CallToolResult {
-	return deliverBoundedResult(store, result, owner, resolve, upstreamCode, emptyContract(), projection...)
+	return deliverBoundedResult(store, result, owner, resolve, upstreamCode, errorAttribution{}, emptyContract(), projection...)
 }
 
 func deliverBuiltinBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolResult, owner resultNamespace, resolve resultOwnerResolver, upstreamCode string, identity *resultInvocationIdentity, projection ...projectionDecision) *mcp.CallToolResult {
-	return deliverBoundedResultWithIdentity(store, result, owner, resolve, upstreamCode, identity, emptyContract(), projection...)
+	return deliverBoundedResultWithIdentity(store, result, owner, resolve, upstreamCode, identity, errorAttribution{}, emptyContract(), projection...)
 }
 
 func deliveryFixture(text string, isError bool, upstreamCode string) *mcp.CallToolResult {
@@ -153,7 +153,7 @@ func TestBoundedFrameHardFailsOnlyWhenEmpty(t *testing.T) {
 		t.Fatalf("fixture prefix = %q, want empty", emptyPrefix)
 	}
 
-	gotEmpty := renderResultPreview(entry)
+	gotEmpty := renderResultPreview(entry, errorAttribution{})
 	if !gotEmpty.IsError {
 		t.Fatal("empty bounded frame was returned as success")
 	}
@@ -166,7 +166,7 @@ func TestBoundedFrameHardFailsOnlyWhenEmpty(t *testing.T) {
 	if nonEmptyPrefix == "" {
 		t.Fatal("counter-case prefix is empty")
 	}
-	gotNonEmpty := renderResultPreview(entry)
+	gotNonEmpty := renderResultPreview(entry, errorAttribution{})
 	if gotNonEmpty.IsError || gotNonEmpty.StructuredContent != nil {
 		t.Fatalf("non-empty bounded frame = %#v, want success with omitted structured content", gotNonEmpty)
 	}
@@ -233,7 +233,7 @@ func TestBoundedFramesStructuredContentSchemaCompatible(t *testing.T) {
 
 	t.Run("preview_preserves_reference", func(t *testing.T) {
 		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 8192)
-		preview := deliverBoundedResult(store, makeResult(), owner, resolve, "", contract)
+		preview := deliverBoundedResult(store, makeResult(), owner, resolve, "", errorAttribution{}, contract)
 		metadata := assertPagingKeys(t, preview, "paging_required", "handle", "total_bytes", "is_error")
 		if metadata["paging_required"] != true || metadata["is_error"] != false {
 			t.Fatalf("preview paging envelope = %#v", metadata)
@@ -244,7 +244,7 @@ func TestBoundedFramesStructuredContentSchemaCompatible(t *testing.T) {
 	t.Run("terminal_preserves_reference", func(t *testing.T) {
 		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 8192)
 		store.bounds.MaxRetainedResultBytes = 1
-		terminal := deliverBoundedResult(store, makeResult(), owner, resolve, "", contract)
+		terminal := deliverBoundedResult(store, makeResult(), owner, resolve, "", errorAttribution{}, contract)
 		metadata := assertPagingKeys(t, terminal, "retention", "execution_state", "total_bytes", "is_error")
 		if metadata["execution_state"] != "executed" {
 			t.Fatalf("terminal paging envelope = %#v", metadata)
@@ -258,8 +258,8 @@ func TestBoundedFramesStructuredContentSchemaCompatible(t *testing.T) {
 		resolve := func(requested resultNamespace) (resultNamespace, bool) { return requested, requested == owner }
 		original := makeResult()
 		identity := deliveryIdentityFor(t, original)
-		first := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", identity, contract)
-		duplicate := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original), contract)
+		first := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", identity, errorAttribution{}, contract)
+		duplicate := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original), errorAttribution{}, contract)
 		if _, ok := pagingMeta(first)["handle"]; !ok {
 			t.Fatalf("first result did not retain a preview: %#v", pagingMeta(first))
 		}
@@ -278,11 +278,11 @@ func TestBoundedFramesStructuredContentSchemaCompatible(t *testing.T) {
 				resolve := func(requested resultNamespace) (resultNamespace, bool) { return requested, requested == owner }
 				original := resultAtSerializedSize(t, size, reference)
 				identity := deliveryIdentityFor(t, original)
-				first := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", identity, contract)
+				first := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", identity, errorAttribution{}, contract)
 				if size <= 8192 && first != original {
 					t.Fatalf("%d-byte result did not pass through on first delivery", size)
 				}
-				duplicate := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original), contract)
+				duplicate := deliverBoundedResultWithIdentity(store, original, owner, resolve, "", deliveryIdentityFor(t, original), errorAttribution{}, contract)
 				assertFrame(t, duplicate, reference, bounds.PreviewCeilingBytes, "already_delivered", "paging_required", "handle", "total_bytes", "is_error")
 			})
 		}
@@ -302,7 +302,7 @@ func TestBoundedFramesStructuredContentSchemaCompatible(t *testing.T) {
 			Content:           []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 8500)}},
 			StructuredContent: outer,
 		}
-		preview := deliverBoundedResult(store, original, owner, resolve, "", emptyContract())
+		preview := deliverBoundedResult(store, original, owner, resolve, "", errorAttribution{}, emptyContract())
 		assertFrame(t, preview, outer, bounds.PreviewCeilingBytes, "paging_required", "handle", "total_bytes", "is_error")
 	})
 
@@ -321,7 +321,7 @@ func TestBoundedFramesStructuredContentSchemaCompatible(t *testing.T) {
 		if !decision.Applied || !decision.Mutated {
 			t.Fatalf("applied projection decision = %#v", decision)
 		}
-		preview := deliverBoundedResult(store, original, owner, resolve, "", contract, decision)
+		preview := deliverBoundedResult(store, original, owner, resolve, "", errorAttribution{}, contract, decision)
 		assertFrame(t, preview, nil, bounds.PreviewCeilingBytes, "paging_required", "handle", "total_bytes", "is_error", "projection")
 		handle := pagingMeta(preview)["handle"].(string)
 		if entry := store.entries[handle]; entry == nil || entry.reference != nil {
@@ -344,7 +344,7 @@ func TestBoundedFramesStructuredContentSchemaCompatible(t *testing.T) {
 		if decision.Applied || decision.Reason != projectionReasonStructuredContentNotMirrorable || !decision.Mutated {
 			t.Fatalf("non-mirrorable projection decision = %#v", decision)
 		}
-		preview := deliverBoundedResult(store, original, owner, resolve, "", contract, decision)
+		preview := deliverBoundedResult(store, original, owner, resolve, "", errorAttribution{}, contract, decision)
 		assertFrame(t, preview, nil, bounds.PreviewCeilingBytes, "paging_required", "handle", "total_bytes", "is_error", "projection")
 		handle := pagingMeta(preview)["handle"].(string)
 		if entry := store.entries[handle]; entry == nil || entry.reference != nil {
@@ -369,7 +369,7 @@ func TestBoundedFramesStructuredContentSchemaCompatible(t *testing.T) {
 		if decision.Reason != projectionReasonDisclosureKeyCollision || decision.Mutated || !reflect.DeepEqual(original.StructuredContent, pristine) {
 			t.Fatalf("applied collision changed reference: decision=%#v structured=%#v", decision, original.StructuredContent)
 		}
-		preview := deliverBoundedResult(store, original, owner, resolve, "", contract, decision)
+		preview := deliverBoundedResult(store, original, owner, resolve, "", errorAttribution{}, contract, decision)
 		assertFrame(t, preview, pristine, bounds.PreviewCeilingBytes, "paging_required", "handle", "total_bytes", "is_error", "projection")
 	})
 
@@ -384,7 +384,7 @@ func TestBoundedFramesStructuredContentSchemaCompatible(t *testing.T) {
 		if decision.Applied || decision.Mutated || !reflect.DeepEqual(original.StructuredContent, pristine) {
 			t.Fatalf("unapplied collision changed reference: decision=%#v structured=%#v", decision, original.StructuredContent)
 		}
-		preview := deliverBoundedResult(store, original, owner, resolve, "", contract, decision)
+		preview := deliverBoundedResult(store, original, owner, resolve, "", errorAttribution{}, contract, decision)
 		assertFrame(t, preview, pristine, bounds.PreviewCeilingBytes, "paging_required", "handle", "total_bytes", "is_error", "projection")
 	})
 }
@@ -395,13 +395,13 @@ func TestDirectBoundaryFidelityUnchanged(t *testing.T) {
 
 	atCeiling := resultAtSerializedSize(t, int(bounds.DeliveryCeilingBytes), reference)
 	want := mustJSONResult(t, atCeiling)
-	passed := deliverBoundedResult(store, atCeiling, owner, resolve, "", contract)
+	passed := deliverBoundedResult(store, atCeiling, owner, resolve, "", errorAttribution{}, contract)
 	if passed != atCeiling || passed.Meta != nil || !bytes.Equal(mustJSONResult(t, passed), want) {
 		t.Fatal("exact-ceiling direct result did not pass through byte-identically")
 	}
 
 	overCeiling := resultAtSerializedSize(t, int(bounds.DeliveryCeilingBytes)+1, reference)
-	bounded := deliverBoundedResult(store, overCeiling, owner, resolve, "", contract)
+	bounded := deliverBoundedResult(store, overCeiling, owner, resolve, "", errorAttribution{}, contract)
 	if bounded == overCeiling {
 		t.Fatal("result one byte above the delivery ceiling passed through")
 	}
@@ -420,7 +420,7 @@ func TestBoundedPreviewDeliversUpstreamStructured(t *testing.T) {
 			Content:           []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 8500)}},
 			StructuredContent: reference,
 		}
-		preview := deliverBoundedResult(store, original, owner, resolve, "", contract)
+		preview := deliverBoundedResult(store, original, owner, resolve, "", errorAttribution{}, contract)
 		if !reflect.DeepEqual(preview.StructuredContent, reference) || preview.StructuredContent.(map[string]any)["relative_path"] == nil || preview.StructuredContent.(map[string]any)["content"] == nil {
 			t.Fatalf("preview structuredContent = %#v, want required upstream properties %#v", preview.StructuredContent, reference)
 		}
@@ -437,7 +437,7 @@ func TestBoundedPreviewDeliversUpstreamStructured(t *testing.T) {
 			Content:           []mcp.Content{&mcp.TextContent{Text: strings.Repeat("x", 8500)}},
 			StructuredContent: reference,
 		}
-		preview := deliverBoundedResult(store, original, owner, resolve, "", contract)
+		preview := deliverBoundedResult(store, original, owner, resolve, "", errorAttribution{}, contract)
 		if preview.StructuredContent != nil {
 			t.Fatalf("oversized upstream object was delivered: %#v", preview.StructuredContent)
 		}
@@ -1398,7 +1398,7 @@ func TestDuplicateReferenceDelivery(t *testing.T) {
 		withoutCodeEntry := *measurementEntry
 		withoutCodeEntry.upstreamCode = ""
 		withoutCodeEntry.previewCeilingBytes = ^uint64(0)
-		zeroContentDuplicateWithoutCode := renderDuplicateReference(&withoutCodeEntry)
+		zeroContentDuplicateWithoutCode := renderDuplicateReference(&withoutCodeEntry, errorAttribution{})
 		zeroContentDuplicateWithoutCode.Content = []mcp.Content{&mcp.TextContent{}}
 		m := uint64(mustMeasuredResult(t, zeroContentDuplicateWithoutCode))
 		ceiling := m + 40
@@ -1620,7 +1620,7 @@ func TestSubstitutionLogFields(t *testing.T) {
 			}
 			var stdout, stderr substitutionEventCapture
 			store.logger = observe.NewLogger(&stdout, &stderr)
-			frame := deliverBoundedResult(store, makeResult(test.structured), owner, resolve, "", contract, test.projection...)
+			frame := deliverBoundedResult(store, makeResult(test.structured), owner, resolve, "", errorAttribution{}, contract, test.projection...)
 			if test.wantDelivered != nil && !reflect.DeepEqual(frame.StructuredContent, test.wantDelivered) {
 				t.Fatalf("verbatim structuredContent = %#v, want %#v", frame.StructuredContent, test.wantDelivered)
 			}
@@ -1648,7 +1648,7 @@ func TestSubstitutionLogFields(t *testing.T) {
 		var stdout, stderr substitutionEventCapture
 		store.logger = observe.NewLogger(&stdout, &stderr)
 		result := makeResult(map[string]any{"relative_path": "./fixture", "content": "value"})
-		deliverBoundedResult(store, result, owner, resolve, "", contract)
+		deliverBoundedResult(store, result, owner, resolve, "", errorAttribution{}, contract)
 		if stdout.Len() != 0 || stderr.Len() != 0 {
 			t.Fatalf("satisfied schema emitted substitution log: stdout=%q stderr=%q", stdout.String(), stderr.String())
 		}
@@ -1668,10 +1668,10 @@ func TestSubstitutionDuplicateUsesPersistedContract(t *testing.T) {
 	identity := deliveryIdentityFor(t, result)
 	var stdout, stderr substitutionEventCapture
 	store.logger = observe.NewLogger(&stdout, &stderr)
-	if first := deliverBoundedResultWithIdentity(store, result, owner, resolve, "", identity, contract); first != result {
+	if first := deliverBoundedResultWithIdentity(store, result, owner, resolve, "", identity, errorAttribution{}, contract); first != result {
 		t.Fatal("first under-ceiling delivery did not pass through")
 	}
-	duplicate := deliverBoundedResultWithIdentity(store, result, owner, resolve, "", deliveryIdentityFor(t, result), emptyContract())
+	duplicate := deliverBoundedResultWithIdentity(store, result, owner, resolve, "", deliveryIdentityFor(t, result), errorAttribution{}, emptyContract())
 	assertSubstitutionLogRecord(t, &stdout, &stderr, contract.tool, "duplicate", "upstream", []any{"content"})
 	assertSubstitutionMetricCount(t, store.metrics, "duplicate", 1)
 	if duplicate.StructuredContent == nil {

@@ -10,7 +10,7 @@ Stateless mode opens a fresh session per call, checks the header-annotation inde
 
 ## Failure code and operator action
 
-For a header-bound call below the version threshold, the bridge returns payload-free `parameter_header_unsupported` with `execution_state=not_started`. The gate precedes the definition pass, so this failure has zero tool executions and zero post-gate `tools/list` requests. Upgrade the upstream or pin/repoint it to negotiate `2026-07-28` or later, or call a body-only tool. Repeated records classify as `configuration` and non-retryable.
+For a header-bound call below the version threshold, the bridge returns `parameter_header_unsupported` with `execution_state=not_started` and only the target `tool_name` plus owning `server` attribution. It does not include arguments or submitted values. The gate precedes the definition pass, so this failure has zero tool executions and zero post-gate `tools/list` requests. Upgrade the upstream or pin/repoint it to negotiate `2026-07-28` or later, or call a body-only tool. Repeated records classify as `configuration` and non-retryable.
 
 ## Cost
 

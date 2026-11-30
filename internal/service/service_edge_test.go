@@ -401,16 +401,20 @@ func TestRefreshReportsFreshAndRetainedStaleCatalog(t *testing.T) {
 }
 
 type toolEdgeClient struct {
-	calls   int
-	outcome *core.UpstreamOutcome
+	calls     int
+	outcome   *core.UpstreamOutcome
+	rawResult json.RawMessage
 }
 
 func (c *toolEdgeClient) CallTool(_ context.Context, _, _, _ string, _ json.RawMessage) (json.RawMessage, *core.UpstreamOutcome) {
 	c.calls++
+	if len(c.rawResult) > 0 {
+		return c.rawResult, c.outcome
+	}
 	return json.RawMessage(`{"content":[]}`), c.outcome
 }
 
-func newToolEdgeSurface(t *testing.T, client *toolEdgeClient) (*ToolSurface, *Assembly) {
+func newToolEdgeSurface(t *testing.T, client *toolEdgeClient, extraDefinitions ...core.ToolDefinition) (*ToolSurface, *Assembly) {
 	t.Helper()
 	t.Setenv("EDGE_ALPHA_SECRET", "alpha-secret")
 	t.Setenv("EDGE_CLIENT_TOKEN", "client-token")
@@ -429,6 +433,7 @@ func newToolEdgeSurface(t *testing.T, client *toolEdgeClient) (*ToolSurface, *As
 		{RawName: "read", Description: "read one row", InputSchema: []byte("{\"type\":\"object\",\"properties\":{\"limit\":{\"type\":\"integer\",\"minimum\":1}},\"required\":[\"limit\"],\"additionalProperties\":false}"), OutputSchema: []byte("{\"type\":\"object\"}")},
 		{RawName: "broken", Description: "unsupported", InputSchema: []byte("{\"type\":\"object\",\"properties\":{\"x\":{\"$ref\":\"#/$defs/missing\"}}}")},
 	}
+	defs = append(defs, extraDefinitions...)
 	assembly, err := runtime.Reload(cfg, ReloadDeps{
 		Discover:            func(config.Server) ([]core.ToolDefinition, error) { return defs, nil },
 		NewClient:           func(config.Server) (core.Upstream, error) { return client, nil },
@@ -799,5 +804,375 @@ func TestDescribeToolReturnsStoredOutputSchemaAndUnknownTool(t *testing.T) {
 func TestServerDefinitionsWithoutPreviousCatalogReturnsEmpty(t *testing.T) {
 	if got := serverDefinitions(nil, "alpha"); len(got) != 0 {
 		t.Fatalf("definitions without previous generation = %#v", got)
+	}
+}
+
+func TestErrorPayloadNamesTargetTool(t *testing.T) {
+	client := &toolEdgeClient{}
+	surface, assembly := newToolEdgeSurface(t, client)
+	call := func(body string) *mcp.CallToolResult {
+		t.Helper()
+		result, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	describe := func(body string) *mcp.CallToolResult {
+		t.Helper()
+		result, err := surface.describeTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	name := core.PublicName("alpha", "read")
+	unknown := call(`{"tool_name":"missing","catalog_revision":"` + assembly.CatalogRevision() + `"}`)
+	unknownPayload := unknown.StructuredContent.(map[string]any)
+	if unknownPayload["tool_name"] != "missing" || unknownPayload["server"] != nil {
+		t.Fatalf("unknown-tool attribution = %#v", unknownPayload)
+	}
+	malformed := call(`{"tool_name":"` + name + `","unexpected":true}`)
+	malformedPayload := malformed.StructuredContent.(map[string]any)
+	if malformedPayload["tool_name"] != name {
+		t.Fatalf("shape-invalid attribution = %#v", malformedPayload)
+	}
+	missing := call(`{"arguments":{"limit":1}}`)
+	if payload := missing.StructuredContent.(map[string]any); len(payload) != 4 {
+		t.Fatalf("missing-name payload keys = %#v", payload)
+	}
+	describeUnknown := describe(`{"tool_name":"missing","catalog_revision":"` + assembly.CatalogRevision() + `"}`)
+	if payload := describeUnknown.StructuredContent.(map[string]any); payload["tool_name"] != "missing" || payload["server"] != nil {
+		t.Fatalf("unknown describe attribution = %#v", payload)
+	}
+	describeMalformed := describe(`{"tool_name":"` + name + `","unexpected":true}`)
+	if payload := describeMalformed.StructuredContent.(map[string]any); payload["tool_name"] != name || payload["server"] != nil {
+		t.Fatalf("shape-invalid describe attribution = %#v", payload)
+	}
+	noGenerationSurface, err := NewToolSurface(NewRuntime(), ToolSurfaceConfig{Model: search.ModelIdentity{Provider: "test", Model: "embed", Dimensions: 4, FormatVersion: "v1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var noGenerationLogs bytes.Buffer
+	noGenerationSurface.logger = observe.NewLogger(&noGenerationLogs, &noGenerationLogs)
+	noGenerationBody := `{"tool_name":"requested-before-generation","arguments":{}}`
+	noGenerationCall, err := noGenerationSurface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(noGenerationBody)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload := noGenerationCall.StructuredContent.(map[string]any); payload["tool_name"] != "requested-before-generation" || payload["server"] != nil {
+		t.Fatalf("no-generation call attribution = %#v", payload)
+	}
+	if !strings.Contains(noGenerationLogs.String(), `"event":"mcp_complete"`) || !strings.Contains(noGenerationLogs.String(), `"tool":"requested-before-generation"`) {
+		t.Fatalf("no-generation admission log omitted the decoded tool: %s", noGenerationLogs.String())
+	}
+	noGenerationLogs.Reset()
+	noGenerationDescribe, err := noGenerationSurface.describeTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(`{"tool_name":"requested-before-generation"}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload := noGenerationDescribe.StructuredContent.(map[string]any); payload["tool_name"] != "requested-before-generation" || payload["server"] != nil {
+		t.Fatalf("no-generation describe attribution = %#v", payload)
+	}
+	if strings.Contains(noGenerationLogs.String(), `"event":"mcp_complete"`) {
+		t.Fatalf("payload-only no-generation describe emitted mcp_complete: %s", noGenerationLogs.String())
+	}
+	searchInvalid, err := surface.searchTools(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(`{"query":"q","top_k":0}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload := searchInvalid.StructuredContent.(map[string]any); len(payload) != 4 {
+		t.Fatalf("unattributed search failure keys = %#v", payload)
+	}
+	exposeMalformed, err := surface.exposeTools(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(`{"tool_names":[],"unexpected":true}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload := exposeMalformed.StructuredContent.(map[string]any); len(payload) != 4 {
+		t.Fatalf("unattributed expose shape failure keys = %#v", payload)
+	}
+	t.Run("projection-result rejection", func(t *testing.T) {
+		previousAllowlist := projectionAllowlist
+		projectionAllowlist = append(append([]projectionEntry(nil), projectionAllowlist...), projectionEntry{Server: "alpha", Tool: "EndpointList", DefaultFields: []string{"Id", "Name", "Type"}})
+		t.Cleanup(func() { projectionAllowlist = previousAllowlist })
+		projectionClient := &toolEdgeClient{rawResult: json.RawMessage(`{"content":[{"type":"text","text":"[{\"Id\":\"i1\",\"Name\":\"primary\",\"Type\":1}]"}],"structuredContent":{"result":"[{\"Id\":\"i1\",\"Name\":\"primary\",\"Type\":1}]"},"isError":false}`)}
+		projectionSurface, projectionAssembly := newToolEdgeSurface(t, projectionClient, core.ToolDefinition{RawName: "EndpointList", InputSchema: []byte(`{"type":"object"}`)})
+		var projectionLogs bytes.Buffer
+		projectionSurface.logger = observe.NewLogger(&projectionLogs, &projectionLogs)
+		projectionName := core.PublicName("alpha", "EndpointList")
+		body := `{"tool_name":"` + projectionName + `","catalog_revision":"` + projectionAssembly.CatalogRevision() + `","arguments":{},"projection":{"fields":["missing"]}}`
+		result, err := projectionSurface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload := result.StructuredContent.(map[string]any)
+		if !result.IsError || payload["tool_name"] != projectionName || payload["server"] != "alpha" || payload["execution_state"] != "executed" {
+			t.Fatalf("projection-result rejection attribution = %#v", payload)
+		}
+		if _, exists := payload["property_path"]; exists {
+			t.Fatalf("projection-result rejection has property_path: %#v", payload)
+		}
+		if projectionClient.calls != 1 {
+			t.Fatalf("projection-result rejection upstream calls = %d, want one", projectionClient.calls)
+		}
+		if strings.Contains(projectionLogs.String(), `"event":"mcp_complete"`) {
+			t.Fatalf("payload-only projection rejection emitted mcp_complete: %s", projectionLogs.String())
+		}
+	})
+	server := NewMCPServer()
+	if err := surface.Register(server); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if err := surface.Published(assembly); err != nil {
+		t.Fatalf("Published: %v", err)
+	}
+	const token = "client-token"
+	inbound := NewInboundHandler(NewStreamableHandler(server), [][32]byte{sha256.Sum256([]byte(token))}, InboundOptions{ToolSurface: surface})
+	httpServer := httptest.NewServer(inbound)
+	t.Cleanup(httpServer.Close)
+	session := connectProgressiveDiscoveryClient(t, httpServer, token)
+	expose, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "expose_tools",
+		Arguments: json.RawMessage(fmt.Sprintf(`{"tool_names":[%q,%q],"catalog_revision":%q}`, name, "missing", assembly.CatalogRevision())),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	exposePayload := expose.StructuredContent.(map[string]any)
+	if !expose.IsError || exposePayload["tool_name"] != "missing" || exposePayload["server"] != nil || len(exposePayload) != 5 {
+		t.Fatalf("unknown exposed-tool attribution = %#v", exposePayload)
+	}
+	emptyExpose, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "expose_tools",
+		Arguments: json.RawMessage(fmt.Sprintf(`{"tool_names":[],"catalog_revision":%q}`, assembly.CatalogRevision())),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload := emptyExpose.StructuredContent.(map[string]any); !emptyExpose.IsError || len(payload) != 4 {
+		t.Fatalf("unattributed empty expose payload = %#v", payload)
+	}
+}
+
+func TestArgumentFailureNamesOffendingPropertyPath(t *testing.T) {
+	client := &toolEdgeClient{}
+	surface, assembly := newToolEdgeSurface(t, client)
+	name := core.PublicName("alpha", "read")
+	body := `{"tool_name":"` + name + `","catalog_revision":"` + assembly.CatalogRevision() + `","arguments":{"limit":0}}`
+	result, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := result.StructuredContent.(map[string]any)
+	if payload["property_path"] != "/limit" || payload["tool_name"] != name || payload["server"] != "alpha" {
+		t.Fatalf("argument failure attribution = %#v", payload)
+	}
+}
+
+func TestFailuresCarryOwningServer(t *testing.T) {
+	client := &toolEdgeClient{outcome: &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "backend_busy", ExecutionState: core.ExecutionUnknown}}}
+	surface, assembly := newToolEdgeSurface(t, client)
+	name := core.PublicName("alpha", "read")
+	body := `{"tool_name":"` + name + `","catalog_revision":"` + assembly.CatalogRevision() + `","arguments":{"limit":1}}`
+	result, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := result.StructuredContent.(map[string]any)
+	if payload["tool_name"] != name || payload["server"] != "alpha" {
+		t.Fatalf("dispatch failure attribution = %#v", payload)
+	}
+	serverRuntime := assembly.servers["alpha"]
+	serverRuntime.available = false
+	assembly.servers["alpha"] = serverRuntime
+	callsBefore := client.calls
+	unavailable, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload := unavailable.StructuredContent.(map[string]any); payload["tool_name"] != name || payload["server"] != "alpha" || client.calls != callsBefore {
+		t.Fatalf("unavailable server attribution/calls = %#v/%d", payload, client.calls-callsBefore)
+	}
+	serverRuntime.available = true
+	assembly.servers["alpha"] = serverRuntime
+
+	brokenName := core.PublicName("alpha", "broken")
+	unsupported, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(`{"tool_name":"` + brokenName + `","catalog_revision":"` + assembly.CatalogRevision() + `","arguments":{}}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload := unsupported.StructuredContent.(map[string]any); payload["tool_name"] != brokenName || payload["server"] != "alpha" {
+		t.Fatalf("unsupported schema attribution = %#v", payload)
+	}
+}
+
+func TestFailurePayloadCompatibilityUnchanged(t *testing.T) {
+	client := &toolEdgeClient{}
+	surface, assembly := newToolEdgeSurface(t, client)
+	name := core.PublicName("alpha", "read")
+	body := `{"tool_name":"` + name + `","catalog_revision":"` + assembly.CatalogRevision() + `","arguments":{"limit":0}}`
+	result, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := result.StructuredContent.(map[string]any)
+	if !result.IsError || len(result.Content) != 1 {
+		t.Fatalf("error result semantics = isError:%v content:%#v", result.IsError, result.Content)
+	}
+	if len(payload) != 7 || payload["tool_name"] != name || payload["server"] != "alpha" || payload["property_path"] != "/limit" {
+		t.Fatalf("failure attribution fields = %#v", payload)
+	}
+	text, ok := result.Content[0].(*mcp.TextContent)
+	if !ok || text.Text != payload["message"] {
+		t.Fatalf("error result text = %#v, payload %#v", result.Content, payload)
+	}
+	if payload["code"] != search.CodeInvalidArguments || payload["message"] != "arguments do not satisfy the tool's stored input schema" || payload["retryable"] != false || payload["execution_state"] != core.ExecutionNotStarted {
+		t.Fatalf("failure compatibility fields = %#v", payload)
+	}
+}
+
+func TestServiceArgumentFailurePropertyPathMatrix(t *testing.T) {
+	const draft7 = `"$schema":"http://json-schema.org/draft-07/schema#",`
+	type pathCase struct {
+		name, schema, arguments, path, secret string
+		success                               bool
+	}
+	invalid := func(name, schema, arguments, path string) pathCase {
+		return pathCase{name: name, schema: schema, arguments: arguments, path: path}
+	}
+	valid := func(name, schema, arguments string) pathCase {
+		return pathCase{name: name, schema: schema, arguments: arguments, success: true}
+	}
+	cases := []pathCase{
+		invalid("minimum", `{"type":"object","properties":{"limit":{"type":"integer","minimum":1}},"required":["limit"],"additionalProperties":false}`, `{"limit":0}`, "/limit"),
+		invalid("required", `{"type":"object","properties":{"limit":{"type":"integer"}},"required":["limit"]}`, `{}`, "/limit"),
+		invalid("additional-property", `{"type":"object","properties":{"limit":{"type":"integer"}},"additionalProperties":false}`, `{"limit":1,"extra":2}`, "/extra"),
+		invalid("nested-enum", `{"type":"object","properties":{"config":{"type":"object","properties":{"mode":{"enum":["read","write"]}}}}}`, `{"config":{"mode":"x"}}`, "/config/mode"),
+		invalid("root-mismatch", `{"type":"object"}`, `[]`, ""),
+		invalid("anyof-pattern", `{"type":"object","properties":{"x":{"anyOf":[{"type":"string","pattern":"^Q$"}]}},"required":["x"]}`, `{"x":0}`, "/x"),
+		invalid("conjunctive-pattern", `{"type":"object","properties":{"x":{}},"patternProperties":{"^x$":{"anyOf":[{"type":"integer"},{"type":"boolean"}]}}}`, `{"x":"bad"}`, "/x"),
+		invalid("shared-reference-dedup", `{"type":"object","properties":{"x":{"$ref":"#/$defs/n"},"z":{}},"patternProperties":{"^x$":{"$ref":"#/$defs/n"}},"$defs":{"n":{"type":"integer"}}}`, `{"x":"bad","z":1}`, "/x"),
+		invalid("two-offenders", `{"properties":{"a":{"type":"integer"},"b":{"type":"integer"}}}`, `{"a":"bad","b":"bad"}`, ""),
+		invalid("first-owner", `{"properties":{"a":{"type":"integer"},"b":{}}}`, `{"a":"bad","b":1}`, "/a"),
+		invalid("second-owner", `{"properties":{"a":{},"b":{"type":"integer"}}}`, `{"a":1,"b":"bad"}`, "/b"),
+		invalid("2020-ref-sibling", `{"type":"object","properties":{"x":{"$ref":"#/$defs/n","anyOf":[{"type":"boolean"}]}},"$defs":{"n":{}}}`, `{"x":0}`, "/x"),
+		valid("draft7-ref-sibling", `{`+draft7+`"type":"object","properties":{"x":{"$ref":"#/$defs/n","anyOf":[{"type":"boolean"}]}},"$defs":{"n":{}}}`, `{"x":0}`),
+		invalid("2020-ref-sibling-s2", `{"type":"object","properties":{"x":{"$ref":"#/$defs/n","anyOf":[{"type":"boolean"}]}},"$defs":{"n":{"type":"integer"}}}`, `{"x":1}`, "/x"),
+		valid("draft7-ref-sibling-s2", `{`+draft7+`"type":"object","properties":{"x":{"$ref":"#/$defs/n","anyOf":[{"type":"boolean"}]}},"$defs":{"n":{"type":"integer"}}}`, `{"x":1}`),
+		invalid("draft7-sibling-matrix", `{`+draft7+`"type":"object","properties":{"a":{"$ref":"#/$defs/str","type":"integer"},"z":{"type":"integer"}},"$defs":{"str":{"type":"string"}}}`, `{"a":"ok","z":"bad"}`, "/z"),
+		invalid("2020-sibling-multiple", `{"type":"object","properties":{"a":{"$ref":"#/$defs/str","type":"integer"},"z":{"type":"integer"}},"$defs":{"str":{"type":"string"}}}`, `{"a":"bad","z":"bad"}`, ""),
+		invalid("2020-sibling-singleton", `{"type":"object","properties":{"a":{"$ref":"#/$defs/str","type":"integer"},"z":{"type":"integer"}},"$defs":{"str":{"type":"string"}}}`, `{"a":"bad","z":1}`, "/a"),
+		invalid("draft7-array-index", `{`+draft7+`"type":"object","properties":{"x":{"prefixItems":[{"type":"integer"}],"items":{"type":"string"}}}}`, `{"x":["a",5]}`, "/x/1"),
+		invalid("2020-array-multiple", `{"type":"object","properties":{"x":{"prefixItems":[{"type":"integer"}],"items":{"type":"string"}}}}`, `{"x":["a",5]}`, ""),
+		invalid("2020-array-singleton", `{"type":"object","properties":{"x":{"prefixItems":[{"type":"integer"}],"items":{"type":"string"}}}}`, `{"x":["a","ok"]}`, "/x/0"),
+		invalid("root-self-reference", `{"type":"object","required":["z"],"properties":{"x":{"$ref":"#"},"z":{}}}`, `{"x":{},"z":1}`, "/x/z"),
+		valid("root-self-reference-valid", `{"type":"object","required":["z"],"properties":{"x":{"$ref":"#"},"z":{}}}`, `{"x":{"z":1},"z":1}`),
+		invalid("nested-ownership", `{"type":"object","properties":{"x":{"type":"object","properties":{"a":{"type":"integer"},"b":{"type":"integer"}},"required":["a","b"]}}}`, `{"x":{"a":"bad","b":"bad"}}`, ""),
+		invalid("root-property-names", `{"type":"object","propertyNames":{"pattern":"^a$"},"properties":{"a":{"type":"integer"}}}`, `{"a":"bad","b":1}`, ""),
+		invalid("child-property-names", `{"type":"object","properties":{"x":{"type":"object","propertyNames":{"pattern":"^a$"}}}}`, `{"x":{"b":0}}`, "/x"),
+		invalid("dependent-required", `{"type":"object","dependentRequired":{"a":["b"]},"properties":{"a":{"type":"integer"}}}`, `{"a":"bad"}`, ""),
+		invalid("root-oneof", `{"type":"object","oneOf":[{"properties":{"a":{"type":"integer"}}},{"properties":{"b":{"type":"integer"}}}]}`, `{"a":"bad","b":"bad"}`, ""),
+		invalid("dynamic-reference", `{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:root","$defs":{"outer":{"$dynamicAnchor":"node","type":"integer"}},"properties":{"x":{"$id":"urn:sub","$defs":{"inner":{"$dynamicAnchor":"node","type":"string"}},"$dynamicRef":"#node"},"z":{}}}`, `{"x":"ok","z":1}`, ""),
+		invalid("cross-resource-reference", `{"$id":"https://example.test/root","$defs":{"n":{"type":"integer"}},"type":"object","properties":{"x":{"$id":"https://example.test/sub","$ref":"https://example.test/root#/$defs/n"}}}`, `{"x":"bad"}`, ""),
+		invalid("unevaluated-properties", `{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"x":{}},"unevaluatedProperties":false}`, `{"x":1,"extra":2}`, ""),
+		invalid("unevaluated-items", `{"$schema":"https://json-schema.org/draft/2020-12/schema","prefixItems":[],"unevaluatedItems":false}`, `[1]`, ""),
+		invalid("inline-reference-twin", `{"type":"object","properties":{"x":{"$ref":"#/$defs/n"}},"$defs":{"n":{"type":"object","properties":{"a":{"type":"integer"},"b":{"type":"integer"}}}}}`, `{"x":{"a":"bad","b":"bad"}}`, ""),
+		invalid("sibling-required-dedup", `{"type":"object","properties":{"x":{"$ref":"#/$defs/n","required":["a"]}},"$defs":{"n":{"type":"object","required":["a"]}}}`, `{"x":{}}`, "/x/a"),
+		invalid("percent-key", `{"type":"object","properties":{"%":{"type":"integer"},"a%2Fb":{"type":"integer"}}}`, `{"%":"bad","a%2Fb":1}`, "/%"),
+		invalid("percent-encoded-looking-key", `{"type":"object","properties":{"%":{"type":"integer"},"a%2Fb":{"type":"integer"}}}`, `{"%":1,"a%2Fb":"bad"}`, "/a%2Fb"),
+		invalid("huge-bound", `{"type":"object","properties":{"x":{"anyOf":[{"type":"string","minLength":1000000000}]}},"required":["x"]}`, `{"x":0}`, "/x"),
+		invalid("unit-bound", `{"type":"object","properties":{"x":{"anyOf":[{"type":"string","minLength":1}]}},"required":["x"]}`, `{"x":0}`, "/x"),
+		pathCase{name: "value-not-echoed", schema: `{"type":"object","properties":{"password":{"type":"integer"}}}`, arguments: `{"password":"secret-value"}`, path: "/password", secret: "secret-value"},
+	}
+	longKey := strings.Repeat("k", maxAttributedPropertyPathBytes+1)
+	longSchema, err := json.Marshal(map[string]any{"type": "object", "properties": map[string]any{longKey: map[string]any{"type": "integer"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	longArguments, err := json.Marshal(map[string]any{longKey: "bad"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases = append(cases, invalid("oversized-key", string(longSchema), string(longArguments), ""))
+	controlKey := "bad\x01key"
+	controlSchema, err := json.Marshal(map[string]any{"type": "object", "properties": map[string]any{controlKey: map[string]any{"type": "integer"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	controlArguments, err := json.Marshal(map[string]any{controlKey: "bad"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases = append(cases, invalid("control-key", string(controlSchema), string(controlArguments), ""))
+
+	client := &toolEdgeClient{}
+	definitions := make([]core.ToolDefinition, 0, len(cases))
+	for index, tc := range cases {
+		definitions = append(definitions, core.ToolDefinition{RawName: fmt.Sprintf("ac2_%02d", index), InputSchema: []byte(tc.schema)})
+	}
+	surface, assembly := newToolEdgeSurface(t, client, definitions...)
+	for index, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			name := core.PublicName("alpha", fmt.Sprintf("ac2_%02d", index))
+			body := `{"tool_name":"` + name + `","catalog_revision":"` + assembly.CatalogRevision() + `","arguments":` + tc.arguments + `}`
+			callsBefore := client.calls
+			result, err := surface.callTool(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Arguments: []byte(body)}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.success {
+				if result.IsError || client.calls != callsBefore+1 {
+					t.Fatalf("success control result/calls = %#v/%d, want one dispatch", result, client.calls-callsBefore)
+				}
+				return
+			}
+			if !result.IsError || client.calls != callsBefore {
+				t.Fatalf("argument rejection result/calls = %#v/%d, want error without dispatch", result, client.calls-callsBefore)
+			}
+			payload, ok := result.StructuredContent.(map[string]any)
+			if !ok || payload["code"] != search.CodeInvalidArguments || payload["tool_name"] != name || payload["server"] != "alpha" {
+				t.Fatalf("argument rejection attribution = %#v", result.StructuredContent)
+			}
+			if tc.path == "" {
+				if _, exists := payload["property_path"]; exists {
+					t.Fatalf("unowned rejection has property_path: %#v", payload)
+				}
+			} else if payload["property_path"] != tc.path {
+				t.Fatalf("property_path = %#v, want %q", payload["property_path"], tc.path)
+			}
+			wantFieldCount := 6
+			if tc.path != "" {
+				wantFieldCount++
+			}
+			const message = "arguments do not satisfy the tool's stored input schema"
+			if len(payload) != wantFieldCount || payload["message"] != message || payload["retryable"] != false || payload["execution_state"] != core.ExecutionNotStarted {
+				t.Fatalf("argument failure compatibility fields = %#v", payload)
+			}
+			if len(result.Content) != 1 {
+				t.Fatalf("argument failure content blocks = %d, want one", len(result.Content))
+			}
+			text, ok := result.Content[0].(*mcp.TextContent)
+			if !ok || text.Text != message {
+				t.Fatalf("argument failure content = %#v, want text %q", result.Content[0], message)
+			}
+			for field, maxBytes := range map[string]int{"tool_name": maxAttributedToolNameBytes, "server": maxAttributedServerBytes, "property_path": maxAttributedPropertyPathBytes} {
+				value, exists := payload[field].(string)
+				if !exists {
+					continue
+				}
+				if len(value) > maxBytes || strings.IndexFunc(value, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
+					t.Fatalf("attribution field %q is not bounded and control-free: %q", field, value)
+				}
+			}
+			if tc.secret != "" {
+				serialized, err := json.Marshal(result)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if strings.Contains(string(serialized), tc.secret) {
+					t.Fatalf("failure payload echoed submitted value %q", tc.secret)
+				}
+			}
+		})
 	}
 }

@@ -23,17 +23,17 @@ import (
 )
 
 type exposeToolsHarness struct {
-	runtime   *Runtime
-	surface   *ToolSurface
-	http      *httptest.Server
-	client    *mcp.ClientSession
-	upstream  *progressiveTestUpstream
+	runtime  *Runtime
+	surface  *ToolSurface
+	http     *httptest.Server
+	client   *mcp.ClientSession
+	upstream *progressiveTestUpstream
 }
 
 type exposeToolsPayload struct {
-	Exposed        []string `json:"exposed"`
-	Declared       []string `json:"declared"`
-	CatalogRevision string  `json:"catalog_revision"`
+	Exposed         []string `json:"exposed"`
+	Declared        []string `json:"declared"`
+	CatalogRevision string   `json:"catalog_revision"`
 }
 
 type exposeToolsState struct {
@@ -431,7 +431,7 @@ func TestDescribeDoesNotExpose(t *testing.T) {
 	before := snapshotProgressiveClientTools(t, harness.client)
 	revision := harness.runtime.Current().CatalogRevision()
 	arguments, err := json.Marshal(map[string]any{
-		"tool_name":       "alpha__new",
+		"tool_name":        "alpha__new",
 		"catalog_revision": revision,
 	})
 	if err != nil {
@@ -606,4 +606,26 @@ func TestExposeToolsBackendUnavailable(t *testing.T) {
 		t.Fatalf("expose_tools without a published catalog returned protocol error: %v", err)
 	}
 	assertExposeToolsError(t, result, "backend_unavailable")
+}
+
+func TestExposeToolsPublishedPinNameMatchesGrammar(t *testing.T) {
+	harness := newNameGrammarHarness(t, "second_brain", "wiki_read_note")
+	result := mustCallExposeTools(t, harness.client, []string{harness.publicName}, nil)
+	if result.IsError {
+		t.Fatalf("expose_tools failed: %v", structuredResult(result))
+	}
+	payload := decodeExposeToolsPayload(t, result)
+	if len(payload.Declared) != 1 {
+		t.Fatalf("declared = %q; want exactly the pinned tool", payload.Declared)
+	}
+	got := payload.Declared[0]
+	if got != harness.publicName {
+		t.Errorf("declared pinned name = %q; want unchanged public hash %q", got, harness.publicName)
+	}
+	if !publicToolNamePattern.MatchString(got) {
+		t.Errorf("declared tool_name %q does not match %s", got, catalog.PublicToolNamePattern)
+	}
+	if strings.Contains(got, "second_brain__") {
+		t.Errorf("declared leaked rejected semantic spelling %q", got)
+	}
 }

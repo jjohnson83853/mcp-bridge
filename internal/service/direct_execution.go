@@ -31,16 +31,20 @@ type boundDirectExecution struct {
 
 func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*mcp.CallToolResult, error) {
 	defer e.lease.Release()
+	attribution := errorAttribution{toolName: publishedToolName(e.binding.ServerID, e.binding.RawName), server: e.binding.ServerID}
 
 	if len(e.inputSchema) > 0 {
 		if err := catalog.ValidateSchemaDocument(string(e.inputSchema)); err != nil {
-			e.surface.logAdmissionFailure(ctx, e.requestID, e.operationID, e.correlation, e.requestStart, "call_tool", "invalid_arguments")
-			return errorResult(search.CodeInvalidArguments, "arguments do not satisfy the tool's stored input schema", core.ExecutionNotStarted), nil
+			e.surface.logAdmissionFailureWithAttribution(ctx, e.requestID, e.operationID, e.correlation, e.requestStart, "call_tool", "invalid_arguments", attribution)
+			return errorResultWithAttribution(search.CodeInvalidArguments, "arguments do not satisfy the tool's stored input schema", core.ExecutionNotStarted, attribution), nil
 		}
 		if err := catalog.ValidateSchema(string(e.inputSchema), string(args)); err != nil {
 			// The validator's own text may quote submitted values, so use a fixed message.
-			e.surface.logAdmissionFailure(ctx, e.requestID, e.operationID, e.correlation, e.requestStart, "call_tool", "invalid_arguments")
-			return errorResult(search.CodeInvalidArguments, "arguments do not satisfy the tool's stored input schema", core.ExecutionNotStarted), nil
+			if path, ok := catalog.FirstInvalidPropertyPath(string(e.inputSchema), string(args)); ok {
+				attribution.propertyPath = path
+			}
+			e.surface.logAdmissionFailureWithAttribution(ctx, e.requestID, e.operationID, e.correlation, e.requestStart, "call_tool", "invalid_arguments", attribution)
+			return errorResultWithAttribution(search.CodeInvalidArguments, "arguments do not satisfy the tool's stored input schema", core.ExecutionNotStarted, attribution), nil
 		}
 	}
 
@@ -49,7 +53,7 @@ func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*
 	envelope, dispatchErr := e.assembly.catalog.Dispatch(ctx, core.PublicName(e.binding.ServerID, e.binding.RawName), e.assembly.CatalogRevision(), args, e.lease.Server().Client)
 	if dispatchErr != nil {
 		e.logDispatchFailure(backendCallID, backendStart, dispatchErr)
-		return errorResult(dispatchErr.Code, dispatchMessage(dispatchErr.Code), dispatchErr.ExecutionState), nil
+		return errorResultWithAttribution(dispatchErr.Code, dispatchMessage(dispatchErr.Code), dispatchErr.ExecutionState, attribution), nil
 	}
 
 	upstream := decodeUpstreamResult(envelope.UpstreamResult)
@@ -85,12 +89,12 @@ func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*
 	)
 	contract := outputSchemaContract(e.binding.ServerID, e.binding.RawName, e.binding.Def.OutputSchema)
 	if identity != nil {
-		return e.surface.boundedCallToolResultWithIdentity(e.request, result, upstreamCode, identity, contract), nil
+		return e.surface.boundedCallToolResultWithIdentity(e.request, result, upstreamCode, identity, attribution, contract), nil
 	}
 	if projectionDecisionDisclosed(projectionDecisionValue) {
-		return e.surface.boundedCallToolResult(e.request, result, upstreamCode, contract, projectionDecisionValue), nil
+		return e.surface.boundedCallToolResult(e.request, result, upstreamCode, attribution, contract, projectionDecisionValue), nil
 	}
-	return e.surface.boundedCallToolResult(e.request, result, upstreamCode, contract), nil
+	return e.surface.boundedCallToolResult(e.request, result, upstreamCode, attribution, contract), nil
 }
 func directUpstreamCode(structured any) string {
 	content, ok := structured.(map[string]any)

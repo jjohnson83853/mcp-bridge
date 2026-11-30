@@ -476,7 +476,7 @@ func TestProjectionSurfaceMaximalRequestHeadroomAndClamp(t *testing.T) {
 		t.Fatalf("maximal request %#v %#v %v", projected, decision, err)
 	}
 	entry := &resultEntry{handle: projectionMaximumBudgetHandle, payload: []byte(strings.Repeat("p", 12000)), projection: &decision, previewCeilingBytes: bounds.PreviewCeilingBytes, deliveryCeilingBytes: bounds.DeliveryCeilingBytes, maxUpstreamCodeBytes: bounds.MaxUpstreamCodeBytes}
-	preview := renderResultPreview(entry)
+	preview := renderResultPreview(entry, errorAttribution{})
 	if preview.Content[0].(*mcp.TextContent).Text == "" {
 		t.Fatal("maximal request produced an empty preview")
 	}

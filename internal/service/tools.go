@@ -120,7 +120,7 @@ func renderBuiltinDescriptors(resolvedPins []core.ResolvedPin, topKDefault, topK
 		if pin.Binding == nil {
 			continue
 		}
-		pinnedNames = append(pinnedNames, config.WireToolName(pin.PinnedTool.ServerID, pin.PinnedTool.RawName))
+		pinnedNames = append(pinnedNames, publishedToolName(pin.PinnedTool.ServerID, pin.PinnedTool.RawName))
 	}
 	sort.Strings(pinnedNames)
 
@@ -300,8 +300,9 @@ func (t *ToolSurface) callPinnedTool(ctx context.Context, req *mcp.CallToolReque
 	if len(bytes.TrimSpace(args)) == 0 {
 		args = json.RawMessage(`{}`)
 	}
+	attribution := errorAttribution{toolName: boundedAttributionValue(toolName, maxAttributedToolNameBytes)}
 	if !ownerOK {
-		return t.rejectPinnedCall(ctx, requestID, operationID, corrState, start, codeUnknownTool, "unknown preloaded tool", "unknown_tool")
+		return t.rejectPinnedCall(ctx, requestID, operationID, corrState, start, codeUnknownTool, "unknown preloaded tool", "unknown_tool", attribution)
 	}
 
 	coordinator := t.projectionCoordinator()
@@ -347,7 +348,10 @@ func (t *ToolSurface) callPinnedTool(ctx context.Context, req *mcp.CallToolReque
 	coordinator.barrier.Unlock()
 
 	if failureCode != "" {
-		return t.rejectPinnedCall(ctx, requestID, operationID, corrState, start, failureCode, failureMessage, failureReason)
+		if projected.binding != nil {
+			attribution.server = projected.binding.ServerID
+		}
+		return t.rejectPinnedCall(ctx, requestID, operationID, corrState, start, failureCode, failureMessage, failureReason, attribution)
 	}
 	execution := boundDirectExecution{
 		surface:      t,
@@ -405,9 +409,9 @@ func hasProjectionReference(registration *unionTool, owner projectionOwner) bool
 	return ok
 }
 
-func (t *ToolSurface) rejectPinnedCall(ctx context.Context, requestID, operationID, corrState string, start time.Time, code, message, reason string) (*mcp.CallToolResult, error) {
-	t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "call_tool", reason)
-	return errorResult(code, message, core.ExecutionNotStarted), nil
+func (t *ToolSurface) rejectPinnedCall(ctx context.Context, requestID, operationID, corrState string, start time.Time, code, message, reason string, attribution errorAttribution) (*mcp.CallToolResult, error) {
+	t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", reason, attribution)
+	return errorResultWithAttribution(code, message, core.ExecutionNotStarted, attribution), nil
 }
 func (t *ToolSurface) pinnedToolHandler(name string, registeredDescriptor *mcp.Tool) func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	registeredDescriptorKey := marshalToolDescriptor(registeredDescriptor)
@@ -541,7 +545,7 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 		Content:           []mcp.Content{&mcp.TextContent{Text: string(raw)}},
 		StructuredContent: payload,
 	}
-	return t.boundedCallToolResult(req, result, "", emptyContract()), nil
+	return t.boundedCallToolResult(req, result, "", errorAttribution{}, emptyContract()), nil
 }
 
 // resolveBinding locates a published binding by either the wire tool name or
@@ -582,35 +586,37 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 		CatalogRevision string `json:"catalog_revision"`
 	}
 	if err := decodeStrict(rawArguments(req), &wire); err != nil {
-		return errorResult(search.CodeInvalidArguments, "describe arguments are not a valid describe request", core.ExecutionNotStarted), nil
+		return errorResultWithAttribution(search.CodeInvalidArguments, "describe arguments are not a valid describe request", core.ExecutionNotStarted, errorAttribution{toolName: requestedToolName(rawArguments(req))}), nil
 	}
+	attribution := errorAttribution{toolName: boundedAttributionValue(wire.ToolName, maxAttributedToolNameBytes)}
 	assembly := t.runtime.Current()
 	if assembly == nil {
-		return errorResult(codeBackendUnavailable, "no catalog generation is published", core.ExecutionNotStarted), nil
+		return errorResultWithAttribution(codeBackendUnavailable, "no catalog generation is published", core.ExecutionNotStarted, attribution), nil
 	}
 	if wire.CatalogRevision == "" {
 		wire.CatalogRevision = assembly.CatalogRevision()
 	} else {
 		if !isValidCatalogRevision(wire.CatalogRevision) {
-			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "describe_tool", "invalid_arguments")
-			return errorResult(search.CodeInvalidArguments, "catalog_revision is not a valid 64-character hexadecimal digest", core.ExecutionNotStarted), nil
+			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "describe_tool", "invalid_arguments", attribution)
+			return errorResultWithAttribution(search.CodeInvalidArguments, "catalog_revision is not a valid 64-character hexadecimal digest", core.ExecutionNotStarted, attribution), nil
 		}
 		if wire.CatalogRevision != assembly.CatalogRevision() {
-			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "describe_tool", "catalog_changed")
-			return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
+			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "describe_tool", "catalog_changed", attribution)
+			return errorResultWithAttribution(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted, attribution), nil
 		}
 	}
 	owner, ownerOK := t.directRequestOwner(req)
 	if !ownerOK {
-		return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
+		return errorResultWithAttribution(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted, attribution), nil
 	}
 	if !t.discoveryOwnerValid(owner, assembly) {
-		return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
+		return errorResultWithAttribution(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted, attribution), nil
 	}
 	binding, pub, ok := resolveBinding(assembly.catalog, wire.ToolName)
 	if !ok {
-		return errorResult(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted), nil
+		return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, attribution), nil
 	}
+	attribution.server = binding.ServerID
 	health, _ := assembly.Health(binding.ServerID)
 	pinnedNames := assembly.PinnedNames()
 	payload := map[string]any{
@@ -664,13 +670,13 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
-		return errorResult(codeInternalError, "failed to marshal describe response", core.ExecutionNotStarted), nil
+		return errorResultWithAttribution(codeInternalError, "failed to marshal describe response", core.ExecutionNotStarted, attribution), nil
 	}
 	if t.testAfterDiscoveryAdmission != nil {
 		t.testAfterDiscoveryAdmission()
 	}
 	if !t.discoveryOwnerValid(owner, assembly) {
-		return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
+		return errorResultWithAttribution(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted, attribution), nil
 	}
 	t.contributeOperation(requestID, operationID, "not_attempted")
 	if t.logger != nil {
@@ -693,7 +699,7 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 		Content:           []mcp.Content{&mcp.TextContent{Text: string(raw)}},
 		StructuredContent: payload,
 	}
-	return t.boundedCallToolResult(req, result, "", emptyContract()), nil
+	return t.boundedCallToolResult(req, result, "", errorAttribution{toolName: boundedAttributionValue(wire.ToolName, maxAttributedToolNameBytes), server: binding.ServerID}, emptyContract()), nil
 }
 
 type exposeToolsWire struct {
@@ -726,12 +732,12 @@ func (t *ToolSurface) exposeTools(ctx context.Context, req *mcp.CallToolRequest)
 		wire.CatalogRevision = assembly.CatalogRevision()
 	} else {
 		if !isValidCatalogRevision(wire.CatalogRevision) {
-			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, catalog.ToolExposeTools, "invalid_arguments")
-			return errorResult(search.CodeInvalidArguments, "catalog_revision is not a valid 64-character hexadecimal digest", core.ExecutionNotStarted), nil
+			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, catalog.ToolExposeTools, "invalid_arguments", errorAttribution{})
+			return errorResultWithAttribution(search.CodeInvalidArguments, "catalog_revision is not a valid 64-character hexadecimal digest", core.ExecutionNotStarted, errorAttribution{}), nil
 		}
 		if wire.CatalogRevision != assembly.CatalogRevision() {
-			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, catalog.ToolExposeTools, "catalog_changed")
-			return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
+			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, catalog.ToolExposeTools, "catalog_changed", errorAttribution{})
+			return errorResultWithAttribution(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted, errorAttribution{}), nil
 		}
 	}
 	owner, ownerOK := t.directRequestOwner(req)
@@ -747,7 +753,7 @@ func (t *ToolSurface) exposeTools(ctx context.Context, req *mcp.CallToolRequest)
 	seenNames := make(map[string]struct{}, len(wire.ToolNames))
 	for _, name := range wire.ToolNames {
 		if _, duplicate := seenNames[name]; duplicate || !publicToolNamePattern.MatchString(name) {
-			return errorResult(search.CodeInvalidArguments, "tool_names must contain between 1 and 8 unique public tool names", core.ExecutionNotStarted), nil
+			return errorResultWithAttribution(search.CodeInvalidArguments, "tool_names must contain between 1 and 8 unique public tool names", core.ExecutionNotStarted, errorAttribution{toolName: name}), nil
 		}
 		seenNames[name] = struct{}{}
 	}
@@ -760,8 +766,8 @@ func (t *ToolSurface) exposeTools(ctx context.Context, req *mcp.CallToolRequest)
 	for _, name := range wire.ToolNames {
 		binding, publicName, found := resolveBinding(assembly.catalog, name)
 		if !found {
-			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, catalog.ToolExposeTools, "unknown_tool")
-			return errorResult(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted), nil
+			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, catalog.ToolExposeTools, "unknown_tool", errorAttribution{toolName: boundedAttributionValue(name, maxAttributedToolNameBytes)})
+			return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, errorAttribution{toolName: name}), nil
 		}
 		target := logicalToolTarget{serverID: binding.ServerID, rawName: binding.RawName}
 		if _, duplicate := targets[target]; !duplicate {
@@ -782,7 +788,7 @@ func (t *ToolSurface) exposeTools(ctx context.Context, req *mcp.CallToolRequest)
 	exposed := make([]string, 0, len(targets))
 	for target, resolved := range targets {
 		if pinnedNames[resolved.publicName] {
-			declared = append(declared, config.WireToolName(resolved.binding.ServerID, resolved.binding.RawName))
+			declared = append(declared, publishedToolName(resolved.binding.ServerID, resolved.binding.RawName))
 			continue
 		}
 		name := effectiveWireName(resolved.binding.ServerID, resolved.binding.RawName)
@@ -831,33 +837,38 @@ func (t *ToolSurface) exposeTools(ctx context.Context, req *mcp.CallToolRequest)
 		Content:           []mcp.Content{&mcp.TextContent{Text: string(raw)}},
 		StructuredContent: payload,
 	}
-	return t.boundedCallToolResult(req, result, "", emptyContract()), nil
+	return t.boundedCallToolResult(req, result, "", errorAttribution{}, emptyContract()), nil
 }
 
 // logAdmissionFailure records a terminal rejection before any upstream dispatch.
 func (t *ToolSurface) logAdmissionFailure(ctx context.Context, requestID, operationID, corrState string, start time.Time, operation string, reason string) {
-	// The operation ran its admission boundary without an upstream attempt;
-	// the terminal record links this decoded operation with the truthful
-	// no-upstream state regardless of logging availability.
+	t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, operation, reason, errorAttribution{})
+}
+
+func (t *ToolSurface) logAdmissionFailureWithAttribution(ctx context.Context, requestID, operationID, corrState string, start time.Time, operation, reason string, attribution errorAttribution) {
 	t.contributeOperation(requestID, operationID, "not_attempted")
 	if t.logger == nil {
 		return
 	}
-	duration := time.Since(start)
+	fields := map[string]any{
+		"operation_id":      operationID,
+		"mcp_method":        "tools_call",
+		"stage":             "tool_admission",
+		"correlation_state": corrState,
+	}
+	if tool := boundedAttributionValue(attribution.toolName, maxAttributedToolNameBytes); tool != "" {
+		fields["tool"] = tool
+	}
 	t.logger.Log(observe.Entry{
 		Level:     "warn",
 		Event:     "mcp_complete",
 		RequestID: requestID,
+		Server:    boundedAttributionValue(attribution.server, maxAttributedServerBytes),
 		Operation: operation,
-		Duration:  duration,
+		Duration:  time.Since(start),
 		Outcome:   "error",
 		Error:     observe.RuntimeErrorInfo(reason),
-		Fields: map[string]any{
-			"operation_id":      operationID,
-			"mcp_method":        "tools_call",
-			"stage":             "tool_admission",
-			"correlation_state": corrState,
-		},
+		Fields:    fields,
 	})
 }
 
@@ -899,13 +910,15 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 		Projection      json.RawMessage `json:"projection"`
 	}
 	if err := decodeStrict(rawArguments(req), &wire); err != nil {
-		t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "call_tool", "invalid_arguments")
-		return errorResult(search.CodeInvalidArguments, "call arguments are not a valid call request", core.ExecutionNotStarted), nil
+		attribution := errorAttribution{toolName: requestedToolName(rawArguments(req))}
+		t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "invalid_arguments", attribution)
+		return errorResultWithAttribution(search.CodeInvalidArguments, "call arguments are not a valid call request", core.ExecutionNotStarted, attribution), nil
 	}
+	attribution := errorAttribution{toolName: boundedAttributionValue(wire.ToolName, maxAttributedToolNameBytes)}
 	assembly := t.runtime.Current()
 	if assembly == nil {
-		t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "call_tool", "backend_unavailable")
-		return errorResult(codeBackendUnavailable, "no catalog generation is published", core.ExecutionNotStarted), nil
+		t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "backend_unavailable", attribution)
+		return errorResultWithAttribution(codeBackendUnavailable, "no catalog generation is published", core.ExecutionNotStarted, attribution), nil
 	}
 	// Revision admission precedes every other check, so a stale expected
 	// revision is never answered with a schema verdict about the new catalog.
@@ -913,23 +926,24 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 		wire.CatalogRevision = assembly.CatalogRevision()
 	} else {
 		if !isValidCatalogRevision(wire.CatalogRevision) {
-			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "call_tool", "invalid_arguments")
-			return errorResult(search.CodeInvalidArguments, "catalog_revision is not a valid 64-character hexadecimal digest", core.ExecutionNotStarted), nil
+			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "invalid_arguments", attribution)
+			return errorResultWithAttribution(search.CodeInvalidArguments, "catalog_revision is not a valid 64-character hexadecimal digest", core.ExecutionNotStarted, attribution), nil
 		}
 		if wire.CatalogRevision != assembly.CatalogRevision() {
-			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "call_tool", "catalog_changed")
-			return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
+			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "catalog_changed", attribution)
+			return errorResultWithAttribution(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted, attribution), nil
 		}
 	}
 	binding, pub, ok := resolveBinding(assembly.catalog, wire.ToolName)
 	if !ok {
-		t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "call_tool", "unknown_tool")
-		return errorResult(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted), nil
+		t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "unknown_tool", attribution)
+		return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, attribution), nil
 	}
+	attribution.server = binding.ServerID
 	health, _ := assembly.Health(binding.ServerID)
 	if health.Availability != AvailabilityAvailable {
-		t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "call_tool", "backend_unavailable")
-		return errorResult(codeBackendUnavailable, "the server of this tool is not available", core.ExecutionNotStarted), nil
+		t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "backend_unavailable", attribution)
+		return errorResultWithAttribution(codeBackendUnavailable, "the server of this tool is not available", core.ExecutionNotStarted, attribution), nil
 	}
 	args := wire.Arguments
 	if len(bytes.TrimSpace(args)) == 0 {
@@ -943,26 +957,29 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 	preDecision, projectionErr := decideProjection(binding.ServerID, binding.RawName, projectionPath(projectionArgs), projectionArgs, 0, fieldsBudget)
 	if projectionErr != nil {
 		t.recordProjectionDecision(binding.ServerID, preDecision, "rejected", true)
-		return errorResult(search.CodeInvalidArguments, projectionErr.Error(), core.ExecutionNotStarted), nil
+		return errorResultWithAttribution(search.CodeInvalidArguments, projectionErr.Error(), core.ExecutionNotStarted, attribution), nil
 	}
 
 	if len(binding.Def.InputSchema) > 0 {
 		if err := catalog.ValidateSchemaDocument(string(binding.Def.InputSchema)); err != nil {
-			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "call_tool", "unsupported_schema")
-			return errorResult(codeUnsupportedSchema, "the stored input schema cannot be applied", core.ExecutionNotStarted), nil
+			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "unsupported_schema", attribution)
+			return errorResultWithAttribution(codeUnsupportedSchema, "the stored input schema cannot be applied", core.ExecutionNotStarted, attribution), nil
 		}
 		if err := catalog.ValidateSchema(string(binding.Def.InputSchema), string(args)); err != nil {
 			// The validator's own text may quote submitted values, so the
 			// rejection is answered with a fixed, payload-free message.
-			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "call_tool", "invalid_arguments")
-			return errorResult(search.CodeInvalidArguments, "arguments do not satisfy the tool's stored input schema", core.ExecutionNotStarted), nil
+			if path, ok := catalog.FirstInvalidPropertyPath(string(binding.Def.InputSchema), string(args)); ok {
+				attribution.propertyPath = path
+			}
+			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "invalid_arguments", attribution)
+			return errorResultWithAttribution(search.CodeInvalidArguments, "arguments do not satisfy the tool's stored input schema", core.ExecutionNotStarted, attribution), nil
 		}
 	}
 
 	lease, ok := assembly.Acquire(binding.ServerID)
 	if !ok {
-		t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "call_tool", "backend_busy")
-		return errorResult(codeBackendUnavailable, "the server of this tool is draining", core.ExecutionNotStarted), nil
+		t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "backend_busy", attribution)
+		return errorResultWithAttribution(codeBackendUnavailable, "the server of this tool is draining", core.ExecutionNotStarted, attribution), nil
 	}
 	defer lease.Release()
 	backendCallID := observe.CorrelationID("")
@@ -1006,13 +1023,13 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 			})
 		}
 		t.contributeOperation(requestID, operationID, upstreamStateFromDispatchCode(dispatchErr.Code))
-		return errorResult(dispatchErr.Code, dispatchMessage(dispatchErr.Code), dispatchErr.ExecutionState), nil
+		return errorResultWithAttribution(dispatchErr.Code, dispatchMessage(dispatchErr.Code), dispatchErr.ExecutionState, attribution), nil
 	}
 	upstream := decodeUpstreamResult(envelope.UpstreamResult)
 	projectionResultDecision, projectionErr := transformProjectionResult(&upstream, preDecision, binding.ServerID, binding.RawName, projectionPath(projectionArgs), projectionArgs, fieldsBudget)
 	if projectionErr != nil {
 		t.recordProjectionDecision(binding.ServerID, projectionResultDecision, "rejected", true)
-		return errorResult(search.CodeInvalidArguments, projectionErr.Error(), "executed"), nil
+		return errorResultWithAttribution(search.CodeInvalidArguments, projectionErr.Error(), "executed", attribution), nil
 	}
 	if projectionDecisionDisclosed(projectionResultDecision) {
 		outcome := "skipped"
@@ -1068,7 +1085,7 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 
 	upstreamResultValue, err := multiplexerUpstreamResult(envelope.UpstreamResult, upstream, projectionResultDecision)
 	if err != nil {
-		return errorResult(codeInternalError, "the bridge could not encode the projected result", core.ExecutionUnknown), nil
+		return errorResultWithAttribution(codeInternalError, "the bridge could not encode the projected result", core.ExecutionUnknown, attribution), nil
 	}
 	payload := map[string]any{
 		"server":          envelope.Server,
@@ -1128,12 +1145,12 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 		req, binding.ServerID, binding.RawName, assembly.CatalogRevision(), args, upstream, projectionResultDecision,
 	)
 	if identity != nil {
-		return t.boundedCallToolResultWithIdentity(req, result, upstreamCode, identity, emptyContract()), nil
+		return t.boundedCallToolResultWithIdentity(req, result, upstreamCode, identity, attribution, emptyContract()), nil
 	}
 	if projectionDecisionDisclosed(projectionResultDecision) {
-		return t.boundedCallToolResult(req, result, upstreamCode, emptyContract(), projectionResultDecision), nil
+		return t.boundedCallToolResult(req, result, upstreamCode, attribution, emptyContract(), projectionResultDecision), nil
 	}
-	return t.boundedCallToolResult(req, result, upstreamCode, emptyContract()), nil
+	return t.boundedCallToolResult(req, result, upstreamCode, attribution, emptyContract()), nil
 }
 
 // summarizeShape inspects a tool result's content blocks and structured
@@ -1189,6 +1206,16 @@ func effectiveWireName(serverID, rawName string) string {
 		return core.PublicName(serverID, rawName)
 	}
 	return wire
+}
+
+// publishedToolName returns the semantic wire name when the published grammar
+// admits it, and the deterministic public hash otherwise.
+func publishedToolName(serverID, rawName string) string {
+	wire := config.WireToolName(serverID, rawName)
+	if publicToolNamePattern.MatchString(wire) {
+		return wire
+	}
+	return core.PublicName(serverID, rawName)
 }
 
 const (
@@ -1325,20 +1352,6 @@ func failureResult(err error) *mcp.CallToolResult {
 		return errorResult(failure.Code, failure.Message, core.ExecutionNotStarted)
 	}
 	return errorResult(codeInternalError, "the bridge could not answer the request", core.ExecutionNotStarted)
-}
-
-// errorResult is the structured failure every bridge tool answers with.
-func errorResult(code, message, executionState string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{
-		IsError: true,
-		Content: []mcp.Content{&mcp.TextContent{Text: message}},
-		StructuredContent: map[string]any{
-			"code":            code,
-			"message":         message,
-			"retryable":       false,
-			"execution_state": executionState,
-		},
-	}
 }
 
 // dispatchMessage is the fixed, payload-free text for one dispatch code.
@@ -1724,7 +1737,7 @@ func multiplexerUpstreamResult(raw json.RawMessage, transformed mcp.CallToolResu
 	if !decision.Applied {
 		return rawValue(raw), nil
 	}
-	encoded, err := json.Marshal(transformed)
+	encoded, err := projectedResultEncoder(transformed)
 	if err != nil {
 		return nil, err
 	}

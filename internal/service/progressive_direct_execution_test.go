@@ -1,10 +1,13 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
+	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 )
 
 type directExecutionCall struct {
@@ -191,13 +195,13 @@ func decodeDirectToolResponse(t *testing.T, body []byte) directToolResponseWire 
 	return response
 }
 
-func assertDirectErrorFields(t *testing.T, isError bool, structured map[string]any, code, message, executionState string) {
+func assertDirectErrorFields(t *testing.T, isError bool, structured map[string]any, code, message, executionState, toolName, server string) {
 	t.Helper()
 	if !isError {
 		t.Fatal("direct error result IsError = false, want true")
 	}
-	if len(structured) != 4 {
-		t.Fatalf("direct error structured content = %#v, want exactly four bridge error fields", structured)
+	if len(structured) != 6 {
+		t.Fatalf("direct error structured content = %#v, want four standard fields plus tool_name and server", structured)
 	}
 	if got := structured["code"]; got != code {
 		t.Errorf("direct error code = %v, want %q", got, code)
@@ -211,9 +215,18 @@ func assertDirectErrorFields(t *testing.T, isError bool, structured map[string]a
 	if got := structured["execution_state"]; got != executionState {
 		t.Errorf("direct error execution_state = %v, want %q", got, executionState)
 	}
+	if got := structured["tool_name"]; got != toolName {
+		t.Errorf("direct error tool_name = %v, want %q", got, toolName)
+	}
+	if got := structured["server"]; got != server {
+		t.Errorf("direct error server = %v, want %q", got, server)
+	}
+	if _, exists := structured["property_path"]; exists {
+		t.Errorf("direct error unexpectedly has property_path: %#v", structured)
+	}
 }
 
-func assertDirectErrorResult(t *testing.T, result *mcp.CallToolResult, code, message, executionState string) {
+func assertDirectErrorResult(t *testing.T, result *mcp.CallToolResult, code, message, executionState, toolName, server string) {
 	t.Helper()
 	if result == nil {
 		t.Fatal("direct error result is nil")
@@ -222,7 +235,7 @@ func assertDirectErrorResult(t *testing.T, result *mcp.CallToolResult, code, mes
 	if !ok {
 		t.Fatalf("direct error structured content has type %T, want an object", result.StructuredContent)
 	}
-	assertDirectErrorFields(t, result.IsError, structured, code, message, executionState)
+	assertDirectErrorFields(t, result.IsError, structured, code, message, executionState, toolName, server)
 	if len(result.Content) != 1 {
 		t.Fatalf("direct error content has %d blocks, want 1", len(result.Content))
 	}
@@ -425,7 +438,7 @@ func TestProgressiveMetadataDirectLeaseOwnership(t *testing.T) {
 		if err != nil || result == nil {
 			t.Fatalf("validation result: result=%#v err=%v", result, err)
 		}
-		assertDirectErrorResult(t, result, "invalid_arguments", "arguments do not satisfy the tool's stored input schema", core.ExecutionNotStarted)
+		assertDirectErrorResult(t, result, "invalid_arguments", "arguments do not satisfy the tool's stored input schema", core.ExecutionNotStarted, publishedToolName(projected.binding.ServerID, projected.binding.RawName), projected.binding.ServerID)
 		select {
 		case <-drained:
 		case <-time.After(5 * time.Second):
@@ -455,7 +468,7 @@ func TestProgressiveMetadataDirectLeaseOwnership(t *testing.T) {
 		if err != nil || result == nil {
 			t.Fatalf("upstream error mapping: result=%#v err=%v", result, err)
 		}
-		assertDirectErrorResult(t, result, "upstream_failed", "the upstream call did not complete", core.ExecutionUnknown)
+		assertDirectErrorResult(t, result, "upstream_failed", "the upstream call did not complete", core.ExecutionUnknown, publishedToolName(projected.binding.ServerID, projected.binding.RawName), projected.binding.ServerID)
 		select {
 		case <-drained:
 		case <-time.After(5 * time.Second):
@@ -533,7 +546,7 @@ func TestProgressiveMetadataDirectLeaseOwnership(t *testing.T) {
 		if callErr != nil {
 			t.Fatalf("cancelled execution returned error: %v", callErr)
 		}
-		assertDirectErrorResult(t, result, "cancelled", "the upstream call did not complete", core.ExecutionUnknown)
+		assertDirectErrorResult(t, result, "cancelled", "the upstream call did not complete", core.ExecutionUnknown, publishedToolName(projected.binding.ServerID, projected.binding.RawName), projected.binding.ServerID)
 		select {
 		case <-drained:
 		case <-time.After(5 * time.Second):
@@ -671,7 +684,7 @@ func TestProgressiveMetadataDirectLeaseOwnership(t *testing.T) {
 			t.Fatalf("inconsistent-schema rejection response: %#v %s", got.Response, got.body)
 		}
 		result := decodeDirectToolResponse(t, got.body).Result
-		assertDirectErrorFields(t, result.IsError, result.StructuredContent, "catalog_changed", "the catalog revision changed", core.ExecutionNotStarted)
+		assertDirectErrorFields(t, result.IsError, result.StructuredContent, "catalog_changed", "the catalog revision changed", core.ExecutionNotStarted, publishedToolName(projected.binding.ServerID, projected.binding.RawName), projected.binding.ServerID)
 		if got := len(upstream.calls); got != 0 {
 			t.Fatalf("inconsistent-schema call dispatched %d upstream calls", got)
 		}
@@ -692,4 +705,76 @@ func TestProgressiveMetadataDirectLeaseOwnership(t *testing.T) {
 			t.Fatalf("draining rejection retained %d leases", leases)
 		}
 	})
+}
+
+func TestPinnedCallRejectionAttributionSources(t *testing.T) {
+	upstream := &directExecutionUpstream{calls: make(chan directExecutionCall, 1)}
+	harness, sessionID, _, projection, _, _ := newDirectExecutionFixture(t, upstream)
+	name := projection.tools[0].Name
+	var stdout, stderr bytes.Buffer
+	harness.surface.logger = observe.NewLogger(&stdout, &stderr)
+	logs := func() []map[string]any {
+		t.Helper()
+		var records []map[string]any
+		for _, line := range strings.Split(strings.TrimSpace(stdout.String()+stderr.String()), "\n") {
+			if line == "" {
+				continue
+			}
+			var record map[string]any
+			if err := json.Unmarshal([]byte(line), &record); err != nil {
+				t.Fatalf("decode pinned admission log: %v; line=%q", err, line)
+			}
+			if record["event"] == "mcp_complete" {
+				records = append(records, record)
+			}
+		}
+		return records
+	}
+	withoutRequest, err := harness.surface.callPinnedTool(context.Background(), nil, name, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withoutRequestPayload := withoutRequest.StructuredContent.(map[string]any)
+	if !withoutRequest.IsError || len(withoutRequestPayload) != 4 || withoutRequestPayload["tool_name"] != nil || withoutRequestPayload["server"] != nil {
+		t.Fatalf("nil-request pinned rejection = %#v", withoutRequestPayload)
+	}
+	nilLogs := logs()
+	if len(nilLogs) != 1 || nilLogs[0]["server"] != nil || nilLogs[0]["tool"] != nil {
+		t.Fatalf("nil-request admission log = %#v", nilLogs)
+	}
+	stdout.Reset()
+	stderr.Reset()
+
+	probeServer := NewMCPServer()
+	probeName := "owner-rejection-probe"
+	probeServer.AddTool(&mcp.Tool{Name: probeName, InputSchema: map[string]any{"type": "object"}}, func(ctx context.Context, original *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		request := *original
+		request.Params = &mcp.CallToolParamsRaw{Name: name, Arguments: json.RawMessage(`{}`)}
+		request.Extra = &mcp.RequestExtra{Header: http.Header{sessionIDHeader: []string{sessionID}, exposureEpochHeaderName: []string{"0"}}}
+		return harness.surface.callPinnedTool(ctx, &request, name, nil)
+	})
+	inbound := NewInboundHandler(NewStreamableHandler(probeServer), [][32]byte{sha256.Sum256([]byte(sessionTestToken))}, InboundOptions{ToolSurface: harness.surface})
+	testHTTP := httptest.NewServer(inbound)
+	t.Cleanup(testHTTP.Close)
+	client := connectProgressiveDiscoveryClient(t, testHTTP, sessionTestToken)
+	result, err := client.CallTool(context.Background(), &mcp.CallToolParams{Name: probeName, Arguments: json.RawMessage(`{}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	payload, ok := result.StructuredContent.(map[string]any)
+	if !ok {
+		t.Fatalf("pre-binding pinned payload has type %T", result.StructuredContent)
+	}
+	wantTool := boundedAttributionValue(name, maxAttributedToolNameBytes)
+	if !result.IsError || len(payload) != 5 || payload["tool_name"] != wantTool || payload["server"] != nil {
+		t.Fatalf("pre-binding pinned rejection = %#v", payload)
+	}
+	ownerLogs := logs()
+	if len(ownerLogs) != 1 || ownerLogs[0]["tool"] != wantTool || ownerLogs[0]["server"] != nil {
+		t.Fatalf("pre-binding admission log = %#v", ownerLogs)
+	}
+	if got := len(upstream.calls); got != 0 {
+		t.Fatalf("pinned rejection dispatched %d upstream calls", got)
+	}
 }

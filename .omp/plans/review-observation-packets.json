@@ -1,110 +1,1365 @@
 {
-  "schemaVersion": 1,
-  "packets": [
-    {
-      "candidateId": "binding-reinstatement-spec-r17",
-      "revision": "r17",
-      "source": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/review-cr-r17.txt",
-        "sha256": "4175b19bb0fa53592e03743a12ecdba185bbea7d2588392b26873e6d33e0b621"
+ "schemaVersion": 1,
+ "packets": [
+  {
+   "candidateId": "binding-reinstatement-spec-r17",
+   "revision": "r17",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/review-cr-r17.txt",
+    "sha256": "4175b19bb0fa53592e03743a12ecdba185bbea7d2588392b26873e6d33e0b621"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer",
+    "candidateId": "binding-reinstatement-spec-r17",
+    "revision": "r17",
+    "invocationId": "2333b74d-e8dc-4738-baca-dcfe3d7866d8",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/spec.md",
+      "sha256": "97a416df9df4d1913292555ac8fe9636ecbea06d4524c6f6d01dce4b61d8bb40"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/storage/reconcile.go",
+      "sha256": "31bd45e827f0d99fb3c23cc10ead6470c0c57ded0cd9450b6fd7707fd0b38194"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/storage/reconcile_test.go",
+      "sha256": "385bdb885037ad5b6de57c752c384b5ef5008a61cf772402e459806c32a0aae0"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/reload.go",
+      "sha256": "313a30b017bb1f5f120d8ed7b6b43a3c93b81e20a7b7e1ff3f75793d87a11a5d"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/durable_test.go",
+      "sha256": "7d93ef7b460a110ef33d864da24d06641dcb735c418a441eaa8566e95c505825"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
+      "sha256": "fb3860c121846f2c0c0f9e0c8395f6bedd61f4ba9ca894754ad5b460832f215c"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
+      "sha256": "99cf687373c0c6251aa64361f9f5c9c8e7ab07bd9b38497a6cb510c64a0dfde0"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/docs/logging-contract.md",
+      "sha256": "df8b3a6a0f3cd9606dd3dc23a51197163bbc78f2338d09331a770f9ff377f1dc"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/logging_contract_test.go",
+      "sha256": "55d8398fa1401e1a29bc6311209b7ea82e92f4f8c9143a6b6da86c1814058053"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/CHANGELOG.md",
+      "sha256": "4ede091062752a1ecfd6b1991331ada96ddea2c3dba3dedbd30fdd85aed07ecc"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/review-cr-r16.txt",
+      "sha256": "6ca4fbb25faffa44b90135bb7994c6b928ec7f436bfeb93afeb13059ae101280"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/owner-decision-r17.json",
+      "sha256": "c79685adfec3ebe23a309229195a5ff2695401dd07926524e5a37d282cf4591b"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "RemedyAR17CodeReview",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/spec.md"
+       ]
       },
-      "packet": {
-        "role": "code-reviewer",
-        "reviewerId": "code-reviewer",
-        "candidateId": "binding-reinstatement-spec-r17",
-        "revision": "r17",
-        "invocationId": "2333b74d-e8dc-4738-baca-dcfe3d7866d8",
-        "authorIds": [
-          "planner"
-        ],
-        "inputs": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/spec.md",
-            "sha256": "97a416df9df4d1913292555ac8fe9636ecbea06d4524c6f6d01dce4b61d8bb40"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/storage/reconcile.go",
-            "sha256": "31bd45e827f0d99fb3c23cc10ead6470c0c57ded0cd9450b6fd7707fd0b38194"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/storage/reconcile_test.go",
-            "sha256": "385bdb885037ad5b6de57c752c384b5ef5008a61cf772402e459806c32a0aae0"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/reload.go",
-            "sha256": "313a30b017bb1f5f120d8ed7b6b43a3c93b81e20a7b7e1ff3f75793d87a11a5d"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/durable_test.go",
-            "sha256": "7d93ef7b460a110ef33d864da24d06641dcb735c418a441eaa8566e95c505825"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
-            "sha256": "fb3860c121846f2c0c0f9e0c8395f6bedd61f4ba9ca894754ad5b460832f215c"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
-            "sha256": "99cf687373c0c6251aa64361f9f5c9c8e7ab07bd9b38497a6cb510c64a0dfde0"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/docs/logging-contract.md",
-            "sha256": "df8b3a6a0f3cd9606dd3dc23a51197163bbc78f2338d09331a770f9ff377f1dc"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/logging_contract_test.go",
-            "sha256": "55d8398fa1401e1a29bc6311209b7ea82e92f4f8c9143a6b6da86c1814058053"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/CHANGELOG.md",
-            "sha256": "4ede091062752a1ecfd6b1991331ada96ddea2c3dba3dedbd30fdd85aed07ecc"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/review-cr-r16.txt",
-            "sha256": "6ca4fbb25faffa44b90135bb7994c6b928ec7f436bfeb93afeb13059ae101280"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/owner-decision-r17.json",
-            "sha256": "c79685adfec3ebe23a309229195a5ff2695401dd07926524e5a37d282cf4591b"
-          }
-        ],
-        "dispatches": [
-          {
-            "name": "RemedyAR17CodeReview",
-            "taskId": "CR1",
-            "agent": "code-reviewer",
-            "effects": {
-              "kind": "read",
-              "paths": [
-                "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/spec.md"
-              ]
-            },
-            "targetCandidateId": "binding-reinstatement-spec-r17",
-            "targetRevision": "r17",
-            "reviewerId": "code-reviewer",
-            "taskSha256": "2685a3f2d6bc2aa155f425e71902114c5e60207bbf908e1dc24a3df1f5387393",
-            "instructionsSha256": "2685a3f2d6bc2aa155f425e71902114c5e60207bbf908e1dc24a3df1f5387393",
-            "requestSha256": "293a2c1bc36a1073363710d00e99b842d7422f16f5509bba3d6d5798d9179b98"
-          },
-          {
-            "name": "RemedyAR17Critique",
-            "taskId": "CT1",
-            "agent": "critic",
-            "effects": {
-              "kind": "read",
-              "paths": [
-                "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/spec.md"
-              ]
-            },
-            "targetCandidateId": "binding-reinstatement-spec-r17",
-            "targetRevision": "r17",
-            "reviewerId": "critic",
-            "taskSha256": "0fe391c5d66b8c5d8d35c17f5e14acf5c65f1339e3c3fc3f8f21d4aec392e97e",
-            "instructionsSha256": "0fe391c5d66b8c5d8d35c17f5e14acf5c65f1339e3c3fc3f8f21d4aec392e97e",
-            "requestSha256": "cb977d24f332bcafe25b003095f4e236b225a42ea008d1c9a6b058c5aa05f545"
-          }
-        ],
-        "output": "## Code Review Summary\n\nMode: specification (implementation-readiness); pass: initial for r17 (content-identical r16 rebind). Candidate `.omp/artifacts/binding-reinstatement/spec.md`, r17, HEAD `fa832293`, read-only review; no hash recomputation or test execution available.\n\n**Files Reviewed:** 22\n**Total Issues:** 4 (all LOW, carried from round 16)\n\n### By Severity\n- CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 4\n\n### Verified (W09E)\n- **Anchors:** reconcile.go :13, :35-40, :46-50, :80-99, :111-149, :164-167; snapshot.go :102, :179-190, :225, :313-315, :330-336; snapshot_v1.go :31,:34, :97-130, :135-153; reload.go build sites :486/:509, :536-552, :584-588, :601-604, :674, :718-750, :791-796, :805-817; loop.go :157-160; serve.go :276-283; startup_failure.go :28, :108-117; log.go :15,:20, :176-179, :282-355; docs :76, :549, :562-563. All say what the spec claims (stale ranges below).\n- **R9→AC22-26→T5:** falsifiable; ADR2 is retirement/config-state based, not fingerprint-diff; equal-fp incident shape pinned in AC22 and AC24, distinguishing the wrong implementation. Each AC names a test and exact command; AC23 is correctly a preservation guard.\n- **Lifecycle:** one emission site, inside `commitMu` after `accept`/`published`; per-server; no double-emit (post-commit base is non-retired); refresh cannot reinstate (candidate == published config; fresh-client refusal reload.go:584-588), so the retained `in.mode != buildRefresh` condition is inert.\n- **Purge:** retired bindings structurally cannot carry tools/embeddings/health rows (Validate:313-315, :334); startup restore refuses retired (:817); prompt purge in both modes (ADR9a) with fail-closed pre-snapshot persist (ADR9b); residue/uncertainty classes match real `Store.Save` (:288-306).\n- **Authority:** T5's 9 paths equal the owner delta write set; no missing write path; the r17 rebind decision exists (`owner-decision-r17.json`).\n- **Sentinel:** only reconcile.go:13,:81 and reconcile_test.go:187-188 (both granted); no doc refs.\n- **§8 rollback:** no schema/JSON change; the non-retired candidate validates under the old reader; pre-rename failure resumes the original refusal.\n\n### Issues\n[LOW][verifiability] CR17-1 (retained)\nAnchor: spec.md:88-89 — \"ELEVEN deliverables: NINE behavioral-RED\" but 12 tests/10 RED are listed. Fix: \"TWELVE: TEN RED + TWO guards\".\n\n[LOW][anchor-accuracy] CR17-2 (retained)\nAnchor: internal/storage/store.go — cited `Load :193-211` is :199-217; `Save :213-238` is :219-245. Publish anchors are exact. Fix: correct ranges.\n\n[LOW][verifiability] CR17-3 (retained)\nAnchor: spec.md:76 / durable_test.go:1 — AC25(b) asserts unexported `pendingReinstatement` is empty from `package service_test`; \"exactly one rejection signal\" is undefined. Fix: assert successful restart + zero `binding_reinstated` records; define the signal as the returned admission error.\n\n[LOW][observability] CR17-4 (retained)\nAnchor: spec.md:108 — \"repeated warn = tombstone re-created while configured\" is unreachable after the rewrite. Fix: describe it as a persisted-retired-binding signal after a failed/partial admission.\n\n### Open Questions\n- ADR8 retains `in.mode != buildRefresh` while T5 says \"NO refresh-mode guard\" (spec.md:41 vs :88). Confirm these mean different things (emission condition vs the deleted ADR16 build-failure guard); behaviorally inert either way.\n- `CHANGELOG.md` is granted with no AC pinning its entry; §1/§10 still say \"r16\" while bound as r17. Editorial.\n\n### Positive Observations\nHonest two-class durability split matching the real save protocol; disclosed untestable not-survived branch rather than a faked fixture; explicit per-server and two-server emission oracles; fixture discipline (capturing Logger, explicit dependency overrides) closes the vacuous-oracle risk; unconfigured-tombstone semantics preserved and guarded.\n\n### Recommendation\nAPPROVE"
-      }
-    }
-  ]
+      "targetCandidateId": "binding-reinstatement-spec-r17",
+      "targetRevision": "r17",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "2685a3f2d6bc2aa155f425e71902114c5e60207bbf908e1dc24a3df1f5387393",
+      "instructionsSha256": "2685a3f2d6bc2aa155f425e71902114c5e60207bbf908e1dc24a3df1f5387393",
+      "requestSha256": "293a2c1bc36a1073363710d00e99b842d7422f16f5509bba3d6d5798d9179b98"
+     },
+     {
+      "name": "RemedyAR17Critique",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/binding-reinstatement/spec.md"
+       ]
+      },
+      "targetCandidateId": "binding-reinstatement-spec-r17",
+      "targetRevision": "r17",
+      "reviewerId": "critic",
+      "taskSha256": "0fe391c5d66b8c5d8d35c17f5e14acf5c65f1339e3c3fc3f8f21d4aec392e97e",
+      "instructionsSha256": "0fe391c5d66b8c5d8d35c17f5e14acf5c65f1339e3c3fc3f8f21d4aec392e97e",
+      "requestSha256": "cb977d24f332bcafe25b003095f4e236b225a42ea008d1c9a6b058c5aa05f545"
+     }
+    ],
+    "output": "## Code Review Summary\n\nMode: specification (implementation-readiness); pass: initial for r17 (content-identical r16 rebind). Candidate `.omp/artifacts/binding-reinstatement/spec.md`, r17, HEAD `fa832293`, read-only review; no hash recomputation or test execution available.\n\n**Files Reviewed:** 22\n**Total Issues:** 4 (all LOW, carried from round 16)\n\n### By Severity\n- CRITICAL 0 / HIGH 0 / MEDIUM 0 / LOW 4\n\n### Verified (W09E)\n- **Anchors:** reconcile.go :13, :35-40, :46-50, :80-99, :111-149, :164-167; snapshot.go :102, :179-190, :225, :313-315, :330-336; snapshot_v1.go :31,:34, :97-130, :135-153; reload.go build sites :486/:509, :536-552, :584-588, :601-604, :674, :718-750, :791-796, :805-817; loop.go :157-160; serve.go :276-283; startup_failure.go :28, :108-117; log.go :15,:20, :176-179, :282-355; docs :76, :549, :562-563. All say what the spec claims (stale ranges below).\n- **R9\u2192AC22-26\u2192T5:** falsifiable; ADR2 is retirement/config-state based, not fingerprint-diff; equal-fp incident shape pinned in AC22 and AC24, distinguishing the wrong implementation. Each AC names a test and exact command; AC23 is correctly a preservation guard.\n- **Lifecycle:** one emission site, inside `commitMu` after `accept`/`published`; per-server; no double-emit (post-commit base is non-retired); refresh cannot reinstate (candidate == published config; fresh-client refusal reload.go:584-588), so the retained `in.mode != buildRefresh` condition is inert.\n- **Purge:** retired bindings structurally cannot carry tools/embeddings/health rows (Validate:313-315, :334); startup restore refuses retired (:817); prompt purge in both modes (ADR9a) with fail-closed pre-snapshot persist (ADR9b); residue/uncertainty classes match real `Store.Save` (:288-306).\n- **Authority:** T5's 9 paths equal the owner delta write set; no missing write path; the r17 rebind decision exists (`owner-decision-r17.json`).\n- **Sentinel:** only reconcile.go:13,:81 and reconcile_test.go:187-188 (both granted); no doc refs.\n- **\u00a78 rollback:** no schema/JSON change; the non-retired candidate validates under the old reader; pre-rename failure resumes the original refusal.\n\n### Issues\n[LOW][verifiability] CR17-1 (retained)\nAnchor: spec.md:88-89 \u2014 \"ELEVEN deliverables: NINE behavioral-RED\" but 12 tests/10 RED are listed. Fix: \"TWELVE: TEN RED + TWO guards\".\n\n[LOW][anchor-accuracy] CR17-2 (retained)\nAnchor: internal/storage/store.go \u2014 cited `Load :193-211` is :199-217; `Save :213-238` is :219-245. Publish anchors are exact. Fix: correct ranges.\n\n[LOW][verifiability] CR17-3 (retained)\nAnchor: spec.md:76 / durable_test.go:1 \u2014 AC25(b) asserts unexported `pendingReinstatement` is empty from `package service_test`; \"exactly one rejection signal\" is undefined. Fix: assert successful restart + zero `binding_reinstated` records; define the signal as the returned admission error.\n\n[LOW][observability] CR17-4 (retained)\nAnchor: spec.md:108 \u2014 \"repeated warn = tombstone re-created while configured\" is unreachable after the rewrite. Fix: describe it as a persisted-retired-binding signal after a failed/partial admission.\n\n### Open Questions\n- ADR8 retains `in.mode != buildRefresh` while T5 says \"NO refresh-mode guard\" (spec.md:41 vs :88). Confirm these mean different things (emission condition vs the deleted ADR16 build-failure guard); behaviorally inert either way.\n- `CHANGELOG.md` is granted with no AC pinning its entry; \u00a71/\u00a710 still say \"r16\" while bound as r17. Editorial.\n\n### Positive Observations\nHonest two-class durability split matching the real save protocol; disclosed untestable not-survived branch rather than a faked fixture; explicit per-server and two-server emission oracles; fixture discipline (capturing Logger, explicit dependency overrides) closes the vacuous-oracle risk; unconfigured-tombstone semantics preserved and guarded.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "token-efficient-tool-responses-ticket06-spec-r5",
+   "revision": "r5",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r5-source-8fea61b8-20261128T134639Z.txt",
+    "sha256": "8fea61b8c033c69277434fb50befad8afe02b13ae0768e81b3f9f5ff5f956a62"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer",
+    "candidateId": "token-efficient-tool-responses-ticket06-spec-r5",
+    "revision": "r5",
+    "invocationId": "656f047a-ced3-4b28-960e-778a98723577",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/ticket06-spec-r5.md",
+      "sha256": "ff716bd670353eab39945c82fb2e9d92ba5993a17e03eef0d8d9887babd2cc3c"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/ticket06-spec-r4.md",
+      "sha256": "36c88453b287c3a2e9563a0a185281259094923931bc2c27855da7452f2aa015"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/issue-120.json",
+      "sha256": "5d0400534e7fa2ff4a1fc85129df0ac3ba8dd99dea5eb62651ea17bb1780b14a"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/refinement.md",
+      "sha256": "c1bf243c5ac3dcee7fe3e58ddc55689ba48b089fbb5ae7b9d6735668e6a0e668"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/intake-decisions.md",
+      "sha256": "e4e65a73bba6e1176fba58d183243dbb1ae37c2770c4dcbfe7bc8f203ee49e42"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r1-source-bcf4c2f5-20261128T130118Z.txt",
+      "sha256": "bcf4c2f52489feb786334e21127309970047e3a0b9b99baf827acf7b0142ef29"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r2-source-0e5a6d6e-20261128T131714Z.txt",
+      "sha256": "0e5a6d6e80bf4e0ab5a39dff24eaa008978adefd1cfa212d335940699eebf3cf"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r3-source-5ea9a4c4-20261128T133045Z.txt",
+      "sha256": "5ea9a4c486dc8e7cde86cc3cab7f410def3b5c250ec9a50857f55b99bb03615a"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r4-source-050ef05e-20261128T134002Z.txt",
+      "sha256": "050ef05eb6a2b543a6d4962a8616c979de06bc853b4af1f014195e3dff19539c"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/spec.md",
+      "sha256": "37dd21cee4cebdd8c5e4771741e05e594feb01292e43269ace89ee11d35ad686"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery.go",
+      "sha256": "4fe50822897d3a4c52ae86b6e8e4f8651d3793f84d03a11cb27fd073bc668cc3"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_handle.go",
+      "sha256": "f29b8eb42d9c93ad5db9034304e6f80755ebf29950754bc996cce322e89c28bf"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_measure.go",
+      "sha256": "5dc4864334833ae8916d496f65f0ccd4fe8503e84f085b2d6168ea72e13e8a86"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+      "sha256": "2df1e31b766b9385f7738d9f885e3df51ade1e618f8d38406c0e76ac420da67e"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/direct_execution.go",
+      "sha256": "1e3d259cbcf73fb83f6f87495ff8235f9c6bfffeb9d88daccf90e1b001555e92"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+      "sha256": "482b0f27c4354244477ba4b021aae38d776b7c9668625e0cf2293ee5e732177d"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound.go",
+      "sha256": "d6efe1cbdd7b9c6ca60dd3dfbd00f1d806793a60d1a8bfeeef2634d59f6cef8a"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_handle_test.go",
+      "sha256": "cba6b86e42d029cf61d3b0eb17a54fdedc9ae3ea6a8643d47956c86f32dd9019"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery_test.go",
+      "sha256": "0aa5094b0bbc60e41b7888715e953f98d0bc822f8fcfef143f91a9fd4aaaefa2"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_paging_integration_test.go",
+      "sha256": "737f9cd39f7a9216dfc4d7bcfea89c161e9b3b579542db00dcbc5623f15641e4"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/retrieve_result_test.go",
+      "sha256": "9a38eea69a9283627f89ca76d991c9c08fbd63e36d7ff1599767b2c6652c4ff6"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_measure_test.go",
+      "sha256": "939937384a7ebbf211d35d71c4d1805bdc51353209280ab64078a7d53800b196"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/field_projection_surface_test.go",
+      "sha256": "10652c5dd64afd99246d1d10e2b2b7838c8ed28bc0729c50f30489f43fd060d6"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/config/bounds.go",
+      "sha256": "1beca68aaa48d672b9500daff0d4266af9cf420f3e6df92dd719cb875a629dc2"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/config/validate_edge_test.go",
+      "sha256": "ef4f37d145c483b48c909e90f244a31039f1d2296191336cb5fab8d8a8af75d5"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/config/config.go",
+      "sha256": "95bdb74788151e9dc5aa8805eac6ccf2f0247d676b58dc533cf2703a9bd9e7ef"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/catalog/schema.go",
+      "sha256": "3375590ab43a7a5ee7197b6d262d40201dbdfe732c084858e7048fc6c1c2b68f"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+      "sha256": "75592d8c449ff64bda5dc30bf6fdfcdd116bc3cdfff43050be0e4d04e175f00b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
+      "sha256": "250965d49d3dca7e83259441a0c1d3b9e84017ecc2cf04677a96e1c1910a2400"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
+      "sha256": "342b4630920a9ca6a3d64a7ab134f6ec8d2ef25f0fbe1ec3aa5e1a5b60f6a4ee"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewTicket120SpecR5",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        ".scratch/token-efficient-tool-responses/ticket06-spec-r5.md"
+       ]
+      },
+      "targetCandidateId": "token-efficient-tool-responses-ticket06-spec-r5",
+      "targetRevision": "r5",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "6e4e9590924c5ff7d4b6443c75864ddbb21bc43fdbbe194c7c3c8086c1d5b782",
+      "instructionsSha256": "eedadd8c8bf4af50ba09ed804641a52a6cc5513a394b2fbcc32c8d26d866473b",
+      "requestSha256": "0b877b15a3d40f9322c6bcd92a92318cbe6ad339328ce7107aa7ed19950527bc"
+     },
+     {
+      "name": "CriticTicket120SpecR5",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        ".scratch/token-efficient-tool-responses/ticket06-spec-r5.md"
+       ]
+      },
+      "targetCandidateId": "token-efficient-tool-responses-ticket06-spec-r5",
+      "targetRevision": "r5",
+      "reviewerId": "critic",
+      "taskSha256": "fbb1edc64099951350f326a5e04fd415f276600a492c02401f3980aea1668b0b",
+      "instructionsSha256": "eedadd8c8bf4af50ba09ed804641a52a6cc5513a394b2fbcc32c8d26d866473b",
+      "requestSha256": "d16618d65ea8042c0679019bf19344daf748ab745f442f99ba7ab9adcb1afe63"
+     }
+    ],
+    "output": "## Code Review Summary\n\nMode: specification \u00b7 pass: repair (r5 repairs round seq 124: L5, L7). Candidate `.scratch/token-efficient-tool-responses/ticket06-spec-r5.md`, revision r5.\nFiles reviewed: the spec + anchors (`internal/service/bounded_delivery.go:44-53,495-503`, `result_handle.go:186-190,285-296`, `internal/observe/log.go:358`, `metrics.go:306,334`).\n\n### Closure\n- **L5 CLOSED (normative)**: assembly bullet (line 11) cites prior path `\u2026/ticket06-spec-r4.md` with r4's sha256 `36c88453\u2026`, matching r4's recorded sha. Residual history-bullet error: finding 1.\n- **L7 CLOSED**: every live citation (R11, \u00a73, \u00a76 preamble, T5 row, \u00a77, ledger M1 row) now says `bounded_delivery.go:53`; repo confirms :52 = `if store.logger != nil {`, :53 = the `logPagingEvent(..., \"result_paged\", \"call_tool\", ...)` call. Remaining `:52` mentions describe the defect only.\n- **Preserved**: F1, F2/L3, F4+H2, F5/AD9/AC16, F6\u2013F12, H1, L1, L2, L4, L6, M1 wording. R1\u2013R12 \u2194 AC1\u2013AC16 \u2194 T1\u2013T6 intact; no AD revised.\n\n### Issues\n**[1][MEDIUM][stale-citation] \u00a71 history misstates r4's cited prior path**\nFile: spec \u00a71 history bullet (line 10)\nConfidence: HIGH\nIssue: says r4's assembly bullet cited `ticket06-spec-r5.md`; r4 actually cited `ticket06-spec-r4.md` (r4.md:9, ledger L5 row line 228, r4 review). The stated pair (r5 path, r3 sha) fails L5's own \u00a71 oracle.\nFix: replace with `ticket06-spec-r4.md`.\n\n**[2][MEDIUM][stale-citation] `logPagingEvent` definition mislocated**\nFile: R11 (line 64), \u00a76 preamble (line 129), ledger M1 row (line 218)\nConfidence: HIGH\nIssue: claims the symbol is defined at `internal/observe/log.go`, \"outside T3's file grants\"; it is defined at `internal/service/bounded_delivery.go:501` \u2014 inside T3's and T5's own write paths (`observe/log.go:358` only holds the `result_paged` message case). M1's exemption remains sound on its \"pre-existing ticket-01 symbol\" ground, but its named evidence is false and \"outside T3's file grants\" is inverted. No behavioral consequence.\nFix: cite `internal/service/bounded_delivery.go:501` as pre-existing/in-grant, or drop the file claim.\n\nLate discovery: the r4 report claimed both exemption definitions verified; this session's read contradicts that for `logPagingEvent`. Why it was missed is unknown.\n\n### Positive Observations\n- L5's repair landed in the normative assembly bullet, and L7's landed at every live site including the T5 task row and M1 ledger row.\n- The delta is otherwise contract-neutral: no R/AC/T/AD, oracle or task-grant change beyond citations.\n\n### Review Limits\nRead-only: no hash recomputation of r1\u2013r4, no `verify-revision`/`spec-lint`, so the \"unchanged section hashes computed by the coordinator\" claim is unverified; no build/test run. Milestone authorization for the ticket-01 R1/AC1 carve-out is absent from this packet (admission prerequisite, not a finding).\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "token-efficient-tool-responses-ticket06-spec-r7",
+   "revision": "r7",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r7-source-9229c47c-20261128T140749Z.txt",
+    "sha256": "9229c47c308093373390a0817921e275122cf33e89fe5eb2d547942a51e0565f"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer",
+    "candidateId": "token-efficient-tool-responses-ticket06-spec-r7",
+    "revision": "r7",
+    "invocationId": "2e0a654e-0a9d-497e-8f64-ebbf2c4b6fa3",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/ticket06-spec-r7.md",
+      "sha256": "29f28e399596bb79fd2064c12820f6e8db89b3af27f8ce17f58ee0dcbb2cc782"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/ticket06-spec-r6.md",
+      "sha256": "5ed12e17a78a161624cab03dc6dbf078d030f74f7813463a503799c03a10d854"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/issue-120.json",
+      "sha256": "5d0400534e7fa2ff4a1fc85129df0ac3ba8dd99dea5eb62651ea17bb1780b14a"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/refinement.md",
+      "sha256": "c1bf243c5ac3dcee7fe3e58ddc55689ba48b089fbb5ae7b9d6735668e6a0e668"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/intake-decisions.md",
+      "sha256": "e4e65a73bba6e1176fba58d183243dbb1ae37c2770c4dcbfe7bc8f203ee49e42"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r5-source-8fea61b8-20261128T134639Z.txt",
+      "sha256": "8fea61b8c033c69277434fb50befad8afe02b13ae0768e81b3f9f5ff5f956a62"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-ct-r5-source-08c6f6f3-20261128T135126Z.txt",
+      "sha256": "08c6f6f39386adeaff338de5d24239d56571b58ebe737dcc7def66c59a88e1f6"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r6-source-0ecfe266-20261128T140204Z.txt",
+      "sha256": "0ecfe2660dbe89ca8ba32f72335e825d0ae3500fe221a3dad13f9a93698fcb02"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/spec.md",
+      "sha256": "37dd21cee4cebdd8c5e4771741e05e594feb01292e43269ace89ee11d35ad686"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery.go",
+      "sha256": "4fe50822897d3a4c52ae86b6e8e4f8651d3793f84d03a11cb27fd073bc668cc3"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_handle.go",
+      "sha256": "f29b8eb42d9c93ad5db9034304e6f80755ebf29950754bc996cce322e89c28bf"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_measure.go",
+      "sha256": "5dc4864334833ae8916d496f65f0ccd4fe8503e84f085b2d6168ea72e13e8a86"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+      "sha256": "2df1e31b766b9385f7738d9f885e3df51ade1e618f8d38406c0e76ac420da67e"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/direct_execution.go",
+      "sha256": "1e3d259cbcf73fb83f6f87495ff8235f9c6bfffeb9d88daccf90e1b001555e92"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+      "sha256": "482b0f27c4354244477ba4b021aae38d776b7c9668625e0cf2293ee5e732177d"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound.go",
+      "sha256": "d6efe1cbdd7b9c6ca60dd3dfbd00f1d806793a60d1a8bfeeef2634d59f6cef8a"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_handle_test.go",
+      "sha256": "cba6b86e42d029cf61d3b0eb17a54fdedc9ae3ea6a8643d47956c86f32dd9019"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery_test.go",
+      "sha256": "0aa5094b0bbc60e41b7888715e953f98d0bc822f8fcfef143f91a9fd4aaaefa2"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_paging_integration_test.go",
+      "sha256": "737f9cd39f7a9216dfc4d7bcfea89c161e9b3b579542db00dcbc5623f15641e4"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/retrieve_result_test.go",
+      "sha256": "9a38eea69a9283627f89ca76d991c9c08fbd63e36d7ff1599767b2c6652c4ff6"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_measure_test.go",
+      "sha256": "939937384a7ebbf211d35d71c4d1805bdc51353209280ab64078a7d53800b196"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/field_projection_surface_test.go",
+      "sha256": "10652c5dd64afd99246d1d10e2b2b7838c8ed28bc0729c50f30489f43fd060d6"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/config/bounds.go",
+      "sha256": "1beca68aaa48d672b9500daff0d4266af9cf420f3e6df92dd719cb875a629dc2"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/config/validate_edge_test.go",
+      "sha256": "ef4f37d145c483b48c909e90f244a31039f1d2296191336cb5fab8d8a8af75d5"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/config/config.go",
+      "sha256": "95bdb74788151e9dc5aa8805eac6ccf2f0247d676b58dc533cf2703a9bd9e7ef"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/catalog/schema.go",
+      "sha256": "3375590ab43a7a5ee7197b6d262d40201dbdfe732c084858e7048fc6c1c2b68f"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+      "sha256": "75592d8c449ff64bda5dc30bf6fdfcdd116bc3cdfff43050be0e4d04e175f00b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
+      "sha256": "250965d49d3dca7e83259441a0c1d3b9e84017ecc2cf04677a96e1c1910a2400"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
+      "sha256": "342b4630920a9ca6a3d64a7ab134f6ec8d2ef25f0fbe1ec3aa5e1a5b60f6a4ee"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewTicket120SpecR7",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        ".scratch/token-efficient-tool-responses/ticket06-spec-r7.md"
+       ]
+      },
+      "targetCandidateId": "token-efficient-tool-responses-ticket06-spec-r7",
+      "targetRevision": "r7",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "85970985e3543d3bfd695b02f176e1dbbec1710a269f9f99a2327d907ead4e3b",
+      "instructionsSha256": "528031f3bbaaada5b0acc0a01ade11c6556b61607c07562f6338c913f7f78f38",
+      "requestSha256": "339a78143db636d4b0e540be6a6ef24edd18a42f7e2cd32d92b1500d0983228b"
+     },
+     {
+      "name": "CriticTicket120SpecR7",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        ".scratch/token-efficient-tool-responses/ticket06-spec-r7.md"
+       ]
+      },
+      "targetCandidateId": "token-efficient-tool-responses-ticket06-spec-r7",
+      "targetRevision": "r7",
+      "reviewerId": "critic",
+      "taskSha256": "acf5f4b6e9bd4db63eea80c936a9c693028985fde27d28a2553334ea82ed5739",
+      "instructionsSha256": "528031f3bbaaada5b0acc0a01ade11c6556b61607c07562f6338c913f7f78f38",
+      "requestSha256": "7b5cbc8f8bb4d887099bf4da40d59d01843b89fa93eccf64315cad8fec8e4829"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Mode:** Specification \u00b7 **Pass:** Repair (r7) \u00b7 **Subject:** `.scratch/token-efficient-tool-responses/ticket06-spec-r7.md`, r7, candidate `token-efficient-tool-responses-ticket06-spec-r7`\n**Files Reviewed:** 2 (candidate r7; `ticket06-spec-r6.md` line 12 for M4 verification)\n**Total Issues:** 1 (new, LOW) \u2014 no new HIGH/MEDIUM\n\n### By Severity\n- CRITICAL 0 \u00b7 HIGH 0 \u00b7 MEDIUM 0 \u00b7 LOW 1\n\n### Supplied-finding dispositions (independently verified)\n\n| ID | Status | Evidence |\n|---|---|---|\n| M4 | **CLOSED** (finding text itself inaccurate \u2014 see N1) | \u00a71 \"Assembly (r7)\" pairs prior path `ticket06-spec-r6.md` with `5ed12e17\u2026` = r6's sha; \u00a71 \"Assembly (r6)\" pairs `ticket06-spec-r5.md` with `ff716bd6\u2026` = r5's sha. Matches ledger:256 oracle (r5\u2194r5, r6\u2194r6) and r6:12 (confirmed the r6 defect was own-path `ticket06-spec-r6.md` + r5 sha). |\n| M5 | **CLOSED** | T6 `Files:` (spec:141) now grants `internal/service/result_paging_integration_test.go` with the sole-oracle restriction and T4\u2192T6 serialization; matches AC14's oracle `TestReadmeDuplicateReuseDocumented` and T6's Deliverable. Envelope write path already listed the file. |\n| L8 | **CLOSED** | Ledger C1 oracle (spec:241) now uses unescaped RE2 alternation `-run 'TestDuplicateChangedResultDeliversFresh|TestDuplicateEpochBumpIsolation'`; selects all four `\u2026Store`/`\u2026Harness` legs. Remaining `\\|` occurrences are quotations of the r6 defect only (spec:11, :253, :241). |\n| L9 | **CLOSED** | T3 Validation (spec:138) appends `|TestSessionlessPublisher`; T3 Deliverable names `TestSessionlessPublisherNoDuplicateReuse`; AC11's session-less oracle is T3-owned \u2014 the task's validation now executes every oracle it names. |\n\n**Prior closures held:** C1 (package-unique `\u2026Store`/`\u2026Harness` names; no collision among the 21 oracle names across the two `package service` files; T4 still barred from `result_handle_test.go`), C2 (\u00a74/T1 pointer-receiver `(*resultInvocationIdentity) key()`, AC7 memoization leg), C3 (`logPagingEvent` defined `bounded_delivery.go:501`, exemption reasoned by symbol provenance not grant location), L5/L7 (all `bounded_delivery.go:52` hits are defect quotations; every live citation is `:53`), M1/H1/H2/L1\u2013L4, F1\u2013F12. R1\u2013R12 \u2194 AC1\u2013AC16 \u2194 T1\u2013T6 complete; no new R/AC/T/AD ids; ticket-01 anchors (R16/AC19/AC23/AC28) intact. Assembly `verify-revision`/`spec-lint` remain coordinator-owned and reported unrun \u2014 a stated limit, not a defect.\n\n### Issues\n**[LOW][stale-citation] N1 \u2014 \u00a71 r7 status bullet misnames the M4 paired path as r7's own**\nFile: `.scratch/token-efficient-tool-responses/ticket06-spec-r7.md:11`\nID: N1 (new; same class as C3/L5, different clause)\nConfidence: HIGH\nIssue: The r7 repair bullet says M4 found \"prior path `ticket06-spec-r7.md`, its own path, with r5's sha256 `ff716bd6\u2026`\". The r6 assembly bullet actually cited `ticket06-spec-r6.md` (verified at `ticket06-spec-r6.md:12`), and ledger:251 and ledger:256 both record `ticket06-spec-r6.md`. \u00a71 therefore contradicts its own ledger on the revision being narrated \u2014 within the very section the L5/M4 path\u2194sha oracle governs. No contract, grant, AC or oracle consequence.\nFix: change `ticket06-spec-r7.md` \u2192 `ticket06-spec-r6.md` in the M4 parenthetical (spec:11).\n\n### Open Questions\nNone.\n\n### Positive Observations\n- The four repairs are surgical and text-only; no section drifts outside the declared r7 changed set (status/tasks/critic/ledger), matching the delta claims.\n- L8's disposition correctly diagnoses root cause (`\\|` is a literal pipe in RE2, exit 0 with zero tests) rather than merely swapping the string, and threads the fix through \u00a79's verification target.\n- M5 resolves the grant by declaring the shared-file write and its serialization order instead of loosening T4's prohibition.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "token-efficient-tool-responses-ticket06-spec-r7b",
+   "revision": "r7",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r7b-source-9583a0c1-20261128T141430Z.txt",
+    "sha256": "9583a0c159bb3fb5e80e2bf3635e3a568c92e2cb33c9f83b89c8c7080b756a17"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer",
+    "candidateId": "token-efficient-tool-responses-ticket06-spec-r7b",
+    "revision": "r7",
+    "invocationId": "59226179-ba60-4825-8602-0d078dc2fa44",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/ticket06-spec-r7.md",
+      "sha256": "29f28e399596bb79fd2064c12820f6e8db89b3af27f8ce17f58ee0dcbb2cc782"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/ticket06-spec-r6.md",
+      "sha256": "5ed12e17a78a161624cab03dc6dbf078d030f74f7813463a503799c03a10d854"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/README.md",
+      "sha256": "43c3bb77ca7aae3244c08f9bd087a0078f797fc059f9cd6e0863d9a3ce10fcb5"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/issue-120.json",
+      "sha256": "5d0400534e7fa2ff4a1fc85129df0ac3ba8dd99dea5eb62651ea17bb1780b14a"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/refinement.md",
+      "sha256": "c1bf243c5ac3dcee7fe3e58ddc55689ba48b089fbb5ae7b9d6735668e6a0e668"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/intake-decisions.md",
+      "sha256": "e4e65a73bba6e1176fba58d183243dbb1ae37c2770c4dcbfe7bc8f203ee49e42"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r5-source-8fea61b8-20261128T134639Z.txt",
+      "sha256": "8fea61b8c033c69277434fb50befad8afe02b13ae0768e81b3f9f5ff5f956a62"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-ct-r5-source-08c6f6f3-20261128T135126Z.txt",
+      "sha256": "08c6f6f39386adeaff338de5d24239d56571b58ebe737dcc7def66c59a88e1f6"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r6-source-0ecfe266-20261128T140204Z.txt",
+      "sha256": "0ecfe2660dbe89ca8ba32f72335e825d0ae3500fe221a3dad13f9a93698fcb02"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/token-eff06/review-cr-r7-source-9229c47c-20261128T140749Z.txt",
+      "sha256": "9229c47c308093373390a0817921e275122cf33e89fe5eb2d547942a51e0565f"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/token-efficient-tool-responses/spec.md",
+      "sha256": "37dd21cee4cebdd8c5e4771741e05e594feb01292e43269ace89ee11d35ad686"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery.go",
+      "sha256": "4fe50822897d3a4c52ae86b6e8e4f8651d3793f84d03a11cb27fd073bc668cc3"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_handle.go",
+      "sha256": "f29b8eb42d9c93ad5db9034304e6f80755ebf29950754bc996cce322e89c28bf"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_measure.go",
+      "sha256": "5dc4864334833ae8916d496f65f0ccd4fe8503e84f085b2d6168ea72e13e8a86"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+      "sha256": "2df1e31b766b9385f7738d9f885e3df51ade1e618f8d38406c0e76ac420da67e"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/direct_execution.go",
+      "sha256": "1e3d259cbcf73fb83f6f87495ff8235f9c6bfffeb9d88daccf90e1b001555e92"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+      "sha256": "482b0f27c4354244477ba4b021aae38d776b7c9668625e0cf2293ee5e732177d"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound.go",
+      "sha256": "d6efe1cbdd7b9c6ca60dd3dfbd00f1d806793a60d1a8bfeeef2634d59f6cef8a"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_handle_test.go",
+      "sha256": "cba6b86e42d029cf61d3b0eb17a54fdedc9ae3ea6a8643d47956c86f32dd9019"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/bounded_delivery_test.go",
+      "sha256": "0aa5094b0bbc60e41b7888715e953f98d0bc822f8fcfef143f91a9fd4aaaefa2"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_paging_integration_test.go",
+      "sha256": "737f9cd39f7a9216dfc4d7bcfea89c161e9b3b579542db00dcbc5623f15641e4"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/retrieve_result_test.go",
+      "sha256": "9a38eea69a9283627f89ca76d991c9c08fbd63e36d7ff1599767b2c6652c4ff6"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/result_measure_test.go",
+      "sha256": "939937384a7ebbf211d35d71c4d1805bdc51353209280ab64078a7d53800b196"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/service/field_projection_surface_test.go",
+      "sha256": "10652c5dd64afd99246d1d10e2b2b7838c8ed28bc0729c50f30489f43fd060d6"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/config/bounds.go",
+      "sha256": "1beca68aaa48d672b9500daff0d4266af9cf420f3e6df92dd719cb875a629dc2"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/config/validate_edge_test.go",
+      "sha256": "ef4f37d145c483b48c909e90f244a31039f1d2296191336cb5fab8d8a8af75d5"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/config/config.go",
+      "sha256": "95bdb74788151e9dc5aa8805eac6ccf2f0247d676b58dc533cf2703a9bd9e7ef"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/catalog/schema.go",
+      "sha256": "3375590ab43a7a5ee7197b6d262d40201dbdfe732c084858e7048fc6c1c2b68f"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+      "sha256": "75592d8c449ff64bda5dc30bf6fdfcdd116bc3cdfff43050be0e4d04e175f00b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
+      "sha256": "250965d49d3dca7e83259441a0c1d3b9e84017ecc2cf04677a96e1c1910a2400"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
+      "sha256": "342b4630920a9ca6a3d64a7ab134f6ec8d2ef25f0fbe1ec3aa5e1a5b60f6a4ee"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewTicket120SpecR7b",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        ".scratch/token-efficient-tool-responses/ticket06-spec-r7.md"
+       ]
+      },
+      "targetCandidateId": "token-efficient-tool-responses-ticket06-spec-r7b",
+      "targetRevision": "r7",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "73b93f193fd795d014b7ecfb793baf805be5aa2647c7eccf819b45e53d79a09b",
+      "instructionsSha256": "de59857ddc8521c53adfca6e8bc3a70f0ce1e91d3cc2d8fbe6bd84b3ee126e17",
+      "requestSha256": "b1130a29c3813408db843a2530030e3a7daa3661045daf60cac1f4257c8dcd91"
+     },
+     {
+      "name": "CriticTicket120SpecR7b",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        ".scratch/token-efficient-tool-responses/ticket06-spec-r7.md"
+       ]
+      },
+      "targetCandidateId": "token-efficient-tool-responses-ticket06-spec-r7b",
+      "targetRevision": "r7",
+      "reviewerId": "critic",
+      "taskSha256": "a994651da9ae6f833c097ace21742abaffae9e240dabe9bb468e291572ad0e71",
+      "instructionsSha256": "de59857ddc8521c53adfca6e8bc3a70f0ce1e91d3cc2d8fbe6bd84b3ee126e17",
+      "requestSha256": "6b468248fa7a32806fe6d85b9320c5dc536fb923062024215fe1dd36c1f57df0"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode / pass:** Specification, repair pass \u2014 r7 repairs round seq 126 findings M4, M5, L8, L9.\n**Candidate:** `.scratch/token-efficient-tool-responses/ticket06-spec-r7.md` (271 lines), candidate id `\u2026-r7b`.\n**Inputs inspected:** the r7 spec; r6 and r5 revisions; `finding-ledger.md`; live anchors in `internal/service/bounded_delivery.go`, `result_handle.go`, `tools.go`, `direct_execution.go`, `internal/observe/metrics.go`, `internal/config/bounds.go`.\n**Review limit:** no shell \u2014 I could not re-hash the candidate (29f28e39\u2026) or the cited prior files, and ran no tests. Sha claims are checked for internal consistency only.\n\n**Total issues:** 3 (all LOW; none blocking). CRITICAL 0 \u00b7 HIGH 0 \u00b7 MEDIUM 0 \u00b7 LOW 3.\n\n### Closure assessment (supplied findings)\n\n- **M4 \u2014 CLOSED.** \u00a71 now carries two correctly labelled bullets: \u201cAssembly (r6)\u201d pairs prior path `ticket06-spec-r5.md` with r5's `ff716bd6\u2026`; \u201cAssembly (r7)\u201d pairs `ticket06-spec-r6.md` with r6's `5ed12e17\u2026`. These match the \u00a71 history shas, r5/r6 exist in `.scratch`, and r6's own bullet (r6:12) shows the defect that was repaired. Every \u00a71 pairing (r4\u2190r3, r5\u2190r4, r6\u2190r5, r7\u2190r6) is consistent.\n- **M5 \u2014 CLOSED.** T6 `Files:` now grants `internal/service/result_paging_integration_test.go` with the \u201cONLY `TestReadmeDuplicateReuseDocumented`\u201d restriction, and its Deliverable names that file; the envelope already lists it in write paths; T4\u2192T6 ordering serializes writes; AC14's oracle names T6. Location is also correct by precedent \u2014 `TestReadmeInventoryAndPromise` already lives in that file (`:18`).\n- **L8 \u2014 CLOSED.** The ledger C1 oracle now reads `-run 'TestDuplicateChangedResultDeliversFresh|TestDuplicateEpochBumpIsolation'` (unescaped), whose prefix semantics select all four `\u2026Store`/`\u2026Harness` legs. No escaped `\\|` remains in any executable command (only descriptive mentions of the r6 defect).\n- **L9 \u2014 CLOSED.** T3's validation filter now ends `|TestSessionlessPublisher`, matching its own deliverable `TestSessionlessPublisherNoDuplicateReuse` and AC11's session-less leg.\n- **Prior closures intact.** F1 (AD5/AC1 degradation), F2 (R8/AD3/AC8 pinned predicate), F3 (compile-closure + package-unique names), F4 (sweep-free lookup), F5 (AD9/AC16), F6\u2013F12 (renamed store legs, AC15, AD1 order, `call_tool` literal, `total_bytes`, six themes, F12 fixture) all stand; the r7 delta is confined to status/tasks/critic/ledger, so \u00a72\u2013\u00a75/\u00a77/\u00a78 are untouched as claimed.\n- **Mappings/grants.** R1\u2013R12 \u2192 AC1\u2013AC16 all covered with named oracles; T1\u2013T6 grants cover every named deliverable (T5's `TestReuseMetricsAndLogEvent` has `bounded_delivery_test.go`); H1 (no new observe symbol in `commitWithIdentity`; `RecordResultsPaged` at result_handle.go:188 / metrics.go:334) and H2 (pointer-receiver memoized `key()`, honest sweep restatement) verified against live code.\n\n### Issues\n\n[LOW][stale-citation] `request_id` anchor points at the wrong lines\nFile: ticket06-spec-r7.md:64 (R7), :82 (\u00a74 golden-oracle bullet)\nID: L10 (new)\nConfidence: HIGH\nIssue: Both cite `internal/service/tools.go:1078-1084` for the fresh `request_id`; the construct is at `internal/service/tools.go:1076` (`\"request_id\": newRequestID(),`). The cited range holds the encode/log block.\nFix: change both citations to `internal/service/tools.go:1076`.\n\n[LOW][stale-citation] \u00a73 evidence ranges do not contain the cited constructs\nFile: ticket06-spec-r7.md:22\nID: L11 (new)\nConfidence: HIGH\nIssue: `deliverBoundedResult` is declared at `bounded_delivery.go:20` and its \u2264-ceiling pass-through is `:30-31`, both outside the cited `:36-57`; `boundedResultPrefix` is declared at `:214`, not `:190`. (`:53`, `:336-353`, `:425` are correct.)\nFix: cite `:20-58` and `:214-243`.\n\n[LOW][stale-citation] `lookup` sweep citation names `sweepLocked`'s body, not the call site\nFile: ticket06-spec-r7.md:23 (\u00a73), :47 (AD6), :66 (R9)\nID: L12 (new)\nConfidence: HIGH\nIssue: `lookup` is at `result_handle.go:193` and calls `sweepLocked(now)` at `:204`; `:377-395` is the `sweepLocked` body. The substantive claim (retrieval sweeps) is true, so the H2 accepted-cost contract is unaffected \u2014 only the anchor is imprecise.\nFix: cite `result_handle.go:204` for the call, keeping `:377-395` for the implementation.\n\n### Open Questions (low-confidence, non-blocking)\nConcurrent identical misses in one session both reach `commitWithIdentity`, so `state.identities[digest]` is last-writer-wins and the earlier entry stays live but identity-unreachable. No R/AC is violated and the 16-entry cap bounds the cost, but \u00a74/\u00a79 do not walk this schedule. Confidence: MEDIUM that it is intentional; suggest one sentence in \u00a74 stating the overwrite is benign.\n\n### Positive Observations\n- M4's repair correctly distinguishes \u201cprior linkage\u201d from \u201cown revision\u201d, ending the L5 own-path/prior-sha recurrence pattern and adding an explicit per-revision pairing target for the round-7 reviewer.\n- M5's grant fix matches existing repository placement rather than inventing a new test file.\n- Both `-run` repairs state the failure mode they prevent (zero-test exit 0), making the oracles re-checkable.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "ticket-170-delivered-r3",
+   "revision": "r3",
+   "source": {
+    "path": ".omp/artifacts/ticket-170/review-r3-observation.md",
+    "sha256": "84330c2f752a3e2dee42a6d0d68796cb85b2e0eff615942e8925f7baf7a25b20"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "Ticket170Review3",
+    "candidateId": "ticket-170-delivered-r3",
+    "revision": "r3",
+    "invocationId": "2c25f21e-cabd-428f-b680-4ffa0e1ea60d",
+    "authorIds": [
+     "planner:Ticket170Spec",
+     "coordinator:repair"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket-170/spec-r1-mirror.md",
+      "sha256": "d45da7e4381da33bce75779cc6c3e4114c1fe3429acadb73305f7d5f3d5c93f2"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket-170/execution-gate.ts.copy",
+      "sha256": "8d7f662001d1410802c09be4723602f404855dee490c98b926972bc1d7ace1df"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/ticket-170/execution-gate.test.ts.copy",
+      "sha256": "3286fb74620a3d08ed467d88e38d13ecc7a3d4e459adecaa292c3cb8a49a2268"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "Ticket170Review3",
+      "agent": "code-reviewer",
+      "reviewerId": "Ticket170Review3",
+      "targetCandidateId": "ticket-170-delivered-r3",
+      "targetRevision": "r3",
+      "taskSha256": "9adbb033d694dde10b3795449e17fc23d6b4b2e9f48031f23bfc0354af6c83df",
+      "instructionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+     },
+     {
+      "name": "Ticket170Critic3",
+      "agent": "critic",
+      "reviewerId": "Ticket170Critic3",
+      "targetCandidateId": "ticket-170-delivered-r3",
+      "targetRevision": "r3",
+      "taskSha256": "4922f16895f4820f4f8850fae246f3650c8f66b9caf40082e902c60331c50f65",
+      "instructionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode:** implementation \u00b7 **Pass:** repair (round 3). Candidate `ticket-170-delivered-r3`; delivered SHA `4369b8b6765ac6db06581c30c51e5f5410b45cd5`.\n\n### Closure of round-2 findings\n- **F1 (MEDIUM) \u2014 CLOSED.** `callId` on all three events: `refused_no_child` (`:1278-1279`), `blocked_exit` (`:1857-1858`), `throwing_exit` (`:1870-1871`); catch emits inside the `activeMutators.delete` guard. AC7 field set complete.\n- **F2 (MEDIUM) \u2014 CLOSED.** Independently verified: the RED tree contains none of the four fix markers; the GREEN tree contains all four at the bound line numbers. Both trees carry the new test at line 885. RED 249/7 (new test fails at `:889`), GREEN 250/6; the other 6 failures are byte-identical in both logs.\n- **F3 (LOW) \u2014 CLOSED.** `releasedBlockedExit` logs `resolved?.code ?? denial?.code`; the retry path records `E_RETRY_NOT_AUTHORIZED`.\n- **F4 (LOW) \u2014 CLOSED.** `ticket-170.patch` hunks match the bound copies.\n\n### Re-checked items\n- **FIX-A completeness:** one local `releasedBlockedExit` funnels the generic-denial and retry-denial returns and post-`reserve` decide denials through `activeMutators.delete(invocation.token)`; the catch releases and logs; the allow return is untouched; pre-`decide` returns precede `reserve()`.\n- **FIX-B discriminator:** `refused === true` AND every scope `childId` empty AND a registry entry `id === owner` AND no entry `parentId === owner` (`:1273-1276`); `refused` is set only on `matchesCall` AND `isError` AND all-child-less (`:1381`). R4's two normative MUST-NOTs hold.\n- **Retention tests:** `:861-873` and `:875-883` both still assert `E_EFFECT_OUTSIDE_ENVELOPE`; GREEN confirms pass.\n- **New test is a genuine RED.**\n\n### Issues\n[MEDIUM][spec-conformance] Queued-but-unregistered child under a listed owner \u2014 accepted, disclosed residual (NOT blocking).\n[LOW][test-coverage] No log assertion for `blocked_exit` / `throwing_exit`; the new test asserts only `event` + `reason`.\n[LOW][artifact] `ticket-170.patch` header path anomaly; content fresh but `---`/`+++` prefixes disagreed with `diff --git`.\n\n### Positive Observations\n- Single `releasedBlockedExit` helper prevents divergence across the three blocking returns.\n- `denialCodes` lookup makes the logged code the actual returned code.\n- RED/GREEN regenerated from verifiably distinct trees with identical environment.\n\n### Recommendation\nAPPROVE\n"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r3",
+   "revision": "r3",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r3-raw.md",
+    "sha256": "b55fe5b671b6975718591ba72ee69049d236b0b1c5ec3fb38a396599fdd2581e"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r3",
+    "candidateId": "bridge-error-taxonomy-r3",
+    "revision": "r3",
+    "invocationId": "7a734400-332a-4105-94e1-116ca4e4fb07",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r3.md",
+      "sha256": "6f750671c99340a5686cfccde066d99e77dbb7e6a6144fba71ba3cc053b0450d"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r2-raw.md",
+      "sha256": "fbc708af1a7c2badf2b567b598db73707786d3e717eb70705f13da396e15e931"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode:** specification (pre-implementation). **Pass:** repair (r2\u2192r3).\n**Candidate:** `bridge-error-taxonomy-r3` @ r3, sha256 `6f750671\u20260450d`. Read-only; no test runs. Reviewed against the live tree (`internal/service/{tools,bounded_delivery,direct_execution,projection}.go`, `internal/catalog/{schema,validate}.go`).\n\n### Stage 1 \u2014 prior finding dispositions (verified against live source)\n\n| ID | Status | Evidence |\n|---|---|---|\n| CR-001 | **CLOSED** | `callTool`/`describeTool` sink sets reconcile with live grep; `:1015`/`:1071` confirmed to hold `binding`+`wire` in scope (`tools.go:1005-1078`); pinned by AC1/AC4. |\n| CR-002 | **CLOSED** | `:585`/`:589` use `requestedToolName`; `decodeStrict` = `DisallowUnknownFields` verified `tools.go:1367-1374`. |\n| CR-003 | **CLOSED** | R6 carries the S17 necessity+authority paragraph; \u00a71/\u00a75 declare AC9/AC10 bridge-side. |\n| CR-004 | **CLOSED** | Two predicates named; subset claim verified class-by-class (`effectiveWireName` `tools.go:1173-1195`, pattern `catalog/schema.go:19`); AC10 pins divergence. |\n| CR-005 | **CLOSED** | AD2 root\u2192`ok=false`; consistent with AD4/AC2(e)/AC3. |\n| CR-006 | **CLOSED** | \u00a77 Prometheus reason no longer self-contradictory. |\n| CR-007 | **CLOSED** | `rejectPinnedCall` def `:408`, callers `:304`,`:350`; `failureResult` `:1322-1327`. Verified. |\n| CR-008 | **CLOSED at root invariant** | Sinks `bounded_delivery.go:52/:119/:269` now attributed via a compiler-enforced param; callers `callTool:1131/1134/1136`, `direct_execution:88/91/93`, `describeTool:834` verified to hold target identity; carve-out accurately narrowed to `bounded_delivery.go:807` + `result_handle.go:489/:496` (handle-only); pinned by AC1's three delivery fixtures + AC4 + AC5. |\n| CR-009 | **CLOSED** | \u00a73 names `direct_execution.go:38/:43/:52`; sinks verified present. |\n\nAttributed set for R1/R3 is exactly complete over `call_tool`/`describe_tool`/`expose_tools`/`search_tools`/direct-execution/delivery. #178 AC1\u2013AC5 and #179 AC6\u2013AC8 are literally covered; nothing weakened.\n\n### Issues\n\n**[MEDIUM][documentation] `guardEmptyBoundedFrame` forwarding chain is unspecified, and the \"in-scope\" claim is inaccurate.**\nFile: `.scratch/bridge-error-taxonomy/spec-r3.md:114` (AD6 `:86`)\nID: CR-010. Confidence: MEDIUM.\nIssue: \u00a74 asserts the guard's three call sites (`bounded_delivery.go:303`,`:379`,`:462`) \"pass the in-scope attribution\". Those sites are inside `renderDuplicateReference`, `renderResultPreview` and `renderResultTerminal` \u2014 none has an `errorAttribution` in scope, and none receives one of the five functions \u00a74/AD6 enumerate. A literal reading of the enumeration \u00a74 calls \"complete for `internal/service`\" cannot compile. The consequence is bounded (the compiler forces propagation; AC1 still covers the sinks), so advisory.\nFix: add the three render helpers (and their `*WithSubstitutionLog` wrappers) to the \u00a74 edit list as gaining/forwarding the parameter, or state explicitly that compiler-forced propagation through them is expected.\n\n**[LOW][documentation] R1's \"only four-key remainder\" sentence over-generalizes.**\nFile: `.scratch/bridge-error-taxonomy/spec-r3.md:29`\nID: CR-011. Confidence: HIGH.\nIssue: \"the only four-key remainder is the handle-keyed pair\" literally conflicts with R1's own vacuous `search_tools`/`expose_tools` request-shape cases and R4(ii). Fix: scope the sentence to `call_tool`-reachable sinks.\n\n### Open Questions (low-confidence \u2014 surfaced, not blocking)\n[LOW] AD6 rationale (ii) says `contract` is empty at the affected call sites; true for `callTool`/`describeTool` (`emptyContract()`), but `direct_execution.go:88` passes `outputSchemaContract(...)`. Decision still sound; rationale imprecise (`spec-r3.md:86`).\n[MEDIUM] R6/AC9 authority remains owner-dependent; retained per the r3 coordinator ruling. If the owner's envelope is read narrowly, record the drop per CR-003's fallback.\n\n### Positive Observations\n- CR-008 closed at the root invariant, not the sentence: the compiler-enforced parameter plus AC1's `:52`/`:119`/`:269` fixtures make a silent four-key regression structurally visible.\n- Four-key carve-out now states the accurate bucket (`:807` + `result_handle.go`) and is regression-pinned by `retrieve_result_test.go:71`.\n- The delivery-caller attribution is closed-form: the two zero-attribution callers (`:696`,`:544`) genuinely lack a single target; `describeTool:834` is correctly attributed.\n\n### Recommendation\nAPPROVE",
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR3",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r3"
+     }
+    ]
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r4",
+   "revision": "r4",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r4-raw.md",
+    "sha256": "f491600696e94b642a0c4fc1a52bdc2d270081d4c9b2d92bfe6a5e32bba898c8"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r4",
+    "candidateId": "bridge-error-taxonomy-r4",
+    "revision": "r4",
+    "invocationId": "bb9fa21e-5997-41fd-a273-c43d27d12e73",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r4.md",
+      "sha256": "62db194a2414d1d2398f2642af8fe098a71f25ba1139f85ac7498be7500ab20b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r3-raw.md",
+      "sha256": "b55fe5b671b6975718591ba72ee69049d236b0b1c5ec3fb38a396599fdd2581e"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR4",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r4"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR4",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r4"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode:** specification (pre-implementation). **Pass:** repair (r3\u2192r4). Candidate `bridge-error-taxonomy-r4` @ r4; read-only, no runs.\n\n### Stage 1 \u2014 prior finding dispositions (verified against live tree)\n- **CR-001..CR-009 CLOSED.** Re-verified: sink `internal/service/tools.go:1331`; `:1015`/`:1071` hold `binding`+`wire` in scope, `:1015` literal `\"executed\"`; `:585`/`:589` lenient; `rejectPinnedCall` def `:408`, callers `:304`/`:350`; delivery sinks `bounded_delivery.go:52`,`:119`,`:269`; carve-out `:807` + `result_handle.go:489`,`:496`; `direct_execution.go:38`,`:43`,`:52`.\n- **CR-010 CLOSED.** `spec-r4.md:114` now enumerates the whole forwarding chain \u2014 `renderDuplicateReference :273`, `renderResultPreview :360`, `renderResultTerminal :451`, wrappers `:236`/`:242`, the direct `renderResultPreview` call at `:121`, guard calls `:303`/`:379`/`:462` \u2014 compiler-forced; AD6 `:86` corrected; the inaccurate \"in-scope\" wording is gone.\n- **CR-011 CLOSED.** `spec-r4.md:28` scopes the four-key remainder to \"among the `call_tool`-reachable sinks\".\n\n**Attributed set:** enumerated all `errorResult` sites in `internal/service` (tools.go 44, bounded_delivery.go 4, direct_execution.go 3, result_handle.go 2); the attributed set is exactly complete for R1/R3. Unattributed = `searchTools :509,:513,:516,:527,:532,:538`; `exposeTools` request-shape `:719,:723,:730,:734,:739,:742,:745,:777,:800,:812`; `failureResult :1325,:1327`; `:807`; `result_handle.go:489,:496` \u2014 all consistent with R1's vacuity rule and R4(ii).\n\n**Ticket mirroring:** #178 AC1\u2013AC5 \u2194 AC1\u2013AC5 (R1\u2013R4) literally covered; #179 AC1\u2013AC4 \u2194 AC6\u2013AC8 + AC10 (R5) covered; AC9/AC10 declared spec-only. Nothing weakened.\n\n### Issues\n\n**[LOW][documentation] AC1's delivery fixture (i) uses the pre-change signature.**\nFile: `.scratch/bridge-error-taxonomy/spec-r4.md:137`\nID: CR-012. Confidence: HIGH.\nIssue: fixture (i) `deliverBoundedResultWithIdentity(store,poisoned,owner,resolve,'',nil,contract,...)` omits the new `attribution errorAttribution` param that `\u00a74:114` inserts before `contract`, while fixture (ii) `guardEmptyBoundedFrame(&mcp.CallToolResult{}, attribution)` uses the post-change arity \u2014 the single AC cannot compile in one state.\nFix: write (i) with its attribution argument (or mark both fixtures post-T3).\n\n**[LOW][documentation] AD6 rationale (ii) overstates \"contract is empty\".**\nFile: `.scratch/bridge-error-taxonomy/spec-r4.md:86`\nID: CR-013. Confidence: HIGH.\nIssue: \"(they pass `emptyContract()`)\" is false for `internal/service/direct_execution.go:88`, which passes `outputSchemaContract(...)`; the rejection decision is unaffected.\nFix: scope it \u2014 empty for the `callTool`/`describeTool` deliveries, non-empty (raw-name) for direct execution.\n\n### Open Questions (low-confidence \u2014 surfaced, not blocking)\n[HIGH] R6/AC9 authority remains owner-dependent (retained per the coordinator ruling, `\u00a71`/`\u00a72 R6`); if the owner's envelope reads narrowly, record the drop per CR-003's fallback.\nFile: `.scratch/bridge-error-taxonomy/spec-r4.md:53`\n\n### Positive Observations\n- CR-010 repaired at the chain, not the sentence (all five render helpers + `:121` named, compile-enforced).\n- Attributed set reconciles exactly against the live `errorResult` inventory; four-key carve-out is accurate.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r6b",
+   "revision": "r6",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r6-raw.md",
+    "sha256": "08411e4ac2a4d7ac3f239e838ee644382df24cc741ab5397d1f5e73c4702b1eb"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r6b",
+    "candidateId": "bridge-error-taxonomy-r6b",
+    "revision": "r6",
+    "invocationId": "a492d88d-2546-4adc-9233-9825df1a368f",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r6.md",
+      "sha256": "4fdaa03766ef040d583526f31a7e306a70e371b8343cd37d6b221a38c5f87266"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r5-raw.md",
+      "sha256": "800fc79141e39d57ce4898cd32a8cbd6142da55e216bd98fc336a87040e23b76"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR6B",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r6b"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR6B",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r6b"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Mode:** specification (pre-implementation). **Pass:** repair (r5\u2192r6). Candidate `bridge-error-taxonomy-r6` @ r6; read-only, no runs. Ordered per W09E: spec compliance before quality.\n\n**Stage 1 \u2014 prior dispositions (re-verified against the live tree):**\n- **CR-001..CR-011 \u2014 CLOSED** (re-confirmed unaffected by r6). Sink `tools.go:1331-1341`; callTool `:903,:908,:917,:921,:927,:932,:946,:952,:958,:965,:1009,:1015,:1071`; describe `:585,:589,:596,:600,:605,:608,:612,:667,:673`; expose `:719,:723,:730,:734,:739,:742,:745,:750,:764,:777,:800,:812`; search `:509,:513,:516,:527,:532,:538`; `failureResult` `:1322,:1325,:1327`; `rejectPinnedCall` `:408,:410` callers `:304,:350`; delivery `bounded_delivery.go:52,:119,:269,:807`; `result_handle.go:489,:496`; `direct_execution.go:38,:43,:52`, deliveries `:88,:91,:93`; render chain `:236,:242,:259,:273,:303,:360,:379,:451,:462`; producers `tools.go:123,:785`, `projection.go:313` vs `:340`. **Attributed set is exactly complete** for R1/R3: attributed = every callTool/describe/expose per-entry/direct-execution delivery sink; unattributed = searchTools, expose request-shape, `failureResult`, and the two handle-keyed surfaces. Repo-wide grep found **no `errorResult` site outside `internal/service`**.\n- **CR-011 \u2014 CLOSED.** `spec-r6.md:28` now scopes the four-key remainder to *resolved-delivery sinks* and names the pair as `retrieve_result`/handle-keyed.\n- **CR-012 \u2014 CLOSED.** AC1 fixture (i) now passes `\u2026, nil, attribution, contract, \u2026`, which matches \u00a74's order (attribution immediately before `contract`); verified against live `deliverBoundedResultWithIdentity` signature (`bounded_delivery.go:49`).\n- **CR-013 \u2014 CLOSED** for its invariant (scoping + direct-execution note; `emptyContract()` confirmed at `:544,:696,:834,:1131,:1134,:1136`; direct execution passes `outputSchemaContract`). A **new LOW anchor defect** was introduced by this repair (CR-015).\n- **CR-014 \u2014 CLOSED.** `spec-r6.md:150` now uses two instances (`[\"a\"]`\u2192`/0`, `[1,5]`\u2192`/1`); each row's earlier indices are valid, so no schema/value contradicts another. Sound and satisfiable.\n- **\u00a79 ledger gap / `publicToolNamePattern` anchor \u2014 CLOSED** (`:114` verified; CR-012/013/014 rows present at `:232-234`; CR-011 row present).\n\n### Issues\n\n**[LOW][stale-citation] AD6's CR-013 note cites `tools.go:834` as a `callTool`/`describeTool` delivery.**\nFile: `.scratch/bridge-error-taxonomy/spec-r6.md:94` (and the \u00a79 CR-013 row, `:232`)\nID: CR-015 (new in r6). Confidence: HIGH.\nIssue: The r6 text scopes the `emptyContract()` claim to \"the affected `callTool`/`describeTool` delivery call sites (\u2026 `:1131`/`:1134`/`:1136` and `:834`)\". Live: `:1131/:1134/:1136` are callTool, but **`:834` is `exposeTools`' success delivery**; `describeTool`'s is `:696`. The rationale stays sound (all these pass `emptyContract()`), so this is anchor imprecision, not a contract error.\nFix: cite `:696` for describeTool; to enumerate all empty-contract deliveries, list searchTools `:544`, describeTool `:696`, exposeTools `:834`, callTool `:1131/:1134/:1136`.\n\n**[LOW][stale-citation] R1's success-path delivery anchors for `search_tools`/`expose_tools` are swapped.**\nFile: `.scratch/bridge-error-taxonomy/spec-r6.md:24` (expose bullet) and `:26` (search bullet); repeated in \u00a79 `:237`.\nID: CR-016 (late discovery; carried from \u2264r5, not flagged previously). Confidence: HIGH.\nIssue: R1 cites expose's success delivery as `:544` and search's as `:696`. Live mapping is searchTools success `:544`, describeTool success `:696`, exposeTools success `:834`. The substantive claim (these deliveries pass no attribution) is true for all three, so no R1/R3 coverage gap results; only the citations are wrong.\nFix: expose\u2192`:834`; search\u2192`:544`; \u00a79 \u00a7\"highest-risk\" item (3) to match.\n\n### Open Questions (low-confidence)\n[LOW][documentation] R1's `expose_tools` bullet enumerates request-shape failures but omits the `failureResult(err)` site at `tools.go:802` (four-key, correctly unattributed via the unchanged wrapper, \u00a74). File: `.scratch/bridge-error-taxonomy/spec-r6.md:24`. Confidence: LOW. Fix: add `:802` to the \"carry no `tool_name`\" list, or note the list covers `errorResult` sites and `failureResult` is covered by \u00a74's \"unchanged\" rule.\n\n### Positive Observations\n- The CR-014 repair adds a genuinely satisfiable second instance instead of relaxing the oracle; AC3's applicability rows explicitly mirror it.\n- CR-012's fix uses an explicit `attribution` argument in \u00a74's slot; the compiler-forced forwarding is stated as the mechanism, not a hand-maintained list.\n- Stage-1 correctness first: R1\u2192AC\u2192T coverage, the vacuous surfaces, the two post-resolution sinks, the three attributed delivery sinks, and the two remaining four-key surfaces are all consistently anchored.\n\n### Recommendation\nAPPROVE\n\nBridgeErrorTaxonomyR6B reviewed: verdict APPROVE. All r5 findings closed (CR-014 HIGH closed by the satisfiable `[1,5]`/`/1` row; CR-012 arg-order, CR-013 scoping, \u00a79 ledger, `:114` anchor, CR-011 wording). Attributed set for R1/R3 confirmed exactly complete against a repo-wide grep (no errorResult outside internal/service). Two NEW LOW stale-citation defects (advisory, non-blocking): CR-015 AD6/\u00a79 CR-013 note cites tools.go:834 as a callTool/describeTool delivery \u2014 :834 is exposeTools, describeTool's is :696; CR-016 R1 success-path anchor in .scratch/bridge-error-taxonomy/spec-r6.md:24/:26 swapped (search=:544, describe=:696, expose=:834), repeated at \u00a79:237. One LOW open question (:802 omission). No HIGH/MEDIUM survives."
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r6c",
+   "revision": "r6",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r6c-raw.md",
+    "sha256": "b241e7c7fde9f330d6c632357cee21c7a5e305eaa215231365c5e057623ea6ef"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r6c",
+    "candidateId": "bridge-error-taxonomy-r6c",
+    "revision": "r6",
+    "invocationId": "7e3dc6e8-e416-4fd0-97a8-a06e5e57f186",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r6.md",
+      "sha256": "4fdaa03766ef040d583526f31a7e306a70e371b8343cd37d6b221a38c5f87266"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r5-raw.md",
+      "sha256": "800fc79141e39d57ce4898cd32a8cbd6142da55e216bd98fc336a87040e23b76"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR6C",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r6c"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR6C",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r6c"
+     }
+    ],
+    "output": "Mode: **specification** (pre-implementation). Pass: **repair** (r5\u2192r6). Candidate `bridge-error-taxonomy-r6` @ r6; read-only, no runs.\n\n**Stage 1 \u2014 prior findings vs live tree**\n\nCLOSED (re-verified against source): CR-001/002/003/004/005/006/008/009/010/011. The attributed set is exactly complete \u2014 every `errorResult(` site in `internal/service` enumerated: `tools.go` `:410,:509,:513,:516,:527,:532,:538,:585,:589,:596,:600,:605,:608,:612,:667,:673,:719,:723,:730,:734,:739,:742,:745,:750,:764,:777,:800,:812,:903,:908,:917,:921,:927,:932,:946,:952,:958,:965,:1009,:1015,:1071,:1325,:1327`; `bounded_delivery.go` `:52,:119,:269,:807`; `direct_execution.go` `:38,:43,:52`; `result_handle.go` `:489,:496`. Attributed = `callTool` 13 (`:903..:1071`), `describeTool` 9 (`:585..:673`), expose per-entry `:750/:764`, `rejectPinnedCall` `:410` (callers `:304/:350`; at `:350` `projected.binding` is non-nil, so AC4's draining/`server` holds), direct `:38/:43/:52`, delivery `:52/:119/:269`. Four-key remainder = exactly `:807` + `result_handle.go:489,:496` (handle-only). No missed R1/R3 sink. Mapping #178=AC1\u2013AC5, #179=AC6\u2013AC8, AC9/AC10 spec-only; T1\u2192AC6\u20138,10, T2\u2192AC3, T3\u2192AC1,2,4,5,9 (total).\n\nCR-012 CLOSED: AC1(i) passes `\u2026,'',nil,attribution,contract,\u2026`, matching \u00a74 order (live `:49`). CR-013 CLOSED: `tools.go:1131/:1134/:1136/:834` pass `emptyContract()`, `direct_execution.go:88/:91/:93` pass a populated `outputSchemaContract` \u2014 AD6 scoping is factually true. CR-014 CLOSED: AC2 array rows now use two instances `[\"a\"]`\u2192`/0`, `[1,5]`\u2192`/1`, consistent with AD2 step-0(ii)/step-3. \u00a79 ledger gap CLOSED (CR-012/013/014 rows present). **CR-007 NOT CLOSED (reopened) \u2014 see CR-015.**\n\n**Issues**\n\n[LOW][stale-citation] CR-015 \u2014 `publicToolNamePattern` anchor does not resolve.\nFile: `.scratch/bridge-error-taxonomy/spec-r6.md:69` (also `:7`,`:131`,`:219`,`:230`). Reopens CR-007. Confidence: HIGH.\nIssue: cites `internal/service/tools.go:114` as \"(verified)\"; the definition is `internal/service/tools.go:115` and `:114` is blank. r5 cited the correct `:115`; this repair moved it onto a non-resolving line, so \u00a79's \"CR-007 CLOSED\" row is unsupported.\nFix: cite `:115` in \u00a73/\u00a74/\u00a79 and correct the \u00a79 CR-007 row.\n\n[LOW][documentation] \u00a74/T3 omit `server` for the `:958` sink.\nFile: `spec-r6.md:119` (also `:179`). Confidence: MEDIUM.\nIssue: R3 (`:35`) and the AC2(e)/(f) oracle require the `:958` argument-schema rejection to carry `server`; \u00a74 lists `:932,:946,:952,:965,:1009`+`server` and mentions `:958` only for `propertyPath`, so a literal \u00a74 build drops it (the oracle would catch it).\nFix: add `:958` to the server-carrying list in \u00a74 and T3.\n\n**Open Questions**\n\n[LOW] `Entry.Server` anchor. `spec-r6.md:66`. Confidence: MEDIUM. \u00a73 cites `internal/observe/envelope.go:22`; `:22` is `Error *ErrorInfo` (`Entry.Server` = `log.go:21`; `Envelope.Server` = `envelope.go:28`). Fix: cite the resolving file:line.\n\n**Positive Observations**\n- Attributed inventory exactly complete; four-key carve-out accurately scoped to the handle-keyed `retrieve_result` surfaces.\n- CR-012/013/014 verified at source, not wording-only. AD7 seam default is the identical `json.Marshal` with one production use.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r8a",
+   "revision": "r8",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r8a-raw.md",
+    "sha256": "9928d7d326e459b816410dd6f53a7ef67ed4f147cdf17280b9e2047600dae83b"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r8a",
+    "candidateId": "bridge-error-taxonomy-r8a",
+    "revision": "r8",
+    "invocationId": "a9dfca49-cd74-4715-9eb1-82b2a00b4a12",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r8.md",
+      "sha256": "939f9d10134504ff033b95bba4738447576895fe24fb36f68c81aff2da35381b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r7b-raw.md",
+      "sha256": "38b29274c0c46230a85aed8e61168706f53cac1a515bdd3d56a6e28c165a8959"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR8A",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r8a"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR8A",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r8a"
+     }
+    ],
+    "output": "## Code Review Summary\n**Mode:** specification \u00b7 **Pass:** repair \u00b7 Candidate `bridge-error-taxonomy-r8` (`.scratch/bridge-error-taxonomy/spec-r8.md`). Read-only; no test runs. Inputs: spec-r8.md, review-code-r7b-raw.md, evidence.md, #177/#178/#179; live `internal/service/{tools.go,bounded_delivery.go,direct_execution.go,result_handle.go}` + vendored `jsonschema`. **Limit:** spec sha256 not recomputed (no hashing tool); every cited anchor re-read against the working tree.\n\n**Files reviewed:** 4 source + spec. **Issues:** 1 (LOW advisory).\n\n### Prior-finding disposition (r7b \u2192 r8)\n- **CR-017 (MEDIUM, statement-contradiction) \u2014 CLOSED, not wording-only.** \u00a74/T3 now bind the log variant to *exactly* the branches that already call `logAdmissionFailure`; \u00a77 enumerates the same set. Independent grep of `logAdmissionFailure(` returns exactly 17: `tools.go:409,595,599,729,733,763,902,907,916,920,926,931,951,957,964` + `direct_execution.go:37,42`. \u00a74/T3 explicitly mark `:585,:589,:946,:1015,:1071,:750` and every delivery sink payload-only; T3 prohibits adding/moving any emission; AC9 pins the emission count unchanged. The executable instruction set now matches the tree.\n- **CR-018 (LOW, stale-citation) \u2014 CLOSED.** R1 (`:21`,`:23`), \u00a74 (`:120/126/128`) and T3 use `boundedAttributionValue(wire.ToolName,\u2026)` at `call_tool:908` and `describe_tool:589`, with `requestedToolName` only at `:903`/`:585`. Live confirms `:903` is the `decodeStrict`-failure payload and `:908` the `assembly==nil` branch (after `decodeStrict` succeeds); describe `:585`/`:589` identical. Rationale now matches control flow.\n- **C1 (dialect), C2 (confinement) \u2014 remain CLOSED** (unchanged in r8; \u00a79 marks CONFIRMED by the r7 CodeReviewer). No regression. **No new defect introduced by the r8 repair.**\n\n### Attributed-set completeness (R1/R3)\nIndependent enumeration of `errorResult(` sites: `tools.go` 410,509,513,516,527,532,538,585,589,596,600,605,608,612,667,673,719,723,730,734,739,742,745,750,764,777,800,812,903,908,917,921,927,932,946,952,958,965,1009,1015,1071,1325,1327,1331; `bounded_delivery.go` 52,119,269,807; `direct_execution.go` 38,43,52; `result_handle.go` 489,496. Attributed = callTool{903,908,917,921,927} (tool_name only; binding unresolved at 917/921/927), callTool{932,946,952,958,965,1009,1015,1071} (tool_name+server; binding resolved at `:925`), describeTool{585,589,596,600,605,608,612,667,673}, exposeTools{750,764}, direct_execution{38,43,52}, delivery{52,119,269}, rejectPinnedCall:410. Unattributed by design = searchTools{509,513,516,527,532,538}, exposeTools request-shape{719,723,730,734,739,742,745,777,800,812}, failureResult{1325,1327}, four-key{`bounded_delivery:807`; `result_handle:489,496`}. No `errorResult` site outside the inventory \u2014 **exactly complete for R1/R3**.\n\n### R\u2192AC\u2192T\nR1\u2192AC1; R2\u2192AC2/AC3; R3\u2192AC4; R4\u2192AC1/AC2/AC3/AC5; R5\u2192AC6/AC7/AC8/AC10; R6\u2192AC9. #178 mirrors AC1-AC5, #179 AC6-AC8; AC9/AC10 declared spec-only (CR-003). Live-checked: `:1015` keeps `executed`, `:1071` keeps `ExecutionUnknown`, four-key remainder is the two handle-keyed surfaces. No ticket AC weakened.\n\n### Issues\n**[LOW][documentation] CR-019 \u2014 T3 delivery call-site wording is loose.**\nFile: `.scratch/bridge-error-taxonomy/spec-r8.md:186` \u00b7 Confidence: HIGH\nIssue: T3 says \"the four delivery call sites `:544`, `:696`, `:834`, `:1131`/`:1134`/`:1136` passing their attribution\", but \u00a74:133 states searchTools(`:696`)/exposeTools(`:544`) pass the zero `errorAttribution{}` (R1 vacuous), so \"passing their attribution\" is imprecise for zero-attribution callers. Editorial only; the plumbing and ACs are unambiguous and no behavioural consequence follows.\nFix: reword to \"the call sites `:544`/`:696` (zero attribution) and `:834`/`:1131`/`:1134`/`:1136` (target attribution)\".\n\n### Positive Observations\n- CR-017 fixed at the root: the log set equals the live emission set, grep-verified in \u00a73 and \u00a79.\n- CR-018 corrected in every clause (R1, \u00a74, T3, \u00a79) and matches the `decodeStrict` control flow.\n- The five render helpers plus guard threading are compiler-forced (missed hop = compile error); the two handle-keyed surfaces stay intentionally four-key.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r9a",
+   "revision": "r9",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r9a-raw.md",
+    "sha256": "d7da22fd339494633edce4951816e030757f10df78d294f78d72d3b0a301019a"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r9a",
+    "candidateId": "bridge-error-taxonomy-r9a",
+    "revision": "r9",
+    "invocationId": "06f44555-12ce-4e39-aaeb-52cdf7df9517",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r9.md",
+      "sha256": "90cd3142b7a3f7c584b060d2aca5b7df0395bbdb3e21164d53bfdf5ce191497b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-critic-r8-raw.md",
+      "sha256": "471fc1ab17c56bc7c74be4cdff055c7562726e511907d40d7cecc51a3e053e9e"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR9A",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r9a"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR9A",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r9a"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode:** specification \u00b7 **Pass:** repair (r9). Candidate `bridge-error-taxonomy-r9` (revision r9), author planner. Reviewed inputs: `.scratch/bridge-error-taxonomy/spec-r9.md`, prior review `review-critic-r8-raw.md`, evidence pack, and live source/SDK anchors. I did **not** recompute the spec sha256 and ran no tests (read-only limits). Anchors were re-read against the working tree and the vendored SDK.\n\n### By Severity\n- CRITICAL: 0 \u00b7 HIGH: 0 \u00b7 MEDIUM: 0 \u00b7 LOW: 2\n\n### Prior-finding disposition (r8 \u2192 r9)\n\n- **C2 `r-ac-coverage-gap` \u2014 CLOSED.** AD2 step 4(b) now makes each key's constraint set the **conjunction** of `Properties[k]`, **every** matching `PatternProperties` entry, and a non-falsy `AdditionalProperties` only when uncovered (spec `:85`, `:67`); AC2/AC3 add the conjunctive rows (`:156`, `:160`), T2 names `applicableConstraints` and the \"conjunctive, not alternative\" prohibition (`:185`). Verified against SDK `jsonschema/validate.go:461-490` semantics cited; the r8 alternative-reading loss no longer exists. Substantive, not wording-only. Closure evidence: repaired clause + new positive oracle rows; no wording-only repair accepted.\n- **C3 `statement-contradiction` \u2014 CLOSED.** AD2 step 2 is now the **single owner** of the falsy-`additionalProperties`/uncovered-key class (`:83`), and step 4(a) and AC2/AC3 state that class is never an omission row (`:84`, `:156`, `:160`); AC2(c) is labelled the single owner row. The r8 AC2(c)-vs-omission-row contradiction is gone. No other clause or AC requires absence for that fixture.\n- **C4 `statement-contradiction` \u2014 CLOSED, feasibility independently confirmed.** AD2 step 4(b) builds the probe as a fresh wrapper whose `$defs` holds a `CloneSchemas` clone of the root kept as its own resource, referencing `<cloneID>#/<pointer>` (`:85`, `:87`, `:92`). I verified the mechanism against the SDK: `resolveURIs` registers every subschema `$id` (`resolve.go:481-513`), `children()` traverses `Defs` (`schema.go:591`, field `:49`), `Resolve` performs no metaschema validation and only `check/checkStructure` (tree, `resolve.go:229-242`), and `CloneSchemas` deep-copies sub-schemas (`schema.go:172-196`). So the root self-reference resolves to the unchanged clone; the r8 \"rewritten root changes reference meaning\" defect is closed with a falsifiable AC2/AC3 `$ref`/root-self-reference row.\n\n**Carried findings re-confirmed kept:** CR-017 (log set restricted to today's `logAdmissionFailure` branches \u2014 verified `tools.go:409,595,599,729,733,763,902,907,916,\u2026`, `direct_execution.go:37,42`), CR-018 (`:908`/`:589` use decoded `wire.ToolName` after a successful `decodeStrict` at `:901`/`:584`; `requestedToolName` only at `:903`/`:585`), C1 (dialect derivation mirrors `detectDraft`, `resolve.go:46-60`).\n\n**Inventory/coverage:** all `errorResult` sites in `internal/service` are enumerated in \u00a73/\u00a74 \u2014 `tools.go` `:410,509,513,516,527,532,538,585,589,596,600,605,608,612,667,673,719,723,730,734,739,742,745,750,764,777,800,812,903,908,917,921,927,932,946,952,958,965,1009,1015,1071,1325,1327,1331`; `bounded_delivery.go` `:52,119,269,807`; `result_handle.go` `:489,496`; `direct_execution.go` `:38,43,52`. Complete for R1/R3; the two handle-keyed four-key surfaces are correctly scoped. R1\u2013R6\u2192AC1\u2013AC10\u2192T1\u2013T3 ownership is total, and #178 AC1\u2013AC5 / #179 AC6\u2013AC8 are literally covered.\n\n### Issues\n\n[NEW-1][statement-contradiction] Probe-shortcut wording contradicts the \"no cap / every key probed\" absolute.\nFile: `.scratch/bridge-error-taxonomy/spec-r9.md:85` vs `:87`, `:32`, `:56`\nID: NEW-1\nConfidence: HIGH\nIssue: AD2 step 4(b) says a key whose set was fully evaluated and passed is \"**excluded without a probe**\", while step 4(d), R2 (`:32`) and the R2 projection summary (`:56`) state \"**every** key \u2026 of the failing object is probed\". Consequence-free (probing a passing key yields no candidate) but the absolute is falsified by the shortcut, and the r9 repair introduced the absolute.\nFix: qualify the absolute to \"every key is probed **unless** 4(b)'s all-passed shortcut excludes it; there is no *artificial* coverage cap\" in `:32`, `:56`, `:87`.\n\n[NEW-2][stale-citation] `publicToolNamePattern` anchor off by one.\nFile: `.scratch/bridge-error-taxonomy/spec-r9.md` (\u00a73, \u00a74, T1) cites `internal/service/tools.go:114`; actual is `:115` (`func boolPtr` is `:113`, `var publicToolNamePattern` is `:115`, confirmed by grep on the tree).\nID: NEW-2\nConfidence: HIGH\nSeverity: LOW (symbol unambiguous; no consequence).\nFix: change the three `:114` references to `:115`.\n\n### Open Questions (low-confidence, non-blocking)\n[LOW] AC1's three delivery fixtures call `deliverBoundedResultWithIdentity`/`guardEmptyBoundedFrame` directly, so the callTool/describeTool success-path wiring that supplies a non-empty attribution at `tools.go:544/:696/:834/:1131/:1134/:1136` and `direct_execution.go:88/:91/:93` is enforced only by the compiler and enumerated in T3, not asserted end-to-end. Confidence: LOW \u2014 a direct end-to-end encode-fail at `:52` is impractical (hence AD7 only for `:1071`), so the direct-fixture oracle is reasonable.\n\n### Positive Observations\n- \u00a73/\u00a74 sinks, delivery carve-outs, render chain (`renderDuplicateReference :273`, `renderResultPreview :360`, `renderResultTerminal :451`, wrappers `:236/:242`, guard calls `:303/:379/:462`, `renderResultPage :387` untouched) and AC numeric anchors (`retrieve_result_test.go:71`, `assertDirectErrorFields` `:194`, `service_edge_test.go:452-486/465-475/483-486`, `catalog_test` external package) all verify.\n- C4 repair is backed by cited SDK source lines and is feasible, not aspirational.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r12a",
+   "revision": "r12",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r12a-raw.md",
+    "sha256": "8d329a3651df8d1d777f571b45ee9f6b9eb4fcb33a084526e9107363b96113d4"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r12a",
+    "candidateId": "bridge-error-taxonomy-r12a",
+    "revision": "r12",
+    "invocationId": "b5170965-646e-4e06-9063-ec29d7e986af",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r12.md",
+      "sha256": "2c127177ba02870ea88e1a82264b93c9ab1cf135ea7116951dbec3722772d8bd"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r11b-raw.md",
+      "sha256": "c234f4810cb6a5f78f1ba4cc9212b4737d968dc97a42d72f75f06bd7c0604933"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR12A",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r12a"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR12A",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r12a"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode:** specification \u00b7 **Pass:** repair (r11 \u2192 r12)\n**Candidate:** `.scratch/bridge-error-taxonomy/spec-r12.md` (sha256 2c12\u2026d8bd, matches supplied) \u00b7 Spec ID `bridge-error-taxonomy` r12.\n\n### Stage 1 \u2014 spec compliance\nInventory independently re-enumerated in the working tree: `errorResult` sites `tools.go` `410,509,513,516,527,532,538,585,589,596,600,605,608,612,667,673,719,723,730,734,739,742,745,750,764,777,800,812,903,908,917,921,927,932,946,952,958,965,1009,1015,1071,1325,1327`; `bounded_delivery.go` `52,119,269,807`; `result_handle.go` `489,496`; `direct_execution.go` `38,43,52`. This matches \u00a73/\u00a74 exactly; the four-key carve-out is confined to `bounded_delivery.go:807` and `result_handle.go:489,496`; `contract.server`/`contract.tool` are in scope at `:52/:119/:269` (read `bounded_delivery.go:49-133`). R1\u2013R6\u2192AC1\u2013AC10\u2192T1\u2013T3 intact; #178 AC1\u2013AC5 and #179 AC6\u2013AC8 literally covered (issue bodies re-read: the ticket conditional \"whenever the request carried a parseable `tool_name`\" makes the search/retrieve vacuous rows faithful, not weakening). AC9/AC10 remain spec-only. Nothing weakened.\n\n### Disposition of prior findings\n- **NEW-3 (unsatisfiable shared-root row) \u2014 CLOSED.** r12 replaces the row: reference-identity row root `{\"type\":\"object\",\"required\":[\"z\"],\"properties\":{\"x\":{\"$ref\":\"#\"},\"z\":{}}}` with `{\"x\":{},\"z\":1}` \u21d2 `/x`, satisfiable (`{\"x\":{\"z\":1},\"z\":1}` validates) and reachable; a separate satisfiable shared-root row `required:[\"x\",\"z\"]`,`minProperties:2`,`properties.x` integer with `{\"x\":\"bad\",\"z\":1}` \u21d2 `/x` (witness `0`). The false \"shared one root node\" claim is withdrawn consistently across \u00a71/\u00a73/\u00a74/AC2/AC3/\u00a76.1/\u00a77/\u00a78/\u00a79/\u00a710.\n- **NEW-1 construction / NEW-2 / C1\u2013C4 / CR-017 / CR-018 \u2014 CLOSED** (unchanged; spot-checked).\n\n### Issues\n[LOW][claim-accuracy] mutation row overstated as a byte-identity falsifier\nFile: `.scratch/bridge-error-taxonomy/spec-r12.md:218` (\u00a78), `:95`/`:162` (AC3/AD2), \u00a79 C4 row\nID: R12-01 \u00b7 Confidence: MEDIUM\nIssue: `FirstInvalidPropertyPath(schemaJSON, instanceJSON string)` takes immutable Go strings, so \"the fixture's schema bytes \u2026 unchanged\" cannot change, and the oracle is hosted in the external package `catalog_test` and cannot observe the decoded instance. The mutation row therefore reduces to repeated-call determinism and cannot by itself fail an r10-style relaxation/clone performed on an internal parsed copy. \u00a78:218's \"the mutation row fails, because the document is no longer byte-identical\" is inaccurate for that class; the genuine failures come from the `\"$ref\":\"#\"` and dynamic-scope rows.\nFix: reword \u00a78:218 and the \u00a79 C4/NEW-3 rows to credit the reference-identity row (not the mutation row) as the falsifier for an edit/clone, and describe the mutation row as a determinism / no-shared-state oracle.\n\n### Open Questions (low-confidence, non-blocking)\n[HIGH] witness-search rule has no value for a type-less node\nFile: spec-r12.md AD2 step 4(b) witness search (rules 1\u20134)\nConfidence: LOW\nIssue: the reference-identity row needs a witness for `x` = `{\"z\": W}` where `z`'s schema is `{}` (no `Const`/`Enum`/`Type`); rule (2) covers only declared types and rule (3) only object sets. The `/x` assertion still holds for any valid `W`, so the row is not unsatisfiable, but the rule should name its default. Pre-existing (accepted in r11); not introduced by r12.\n\n### Positive Observations\n- Root-invariant repair: both replacement rows are provably satisfiable and reachable, and every citation is updated consistently across all sections.\n- Inventory matches the working tree exactly; the four-key carve-out is precisely the two handle-keyed surfaces.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r15a",
+   "revision": "r15",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r15a-raw.md",
+    "sha256": "1bf27b2a4aaea0843de5b8678332295a57f1b6dce38fc31cbbfc1838c01154b2"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r15a",
+    "candidateId": "bridge-error-taxonomy-r15a",
+    "revision": "r15",
+    "invocationId": "32544dd7-b947-4caf-84da-c609fc357ab6",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r15.md",
+      "sha256": "09b47dceac148228ba3f36b0411cb93d5d6b6418e7090a4a99a05e62eea4c418"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r14a-raw.md",
+      "sha256": "76421b896edec0273bd9423136598133ec7540d9fc6d6f20034adb32bd8c89a0"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR15A",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r15a"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR15A",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r15a"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode:** specification \u00b7 **Pass:** repair \u00b7 **Candidate:** bridge-error-taxonomy-r15 (sha256 09b47dce\u2026c418) \u00b7 **Reviewed:** `.scratch/bridge-error-taxonomy/spec-r15.md`, `.omp/artifacts/bridge-error-taxonomy/review-code-r14a-raw.md`, `evidence.md`, issue://177/178/179, and the live Go tree (`internal/service/tools.go`, `bounded_delivery.go`, `direct_execution.go`, `result_handle.go`, `projection.go`, `internal/core/core.go`, `internal/config/config.go`, `internal/catalog/schema.go`/`validate.go`). Read-only; no test runs.\n\n**Files Reviewed:** 1 spec + 8 live Go files.\n\n### By Severity\n- CRITICAL: 0 \u00b7 HIGH: 0 \u00b7 MEDIUM: 0 \u00b7 LOW: 0\n\n### Stage 1 \u2014 spec conformance (prior findings dispositioned against live source)\n\n**R14-1** (`statement-contradiction`, MEDIUM) \u2014 **CLOSED.** Step 4(b) now states collection is *unexpanded* and \"**no deduplication happens here**\u2026 become one node only after dereferencing (r15, R14-1)\" (spec:84). Step 4(c) heading and body dereference the collected constraints and *then* deduplicate by `*jsonschema.Schema` pointer identity, defining the **expanded set** (spec:85); 4(d)(ii) builds the conjoining `AllOf` from that deduplicated set (spec:86). Cross-references agree: \u00a72 projection summary (\"then dereferenced and deduplicated\", spec:57), AD2 helper order `positionConstraints \u2192 expandPositionSet \u2192 dedupeNodes \u2192 conjoin` (spec:247), \u00a73 cost paragraph \"deduplication of the **expanded** set\" (spec:73), T2/\u00a710 prohibit dedup-before-dereference (spec:301). The cited shared-node fixture is a real falsifier: two distinct `properties.x`/`patternProperties[\"^x$\"]` `$ref` nodes dedupe to one `$defs.n` target only after dereference (AC2:155, AC3:157). No residual contradiction found.\n\n**R14-2** (`r-ac-coverage-gap`, LOW) \u2014 **CLOSED.** AC2's primary falsifier is now the ratio of `AllocedBytesPerOp()` between the huge-bound fixture and its `minLength:1` twin, \"declared **once, here, as a ratio**, never as an absolute byte count\u2026 never reads `runtime.MemStats`\" (spec:155); the `AllocsPerRun` count check is explicitly \"a **smoke guard, not a falsifier**\u2026 a single `make([]byte, 1e9)` is **one** allocation\" (spec:155). AC3 repeats \"no absolute byte ceiling and no allocation-count-only assertion\" (spec:157). `testing.BenchmarkResult.AllocedBytesPerOp()` is a real method; the ratio cleanly distinguishes a bound-materializing implementation. Closed at the invariant the prior finding targeted, not at wording.\n\n**Carried-forward closures \u2014 retained (independently re-anchored):** C2/C5/C6/C7 (spec:217,244), NEW-1-r14 (spec:245), NEW-2-r14 (spec:246), CR-017, CR-018 (spec:247-248). My live re-checks support them: `core.PublicName` = `t_`+52 base32 (core.go:101-113, matches `^t_[a-z2-7]{52}$`); `config.WireToolName` unchecked (config.go:1278); `PublicToolNamePattern` server segment forbids `_` (schema.go:19); `effectiveWireName` predicate is exactly `len(wire)<=64` + server `[a-z][a-z0-9-]*` + raw `[a-zA-Z0-9_-]+` (tools.go:1176-1194); `resolveBinding` resolves semantic spellings via `config.ParseWireToolName` + rehash (tools.go:549-563).\n\n**R1/R3 inventory \u2014 verified exactly complete.** Repo-wide, `errorResult(` occurs only in `internal/service`: `tools.go` 410,509,513,516,527,532,538,585,589,596,600,605,608,612,667,673,719,723,730,734,739,742,745,750,764,777,800,812,903,908,917,921,927,932,946,952,958,965,1009,1015,1071,1325,1327,1331(def); `bounded_delivery.go` 52,119,269,807; `direct_execution.go` 38,43,52; `result_handle.go` 489,496. Matches \u00a72/\u00a73/\u00a74 verbatim. `bounded_delivery.go:119` is the retained-handle lookup miss, `:269` the `guardEmptyBoundedFrame` sink (def :259), `:807` the handle-keyed `retrievalCodeResult`; `retrieve_result` never traverses `deliverBoundedResultWithIdentity`, so the four-key remainder `:807`/`489`/`496` is accurate. `logAdmissionFailure` appears at exactly the \u00a74/T3 branch set (tools.go 409,595,599,729,733,763,902,907,916,\u2026; direct_execution 37,42), so R6/CR-017's emission set is today's.\n\n**Ticket mirroring \u2014 intact.** #178 AC1-AC5 \u2194 \u00a75 AC1-AC5 (owner option-A `property_path` limit mirrored; `search_tools`/`retrieve_result` vacuous under \"whenever the request carried a parseable `tool_name`\"); #179 AC1-AC4 \u2194 AC6-AC8 (checked-fallback route satisfies the \"either\u2026or\"); AC9 (R6)/AC10 (R5) declared spec-only. Nothing weakened; #180 out of scope.\n\n### Stage 2 \u2014 quality / repair consequences\nNo NEW defect introduced by the r15 repair. The repair touched only \u00a73 AD2 4(b)-(d)/cost and \u00a75 AC2/AC3 resource-safety rows; the dereference-then-dedup order is applied consistently wherever dedup or the conjoining node is described, and every downstream cross-reference (\u00a72 summary, AD2 helper order, \u00a74 W09E, T2, \u00a78, \u00a79, \u00a710) reflects it. No stale \"dedup before dereference\" sentence survives.\n\n### Positive Observations\nThe dedup-placement repair is applied as a coherent order invariant across the design *and* pinned by three AC3 rows plus a \u00a710 prohibition; the allocation falsifier is sharpened to the property the prior concern actually named, with the weaker check honestly labelled. Centralizing emission in `errorResultWithAttribution` preserves the four-key contract structurally.\n\n### Review Limits\nNo test runs (specification mode). The vendored SDK v0.4.3 module source was not re-read this pass; I relied on the supplied prior verification of `jsonschema/resolve.go` tree-check/`AllOf`/root-start semantics plus the spec's internal consistency. The candidate hash was taken as supplied (no shell to recompute it). `spec-lint` was not run (advisory only).\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r17a",
+   "revision": "r17",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r17a-raw.md",
+    "sha256": "37536cb1749eeb67a352d8e0ec509c589337d18976d781ceb7da27d6d5f778f8"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r17a",
+    "candidateId": "bridge-error-taxonomy-r17a",
+    "revision": "r17",
+    "invocationId": "211d8ef2-d139-44cf-9c02-cc08b8fba8ea",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r17.md",
+      "sha256": "76c03de4028bbaf46b0f28bac0a8907310d82e8c8dff10127f30bc0a78945c6c"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r16a-raw.md",
+      "sha256": "b51094466abddd74e4039ffbf878e57adf00154179f9eeae41c4f02ace0da96f"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR17A",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r17a"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR17A",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r17a"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode:** specification \u00b7 **Pass:** repair\n**Candidate:** `.scratch/bridge-error-taxonomy/spec-r17.md` (sha256 76c03de4\u2026). Reviewed live anchors `internal/service/tools.go`, `bounded_delivery.go`, `direct_execution.go`, `result_handle.go`; issues #177/#178/#179.\n**Issues:** CRITICAL 0 \u00b7 HIGH 0 \u00b7 MEDIUM 0 \u00b7 LOW 2 (advisory).\n\n### Prior findings disposition\n- **R16-1** (HIGH `statement-contradiction`) \u2014 **CLOSED, substantively** (not wording-only). \u00a73 step 2 now makes `required` and falsy `additionalProperties` each contribute **at most one** claim (first missing member in declaration order; lexicographically first uncovered key); the class-owned rule is restated consistently in \u00a71 (r16\u2192r17 bullet), \u00a72 R2 (C2 ruling), \u00a73 step 4(g), \u00a73 step 5, \u00a710. The `required [b,a]`\u2192`/b` and extra-key\u2192`/a` rows are single-claim rows no longer phrased \"two offenders at once\"; \"two classes together, or a class plus any other offending position\" is explicitly two-or-more \u21d2 omit. No residue contradicts AC2/AC3.\n- **AD7 mutable global** (r16a LOW open question) \u2014 not addressed in r17; `projectedResultEncoder` remains a package-level mutable var written by a `package service` test. Advisory only.\n\n### Issues\n**[F1][stale-citation] LOW / Confidence HIGH**\nFile: spec-r17.md:128 vs :174\n\u00a74's log-switch list cites `tools.go:903,:908,:917,:921,:927,:932,:952,:958,:965`, describe `:596,:600`, expose `:730,:734,:764`; the live `logAdmissionFailure(` calls are 902,907,916,920,926,931,951,957,964 / 595,599 / 729,733,763. \u00a74 cites the payload line (log call is one line earlier) for callTool/describe/expose but the log line (`:409`) for rejectPinnedCall; T3 (`:174`) cites the correct log lines. Same branch set, but \u00a74's numbers do not resolve to a `logAdmissionFailure` call.\nFix: renumber \u00a74 to 902,907,916,920,926,931,951,957,964 / 595,599 / 729,733,763, or state the convention.\n\n**[F2][documentation] LOW / Confidence MEDIUM**\nFile: spec-r17.md:216-241 (\u00a79)\n\u00a79 is titled \"\u2026disposition (r16)\"; its table has no `R16-1` row and the `C2` row still reads \"REPAIRED r16 by the aggregate decideContainer verdict\" rather than the r17 residual repair. \u00a75's intro still says \"r9-r16 corrections\". The r16\u2192r17 disposition lives only in \u00a71.\nFix: add an R16-1 row (CLOSED r17) and extend the C2 row / \u00a75 intro to r17.\n\n### Open Questions (low-confidence, non-blocking)\n**[LOW] class-owned `required` claim vs owner amendment item 4**\nFile: spec-r17.md:86; issue://178 `#issuecomment-7266370568` item 4. The amendment says a pointer is emitted only for the *unique* offending position (\"two or more means omit\"), yet step 2 emits `/b` for `required [b,a]` with `{}` (two missing members). #178's acceptance bullet (\"path \u2026 of the first offending property\") supports the single-claim reading, so this is likely intended; flagging for owner/Critic confirmation that a missing required member is not an \"offending position\".\n\n### Positive Observations\n- Independent enumeration confirms the R1/R3 attributed set is exactly complete: tools.go 43 `errorResult` sites (410; search 509/513/516/527/532/538; describe 585/589/596/600/605/608/612/667/673; expose 719/723/730/734/739/742/745/750/764/777/800/812; callTool 903/908/917/921/927/932/946/952/958/965/1009/1015/1071; 1325/1327); `bounded_delivery.go` 52/119/269 attributed and 807 four-key; `direct_execution.go` 38/43/52 plus delivery 88/91/93; `result_handle.go` 489/496 four-key. Only the two handle-keyed surfaces remain four-key.\n- R6/CR-017 log set matches the live `logAdmissionFailure` grep branch-for-branch (no new emission).\n- R1\u2013R6 \u2192 AC1\u2013AC10 \u2192 T1\u2013T3 tracing is complete; #178 AC1\u2013AC5 and #179 AC6\u2013AC8 are literally mirrored; AC9/AC10 declared bridge-side under S17; #180 excluded.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r18g",
+   "revision": "r18",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r18g-raw.md",
+    "sha256": "b62404865fbb4ba3e22f843e8d4d8b8f16e6d45389f0143d23132187ee67914d"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r18g",
+    "candidateId": "bridge-error-taxonomy-r18g",
+    "revision": "r18",
+    "invocationId": "d093b406-a6f6-4b0c-a887-52567b7a0032",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r18.md",
+      "sha256": "ccb173bf9953c3c80693283574ab3fc2f4162748c01d31f5c5204c6d9674fb3b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r18f-raw.md",
+      "sha256": "d14f551b5ada91a34959a270bf6ebecf3bb3e1ce4d14ee5002cd663125dc2ecc"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR18G",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r18g"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR18G",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r18g"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode:** specification \u00b7 **Pass:** repair \u00b7 **Candidate:** `bridge-error-taxonomy-r18g` (r18). Files reviewed: `.scratch/bridge-error-taxonomy/spec-r18.md`; live sources `internal/service/{tools.go,bounded_delivery.go,direct_execution.go,result_handle.go}`, `internal/catalog/schema.go`, `internal/config/config.go`.\n\n### Prior-finding disposition (review-code-r18f-raw.md)\n- **CR-R18-11 (HIGH) \u2014 CLOSED.** R1:27 now defines the no-binding pinned source as `boundedAttributionValue(req.Params.Name, maxAttributedToolNameBytes)`; live `tools.go:296-300` sets `toolName = req.Params.Name`, \u00a74's `rejectPinnedCall` clause, \u00a74's `error_attribution.go` paragraph (`requestedToolName` only at `:903`/`:585`) and AC1's pinned row (`spec:140`) all agree. Not wording-only.\n- **CR-R18-12 (LOW) \u2014 CLOSED** for the named exceptions; residual defect below as N-R18G-1.\n- **Open question CR-R18-6 \u2014 addressed** (\u00a79: \"no `CR-R18-6` was ever raised\"); not independently confirmable without r18c/r18d artifacts.\n\n### errorResult enumeration (R1/R3 completeness)\nLive: `tools.go` 43 sites + definition `:1331`; `bounded_delivery.go` `:52`,`:119`,`:269` (attributed) and `:807` (four-key); `result_handle.go` `:489`,`:496` (four-key); `direct_execution.go` `:38`,`:43`,`:52`. Attributed = all 13 `callTool` and all 9 `describeTool` sites, `exposeTools` `:750`/`:764`, `rejectPinnedCall` `:410`, the three delivery sinks and the three direct sinks. **Matches R1/\u00a74 exactly.** `logAdmissionFailure` live = exactly 15 sites (`:409,:595,:599,:729,:733,:763,:902,:907,:916,:920,:926,:931,:951,:957,:964`) = T3's CR-017 enumeration. Additional payload-only sinks exist: `:585,:589,:612,:667,:673,:750,:946`.\n\n### Trace R\u2192AC\u2192T\nR1\u2192AC1(T3); R2\u2192AC2(T3)/AC3(T2); R3\u2192AC4(T3); R4\u2192AC1/2/4/5(T3); R5\u2192AC6/7/8/10(T1); R6\u2192AC9(T3). #178 AC1\u2013AC5 and #179 AC6\u2013AC8 literally covered; owner amendment A (#178 01:42) and ruling B (#178 01:59) are faithfully encoded; nothing weakened.\n\n### Issues\n**[N-R18G-1][documentation] [LOW][HIGH] Payload-only sink list is an incomplete definite description.**\nFile: `spec-r18.md:124`\nConfidence: HIGH\nIssue: \u00a74's scoped anchoring convention states \"the payload-only sinks `:1009`, `:1015` and `:1071`\" \u2014 read as exhaustive, but live `:585,:589,:612,:667,:673,:750,:946` also carry attribution with no paired `logAdmissionFailure`. No correctness consequence (T3's rule \"switch only at the enumerated existing `logAdmissionFailure` branches\" is complete, and AC9 pins the emission set), hence LOW.\nFix: write \"payload-only sinks such as `:1009`,`:1015`,`:1071`\" or enumerate the full set.\n\n### Open Questions (low-confidence)\n**[LOW] Repair-round label for CR-R18-11.** File: `spec-r18.md` \u00a79 table (CR-R18-11 row). The r18f review artifact raises CR-R18-11 while the table reads \"REPAIRED r18f\" yet CR-R18-12 (same review) reads \"REPAIRED r18g\"; the repair candidate is r18g. Confidence LOW (ledger convention not independently confirmable). Fix: relabel to `REPAIRED r18g`.\n\n### Positive Observations\n- Enumeration re-derived from live source and found exact; \u00a74 anchors resolve.\n- The r18g repair is substantive (source corrected in R1:27, \u00a74 and AC1 simultaneously) and the CR-R18-12 scoping names its `:1009`/`:1015`/`:1071` exceptions explicitly.\n\n### Limits\nRead-only; no test runs (assignment); sha256 cannot be recomputed with granted tools; r18c/r18d artifacts and issue #177 not supplied; vendored `jsonschema-go` citations not re-opened.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r18i",
+   "revision": "r18",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r18i-raw.md",
+    "sha256": "0c2f3ef9c0f7336d504fd28cc66c27fc0ec8900e5b66dcdf81d33a2fe05e8686"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r18i",
+    "candidateId": "bridge-error-taxonomy-r18i",
+    "revision": "r18",
+    "invocationId": "e3620aa4-b6a0-4df2-97fc-ba684d0f45f7",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r18.md",
+      "sha256": "a2813f2df0ccdc6eb07afd839e70e91964fc78853cc02a25d46a45505ae00363"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r18h-raw.md",
+      "sha256": "35763788253ab7a09a7a5677e02c060d42479e88a7ccc76a51b70d1a05b58fa9"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR18I",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r18i"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR18I",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r18i"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Files Reviewed:** 7 \u2014 candidate `.scratch/bridge-error-taxonomy/spec-r18.md` (r18i) plus live `internal/service/tools.go`, `direct_execution.go`, `bounded_delivery.go`, `result_handle.go`, `internal/catalog/validate.go`, `internal/catalog/schema.go`\n**Subject mode:** specification \u00b7 **Pass:** repair\n**Total Issues:** 1 (0 blocking-class, 1 advisory)\n\n### By Severity\n- CRITICAL: 0\n- HIGH: 0\n- MEDIUM: 0\n- LOW: 1\n\n### Prior-finding disposition (independently verified against the live tree)\n- **N-R18H-1 \u2014 CLOSED.** All three required parts are present and internally consistent now: (1) declaration `:83` lists `verdictNone`, `verdictOffending(pointer)`, `verdictOmitted` and explicitly folds `verdictUnowned` away (\"exactly one name denotes a decided omission\"); (2) declaration `:173` (`type positionVerdict struct{kind int; pointer string}`) lists the same three \"and no unused fourth constant\"; (3) the `:95` clause is rewritten \u2014 \"makes the container's verdict **`verdictOmitted`** \u2026 the same terminal state the multi-offender case uses, **not `verdictNone`**\" \u2014 so the border-position re-permission is gone; (4) the recursion invariant is now falsifiable at both branches: AC2 `:144` adds the **nested ownership** omission row (`{\"x\":{\"a\":\"bad\",\"b\":\"bad\"}}` \u21d2 omission at both levels) and AC2 `:145` adds the **nested unrepresentable** row (non-root container whose only child carries an out-of-class construct \u21d2 omission at that level, no ancestor border substitution). No `verdictUnowned` reference survives outside the fold note.\n- **N-R18H-2 \u2014 CLOSED.** Row `CR-R18-7r-b` (\u00a79) now reads `tool_name = boundedAttributionValue(<guarded param name>, maxAttributedToolNameBytes)` and row `CR-R18-11` reads `boundedAttributionValue(<nil-guarded param name>, \u2026)`, both matching the normative text at `:27`, `:124` and AC1 (`:142`), i.e. the nil-guarded `req.Params.Name` extraction, never a `rawArguments` `tool_name`. The C8 fix (no nil-request panic; four-key fallback) is no longer contradicted by the ledger.\n\n### Verified coverage (no finding)\n- **R1/R3 attribution set is exactly complete.** Independently enumerated live `errorResult(` sites: `tools.go`{:410,509,513,516,527,532,538,585,589,596,600,605,608,612,667,673,719,723,730,734,739,742,745,750,764,777,800,812,903,908,917,921,927,932,946,952,958,965,1009,1015,1071,1325,1327}; `bounded_delivery.go`{:52,119,269,807}; `direct_execution.go`{:38,43,52}; `result_handle.go`{:489,496}. Every site is classified attributed / payload-only / vacuous / four-key-carve-out consistently with \u00a74 and R4(ii). `failureResult` (`:1322`) is reached only from `searchTools` (`:505`,`:520`,`:524`) and `exposeTools` (`:802`) \u2014 both no-single-target surfaces \u2014 so the \"vacuous\" label is sound. No unlisted site.\n- **R\u2192AC\u2192T trace complete and faithful.** R1\u2192AC1/T3, R2\u2192AC2/T3 + AC3/T2, R3\u2192AC4/T3, R4\u2192AC1-AC3/AC5, R5\u2192AC6-AC8+AC10/T1, R6\u2192AC9/T3. #178 AC1-AC5 (tool_name, property_path) and #179 AC6-AC8 (admitted-name grammar, accepted unchanged by `describe_tool`/`call_tool`, byte-identity for conforming names) are covered literally; the only reduction is the owner-authorized amendment-A / ruling-B omission, phrased in `:27`/`\u00a73 AD2`/`\u00a75 AC2` as an acceptance term, not a narrowing.\n- **`PublicToolNamePattern` parity.** R5's class-by-class subset argument (\"`effectiveWireName` \u2282 `PublicToolNamePattern`\") and the single >64-byte divergence class are stated and pinned by AC10; `schema.go:19` admits both spellings, so AD1 is sound.\n\n### Issues\n[LOW][documentation] \u00a79 ledger still does not carry the r18h round that raised N-R18H-1/N-R18H-2, and the C2 row still reads \"REPAIRED r18\"\nFile: .scratch/bridge-error-taxonomy/spec-r18.md:205 (header \"review rounds r18a-r18g\"), \u00a79 C2 row (:252), CR-R18-10 row (:249)\nID: N-R18I-1 (links N-R18H-1)\nConfidence: HIGH\nIssue: The repair edits only body text (`:83`,`:95`,`:173`, AC2 rows) \u2014 \u00a79's header still claims the r18 rounds are `r18a-r18g`, and no row records the r18h round's findings or their closure. The C2 row still asserts \"REPAIRED r18\", i.e. closure that the r18h review actually reopened (it found the closed-class branch's terminal propagation unstated/unfalsifiable). CR-R18-10's own invariant \u2014 \"every round's findings are dispositioned and every closure names the round that verified it\" \u2014 is therefore violated by this very round, and the Critic (CT1) is handed a ledger that under-reports the C2 repair's status.\nFix: extend the \u00a79 header to name the r18h round (and this pass), add rows for N-R18H-1 (terminal `verdictOmitted` declared + `:95` reverted sentence + nested ownership/unrepresentable rows) and N-R18H-2 (ledger rows re-pointed to the guarded source), and revise the C2 row's disposition to name the verifying r18h round.\n\n### Open Questions (low-confidence findings \u2014 surfaced, not blocking)\n[LOW] AC3 does not carry an explicit nested unrepresentable helper-level row\nFile: .scratch/bridge-error-taxonomy/spec-r18.md:145 (AC3), :144 (AC2)\nConfidence: LOW\nIssue: N-R18H-1(3) asked for the nested closed-class row in \"AC2/AC3\". The repair adds it to AC2 (service level, T3) and delegates to \"T2's unit oracle\"; AC3's closed-class rows remain single-position. A nested fixture at helper level reduces to the same `ok=false`, so the omission is arguably immaterial.\nFix: either add the nested unrepresentable case to AC3's closed-class rows, or state explicitly that AC2's row is asserted through the T2 helper oracle.\n\n[LOW] Precedence between \"exactly one offending \u21d2 `verdictOffending`\" and \"unrepresentable set \u21d2 terminal `verdictOmitted`\" is implicit\nFile: .scratch/bridge-error-taxonomy/spec-r18.md:95-96 (\u00a73 AD2 step 4(g)/step 5)\nConfidence: LOW\nIssue: For a container holding one representably-offending position and one unrepresentable position, the aggregation clause (\"exactly one \u2026 verdict is `verdictOffending(p)`\") and the override (\"a disqualifying or unrepresentable set returns the same terminal `verdictOmitted`\") can be read as conflicting; the safe reading (omit) requires the override to take precedence, which the text asserts rather than orders. I could not construct the walk's exact trace from the text alone.\nFix: one clause stating that an unrepresentable/disqualifying position forces `verdictOmitted` regardless of the offending count.\n\n### Positive Observations\n- The turn from \"non-candidate\" to a named terminal verdict state is exactly the right shape: it removes a border-position fallback that could otherwise substitute a wrong pointer for a decided omission, matching the spec's own \"a wrong path is worse than no path\" boundary.\n- The `errorResult` inventory remains exhaustively reconciled with the live tree \u2014 attributed/payload-only/vacuous/four-key partitions cover every site, and the four-key carve-out is confined to the two genuinely identity-free handle surfaces.\n- Prior findings are repaired in the normative text, not merely reworded; the ledger-currency residue is documentation-only and carries no correctness, safety or authority consequence.\n\n### Review limits\nRead-only; no test runs. sha256 of the candidate not independently recomputed (no shell); SDK internals (`jsonschema/*`) not reopened \u2014 \u00a73's supplied anchors were accepted; the AC2/AC3 fixtures were reasoned against the specified walk, not executed.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r18k",
+   "revision": "r18",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r18k-raw.md",
+    "sha256": "4467a482fe9dd8f2fe0c783435fa4011551f43ee34d89dcc3b22d51bcc82a3cc"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r18k",
+    "candidateId": "bridge-error-taxonomy-r18k",
+    "revision": "r18",
+    "invocationId": "427f6cc1-842a-45e6-a86f-7ac0a1c4a37d",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r18.md",
+      "sha256": "5c87c47eb944a95e9ab7a93f2dc75a8d34262ea442eedfdd8e484ff2dc0f5d57"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r18j-raw.md",
+      "sha256": "97f86dc2497719e0e9c6b445d4f224745e9b4cb8fd14d9e3fbbc04ef5f30985c"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR18K",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r18k"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR18K",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r18k"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Candidate:** `.scratch/bridge-error-taxonomy/spec-r18.md` (bridge-error-taxonomy-r18k, r18) \u00b7 **Mode:** specification \u00b7 **Pass:** repair \u00b7 **Reviewed:** candidate + live `internal/service/{tools,direct_execution,bounded_delivery,result_handle}.go`, `internal/catalog/schema.go`, `internal/config/config.go`, projection.go; `issue://178`, `issue://179`\n**Total:** 1 (1 LOW)\n\n### Prior-finding disposition (against live source/text)\n- **N-R18H-1 CLOSED.** step 4(g)/step 5 keep a rejected construct as the terminal `verdictOmitted`; step 3 now routes a child's terminal decision to the container verdict.\n- **N-R18H-2 CLOSED.** R1 (:27), `CR-R18-7r-b` (:246) and `CR-R18-11` (:248) name `boundedAttributionValue(<guarded param name>, maxAttributedToolNameBytes)`.\n- **N-R18I-1 PARTIALLY CLOSED** \u2192 N-R18K-1.\n- **N-R18J-1 CLOSED.** AD2 step 3 (:87 raw) now reads \"\u2026 else if that recursive decision is the terminal `verdictOmitted`, the container's own verdict is `verdictOmitted` as well - the omission propagates, `k` is not re-classified through step 4(e)(ii) \u2026\", and AC2 (:144) pins the nested ownership row (`{\"x\":{\"a\":\"bad\",\"b\":\"bad\"}}` \u21d2 omission at both levels) plus the nested closed-class row. The reported `/x`-instead-of-omission gap is gone.\n- **N-R18J-2 NOT CLOSED** \u2192 N-R18K-1.\n\n### Verified (no finding)\n- **`errorResult` inventory exactly complete for R1/R3.** Live: tools.go {410,509,513,516,527,532,538,585,589,596,600,605,608,612,667,673,719,723,730,734,739,742,745,750,764,777,800,812,903,908,917,921,927,932,946,952,958,965,1009,1015,1071,1325,1327}, bounded_delivery.go {52,119,269,807}, direct_execution.go {38,43,52}, result_handle.go {489,496}. All 52 partition into attributed / payload-only / vacuous / four-key; the four-key carve-out is only the handle-keyed `:807` + `result_handle.go:489,:496`.\n- Anchors resolve: `publicToolNamePattern` tools.go:115; `effectiveWireName` :1173-1195; producers :123,:785 + projection.go:313; `WireToolName` config.go:1278-1280; `PublicToolNamePattern` schema.go:19; pinned sinks :304/:350\u2192:410 (log :409); direct delivery callers :88/:91/:93.\n- R1-R6\u2192AC1-AC10\u2192T1-T3 faithful; #178 AC1-AC5 and #179 AC1-AC4 literally covered; owner amendment A (#issuecomment-7266370568) and ruling B are reproduced as authorized terms, not narrowing.\n\n### Issues\n[LOW][documentation] \u00a79 ledger not updated for the r18j round\nFile: `.scratch/bridge-error-taxonomy/spec-r18.md:205,249,252`\nID: N-R18K-1 (links N-R18I-1, N-R18J-2)\nConfidence: HIGH\nIssue: The header (:205) says \"the `N-R18H-*` and `N-R18J-*` findings below belong to it\" and `CR-R18-10` (:249) claims \"extended r18h-r18j (the `N-R18H-*`/`N-R18J-*` rows)\", but no row carries an `N-R18J-*`/`N-R18H-*` id (grep: only :205/:249); `CR-R18-10`'s oracle cell still cites \"the r18a-r18g header\", which no longer exists; and the `C2 (r18, reopened)` row (:252) states it was \"verified by the r18j pass\" although that pass reopened it (N-R18J-1). The ledger's own invariant - every closure names the round that verified it - is violated by its own rows.\nFix: add (or explicitly map) rows for N-R18J-1/N-R18J-2, retarget CR-R18-10 to \"the r18a-r18k header\", and correct the C2 row's verifying round.\n\n### Positive Observations\n- The terminal `verdictOmitted` propagation closes the recursion gap cleanly, and both nested regression rows were added in the same revision.\n- The `errorResult` inventory remains exhaustively reconciled with the live tree; the four-key carve-out stays confined to the two identity-free handle surfaces.\n\n### Review Limits\nRead-only; no shell: the candidate sha256 was not recomputed and `spec-lint`/tests were not run; SDK internals under `jsonschema/*` were accepted from the supplied \u00a73 anchors; AC2/AC3 fixtures were reasoned against the specified walk, not executed.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r18m",
+   "revision": "r18",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r18m-raw.md",
+    "sha256": "2e0dc990e9eed5272c9df14b68e3ce5700b534b8dc73a4e2de130d99fd9c0d07"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r18m",
+    "candidateId": "bridge-error-taxonomy-r18m",
+    "revision": "r18",
+    "invocationId": "1325a1d4-8bb7-4f07-aa95-7d46d63fc80a",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r18.md",
+      "sha256": "a162d8935d2ae911063d50060ec866a15dfee4e86b0fd97e98de3ad298a7b1b0"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-critic-r18k-raw.md",
+      "sha256": "2cc7213e4205e0c29b4a923bf2727fbfaf7b26b187e03557b8ee46c85c993257"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR18M",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r18m"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR18M",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r18m"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode:** specification \u00b7 **Pass:** repair\n**Candidate:** `.scratch/bridge-error-taxonomy/spec-r18.md` (revision r18, candidate `bridge-error-taxonomy-r18m`); read-only, no test runs, no hash recomputation.\n**Files reviewed:** the candidate spec (full) plus live-source verification in `internal/service/tools.go`, `bounded_delivery.go`, `direct_execution.go`, `result_handle.go`.\n\n**Files Reviewed:** 5\n**Total Issues:** 2\n\n### By Severity\n- CRITICAL: 0\n- HIGH: 0\n- MEDIUM: 0\n- LOW: 2\n\n### Prior-finding disposition (repair pass)\n\n**C9 \u2014 `statement-contradiction` (over-broad terminal state) \u00b7 MAJOR \u00b7 CLOSED (independently verified)**\nThe repair is substantive, not wording-only:\n- `.scratch/bridge-error-taxonomy/spec-r18.md:87` (AD2 step 3): a child returning the terminal `verdictOmitted` propagates termination, but a child returning `verdictNone` (no member-local owner, own set representable) is **not** terminal \u2014 the parent evaluates that position's own node and emits its pointer; the child-level `propertyNames` counterexample `{\"x\":{\"b\":0}}` \u21d2 `/x` is named.\n- `${spec}:94-95` (step 4(g)): \"a disqualifying unsatisfied keyword is not terminal by itself \u2014 it only removes the position(s) it confines as candidates \u2026 returns `verdictNone` and the caller uses the container's own border position\".\n- `${spec}:96` (step 5): `verdictNone` leaves the container's border position available; only `verdictOmitted` is terminal.\n- `${spec}:146-147` (AC2): the **container-owned pair** is asserted in both directions \u2014 the nested `propertyNames` schema \u21d2 `/x`, the same constraint at the document root \u21d2 omission \u2014 with \"neither may be turned into the other\".\n\nTraced C9's exact counterexample `{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"object\",\"propertyNames\":{\"pattern\":\"^a$\"}}}}` / `{\"x\":{\"b\":0}}` through the specified algorithm: child container returns `verdictNone` (member `b` disqualified, own set representable), parent evaluates position `x`'s own node, which fails \u21d2 exactly one root offender \u21d2 `/x`. The root-placement \u21d2 omission branch also holds. The repair is internally consistent and closes the finding.\n\n**N-R18K-1 \u2014 `documentation` (ledger currency) \u00b7 LOW \u00b7 NOT CLOSED**\n\n[R18M-D1][documentation] Ledger round references remain inaccurate\nFile: `.scratch/bridge-error-taxonomy/spec-r18.md:209` (header) and `:252` (C2 row)\nConfidence: HIGH\nIssue: (i) the C2 (r18, reopened) row still reads \"verified by the r18j pass\", but the ledger's own `N-R18J-1` row records that r18j **raised** an unproducible-oracle defect on that same terminal-state mechanism (\"superseded in part by C9\") \u2014 a round that raises a finding did not verify the invariant. (ii) The header still names \"review rounds r18a-r18k, the current round\", yet the candidate contains the `C9 (r18) \u2026 REPAIRED r18k` row, which was raised *by* the r18k review; a repair cannot belong to the round that raised it, so the header's round range is stale. Sub-item (iii) of N-R18K-1 (explicit finding-ID mappings) **is** addressed \u2014 every row now carries a stable ID.\nFix: set the C2 row's verifying round to the round that actually re-verified the terminal-state narrowing (r18k's C9 pass, or this repair round), and advance the header to the current round range. Non-blocking.\n\n### Issues\n\n[R18M-D2][statement-contradiction] Omission-class wording conflicts with the C9 border-position rule\nFile: `.scratch/bridge-error-taxonomy/spec-r18.md:131-133` (\u00a74 \"Data contract\") and `:104` (AD4)\nConfidence: MEDIUM\nIssue: \u00a74 lists `property_path` as absent \"exactly under the owner-authorized omission classes: \u2026 **no offending position at all**, \u2026\", and AD4 lists \"unowned rejection\". AD2 step 4(g) (`:94-95`) states that a container with **zero** offending positions returns `verdictNone`, which is *not* an omission: \"the caller may treat the container itself as offending with the container's own border position\". Under that rule a non-root zero-offender container is localized (the C9 pair's `/x` is exactly this case). Read literally, the \u00a74/AD4 class list would omit there and fail AC2's C9 row. The contradiction is limited to the summary sections \u2014 the normative `\u00a73` and the AC2 oracle are correct \u2014 so consequence is bounded and the oracle disambiguates.\nFix: qualify the class as root-scoped (\"a root-level mismatch / a root zero-candidate applicator\") or replace \"no offending position at all\"/\"unowned rejection\" with the same root-scoped phrasing step 4(g) uses, so the summary cannot be read to contradict the C9 localization.\n\n### Open Questions (low-confidence findings \u2014 surfaced, not blocking)\n[LOW] AC2 omission bullet lists `propertyNames` without a level qualifier\nFile: `.scratch/bridge-error-taxonomy/spec-r18.md:144`\nConfidence: LOW\nIssue: the omission bullet names \"a disqualifying unsatisfied cross-property keyword (`propertyNames`, \u2026)\" as an absence fixture, while the C9 pair (`:146-147`) requires the child-level `propertyNames` to yield `/x`. The intended reading is the root-level instance, but the bullet omits \"at the document root\"; a reader could take it as any `propertyNames`.\nFix: qualify the row as root-level, matching the C9 pair.\n\n### Positive Observations\n- **C9 repair is verified in both the normative rule set and the oracle**, and it preserves N-R18J-1's rows (`{\"x\":[\"a\",\"ok\"]}` \u21d2 `/x/0`, nested ownership/closed-class \u21d2 omission at both levels).\n- **R1/R3 attributed set is exactly complete.** Enumerated against the live tree: `callTool` sinks `:903,:908,:917,:921,:927,:932,:946,:952,:958,:965,:1009,:1015,:1071`; `describeTool` `:585,:589,:596,:600,:605,:608,:612,:667,:673`; delivery `bounded_delivery.go:52,:119,:269`; pinned sink `:410`; `direct_execution.go:38,:43,:52`. Deliberate four-key remainders are exactly `bounded_delivery.go:807` and `result_handle.go:489,:496`. `failureResult` (`:1322-1327`, callers `:505,:520,:524,:802`) and `searchTools` (`:509,:538`) are the vacuous/shape-level cases. No `callTool`/`describeTool`-reachable `errorResult` site is left unattributed.\n- **CR-018 control-flow claim verified:** `:903` is the `decodeStrict` failure (lenient extraction), `:908` the no-generation branch that runs after a successful strict decode with `wire.ToolName` in scope (`tools.go:902-908`).\n- AC1\u2013AC5 (#178) and AC6\u2013AC8 (#179) remain literally present and unweakened; AC9/AC10 remain declared bridge-side; T1\u2013T3 carry the ACs as stated.\n\n### Review limits\nRead-only specification review: no tests, no `spec-lint`, no hash recomputation were run; test-file anchors (`service_edge_test.go`, `progressive_direct_execution_test.go`, `bounded_delivery_test.go`, `name_grammar_test.go`) were not all re-resolved \u2014 the supplied `symbol-drift` advisories were treated as false positives without independent re-verification.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r20",
+   "revision": "r20",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r20-raw.md",
+    "sha256": "e0d973e52f255fff5d659be5e5487e5ef2f6bf9345dfc7829ac774aeeba167af"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r20",
+    "candidateId": "bridge-error-taxonomy-r20",
+    "revision": "r20",
+    "invocationId": "73c7d97b-2272-4adb-9b70-1e4534715091",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r20.md",
+      "sha256": "cba27ac550320c13697b26149a3128a86701094c4ba48d7ce5b388acd4856ec4"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r19-raw.md",
+      "sha256": "b0affa8cf816d7066a91fd2e747422bfba6fe22f500bf3bf5bcd10fb48b4514e"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR20",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r20"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR20",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r20"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode:** specification \u00b7 **Pass:** repair\n**Candidate:** `bridge-error-taxonomy-r20` (spec r20, sha256 `cba27ac5\u2026856ec4`)\n**Files Reviewed:** 1 spec (r20) + prior review (r19) + evidence pack + live source anchors in `internal/service/{tools.go,direct_execution.go,bounded_delivery.go,result_handle.go}` (read-only; no tests, no hash recompute)\n\n### Disposition of prior findings (r19 CodeReviewer, `review-code-r19-raw.md`)\n\n- **CR19-R1 (MEDIUM, statement-contradiction) \u2014 CLOSED (behavioural, not wording-only).** The r19 clause claimed inline/reference equivalence it did not deliver for non-structural nested rejections behind a supported `$ref`. r20 \u00a73 AD2 step 4(g) now states \"**the expanded part is decided as a container** - its **present member positions** contribute candidacies through the same step-3/step-4 pipeline (positional counting, terminal `verdictOmitted` at two or more, singleton localization, deeper-pointer deepening)\". The counterexample class now has an oracle: AC3 (:145) pins the non-structural twin `$defs.n={\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"},\"b\":{\"type\":\"integer\"}}}` with `{\"x\":{\"a\":\"bad\",\"b\":\"bad\"}}` \u21d2 `ok=false`, and T2 (:173) enumerates \"a `$defs.n` with two offending present members \u21d2 `ok=false`\". I independently re-derived the two-offending-present-member and two-missing-member cases: the generalized clause routes both to the terminal `verdictOmitted`, matching the inline twin.\n- **CR19-R2 (LOW, r-ac-coverage-gap) \u2014 CLOSED.** AC3's case list (:145, \"(r19, CR19-R2) the reference ownership twins at the helper level\") and T2's test enumeration (:173) now both carry the `$ref`/`$defs.n` structural twins and the non-structural twin.\n- **Open Question (LOW, structural-claim double-count under a 2020-12 `$ref`+sibling `required`) \u2014 CLOSED.** r20 pins it: step 4(g) states \"structural claims are deduplicated per member across a node's own applicable siblings and its expansion\", and AC2 (:144) adds \"(r19, CR19) the dialect sibling dedup row\" (`$ref` + sibling `required:[\"a\"]` whose target also requires `a` \u21d2 `/x/a`, not omission).\n- **R18M-D2 / N-R18K-1 (r19 closures) \u2014 remain CLOSED**; unchanged by the r20 delta.\n\n### Independent enumeration check (R1/R3 completeness)\n\nRe-derived from the live tree: `errorResult(` sites `tools.go` 410,509,513,516,527,532,538,585,589,596,600,605,608,612,667,673,719,723,730,734,739,742,745,750,764,777,800,812,903,908,917,921,927,932,946,952,958,965,1009,1015,1071,1325,1327,1331(def); `direct_execution.go` 38,43,52; `bounded_delivery.go` 52,119,269,807; `result_handle.go` 489,496. This matches \u00a74 exactly. `failureResult` (:1322-1327) is reachable only from `searchTools` (:505/:520/:524) and `exposeTools` (:802), so its R1-vacuous treatment holds. `direct_execution.go:88/:91/:93` are the three `boundedCallToolResult(WithIdentity)` returns that forward into the attributed delivery chain, consistent with R1's \"attributed the same way\". The attributed set (`call_tool` 903/908/917\u20261071 + delivery 52/119/269; `describe_tool` 585/589/596\u2026673; `expose_tools` 750/764; pinned 410) is complete for R1/R3. R1\u2013R6 \u2192 AC1\u2013AC10 \u2192 T1\u2013T3 trace holds; #178 AC1\u2013AC5 and #179 AC6\u2013AC8 remain literally mirrored, AC9/AC10 declared bridge-side under the documented authority.\n\n### Issues\n\n[LOW][documentation] \u00a79 disposition table has no rows for the r19 round's findings, and the `C2` row is stale\nFile: `.scratch/bridge-error-taxonomy/spec-r20.md:252` (C2 row), `:205` (header)\nID: CR20-R1\nConfidence: HIGH\nIssue: The r20 header (:205) dispositions the r19 round, but the disposition table (:220-266) contains no `CR19-R1`/`CR19-R2` row, and the `C2` row still ends \"repaired in r19 \u2026 (inline and reference twins now both omit, singleton twins both localize)\" without the r20 reopening (non-structural nested reference) or the r20 repair. Under the table's own CR-R18-10 invariant, every round's findings must be dispositioned with the verifying round named.\nFix: Add `CR19-R1` and `CR19-R2` rows (disposition `REPAIRED r20`) and append \"reopened by the r19 CodeReviewer (CR19-R1, non-structural nested reference) and repaired in r20 by deciding the expanded part as a container\" to the `C2` row.\n\n[LOW][r-ac-coverage-gap] AC2 lacks the non-structural reference/inline twin omission row that CR19-R1's fix prescribed\nFile: `.scratch/bridge-error-taxonomy/spec-r20.md:144` (AC2 r19 rows) vs `:145` (AC3 rows)\nID: CR20-R2\nConfidence: MEDIUM\nIssue: CR19-R1's fix asked for \"a non-structural reference/inline twin omission row to AC2/AC3\". r20 adds the non-structural twin only at AC3 (:145) and T2 (:173); AC2's r19 row set (:144) carries the structural `required` twin and the dialect-sibling dedup row but not the non-structural two-present-member omission. The service-level R2 oracle therefore proves structural reference agreement but not non-structural.\nFix: Add to AC2 (:144) the non-structural reference omission row (`$defs.n={\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"},\"b\":{\"type\":\"integer\"}}}` + `{\"x\":{\"a\":\"bad\",\"b\":\"bad\"}}` \u21d2 omission) alongside its inline twin.\n\n[LOW][documentation] Corrupted character in the AC3 normative clause\nFile: `.scratch/bridge-error-taxonomy/spec-r20.md:145` (\"fixture S2 (explicit draft-07) \ufffd\ufffd `ok=false`\")\nID: CR20-R3\nConfidence: HIGH\nIssue: The r20 candidate file contains a replacement-character sequence (`\ufffd\ufffd`) where the \"\u21d2\" arrow belongs, in the AC3 fixture-S2 draft-07 row. The surrounding text makes the intent recoverable, but a normative acceptance clause carries a corrupted byte.\nFix: Restore the `\u21d2` arrow (re-emit the AC3 clause with valid UTF-8).\n\n### Positive Observations\n\n- The r19 repair is behavioural and carries matching oracles at both helper (AC3/T2) and service (AC2) levels - not a wording-only change.\n- The `errorResult` inventory and the CR-017 `logAdmissionFailure` emission set remain exact against the live tree (verified independently), with payload-only vs attributed sites correctly separated.\n- The dedup-across-siblings-and-expansion rule closes the prior low-confidence double-count question with a concrete AC2 row.\n\n### Recommendation\nAPPROVE"
+   }
+  },
+  {
+   "candidateId": "bridge-error-taxonomy-r21",
+   "revision": "r21",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-code-r21-raw.md",
+    "sha256": "0affce0a68400cb2d842a2fc102ba9228fcf9092595fccabdf1622a94c7a590c"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-r21",
+    "candidateId": "bridge-error-taxonomy-r21",
+    "revision": "r21",
+    "invocationId": "a35f4346-72ed-4f80-84a6-394381b07cc5",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-taxonomy/spec-r21.md",
+      "sha256": "c130fbded78abc3e77de613c6bca8a6eaf80eddcc997e31036c4bfbf4d5218a1"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/evidence.md",
+      "sha256": "69f6e882653b0fd9ffd9529bbdf101f6c4d3002d3af27e4a342a6f78941f6e4b"
+     },
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-taxonomy/review-critic-r20-raw.md",
+      "sha256": "0fdbfae4a4a419d8fcd253ec196007e1f176832acf26ba1edb240a80513df7a9"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewBridgeErrorTaxonomyR21",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-spec-r21"
+     },
+     {
+      "name": "CriticBridgeErrorTaxonomyR21",
+      "agent": "critic",
+      "reviewerId": "critic-spec-r21"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Subject mode:** specification \u00b7 **Pass:** repair\n**Candidate:** `bridge-error-taxonomy-r21` (spec r21, sha256 `c130fbde\u20265218a1`)\n**Files Reviewed:** 1 spec (r21) \u00b7 prior CodeReviewer `review-critic-r20-raw.md` \u00b7 prior CodeReviewer `review-code-r20-raw.md` \u00b7 evidence pack \u00b7 coordinator ledger \u00b7 issues #177/#178/#179 \u00b7 live anchors `internal/service/{tools.go,direct_execution.go,bounded_delivery.go,result_handle.go}` (read-only; no tests, no hash recompute)\n\n### Prior-finding dispositions (Stage 1, verified against live source)\n\n- **C2 (r20 Critic, reopened) \u2014 CLOSED (behavioural, not wording-only).** All four pin sites now yield **`/x/z`**: \u00a73 (`spec-r21.md:77`), AC2 (`:143`), AC3 (`:145`), T2 (`:173`). No root-exemption text survives (`:34,:96,:101,:120,:264`). The acceptance change is authorized: ledger `OWNER RULING (2026-11-30) \u2014 root-self-reference pointer` records \"**Owner ruled A: `/x/z`**\". The algorithm reproduces it: root position `x` is the sole offender (value `{}` fails root via `Resolved`), and the expanded root's single missing member `z` deepens the pointer to `/x/z`; the fixture stays satisfiable (`{\"x\":{\"z\":1},\"z\":1}` asserted).\n- **CR20-R1 / CR20-D1 \u2014 PARTIALLY CLOSED.** The C2-row staleness half is addressed (dedicated `C2 (r18, reopened)` and `C2 (r20, reopened again)` rows). The explicit half \u2014 **add `CR19-R1`/`CR19-R2` disposition rows** \u2014 is not met; `CR19` appears nowhere in the \u00a79 table (only at `:7,:95,:144,:145`). See CR-R21-1.\n- **CR20-R2 / CR20-D2 \u2014 CLOSED.** AC2 (`:144`) now carries the non-structural reference/inline twin omission row (`$defs.n` with two offending present members + inline twin, both \u21d2 omission).\n- **CR20-R3 / CR20-D3 \u2014 CLOSED.** No `U+FFFD` remains in the file; AC3 (`:145`) renders `\u21d2`.\n\n**Independent enumeration check (R1/R3 completeness).** Re-derived from the live tree and matching \u00a74/\u00a72 exactly: `call_tool` attributed `tools.go` 903,908,917,921,927,932,946,952,958,965,1009,1015,1071; `describe_tool` 585,589,596,600,605,608,612,667,673; delivery `bounded_delivery.go` 52,119,269; four-key carve-out `bounded_delivery.go:807`, `result_handle.go:489,:496`; `direct_execution.go` 38,43,52 attributed. `failureResult` (`tools.go:1322-1327`) is reachable only from `searchTools`/`exposeTools` \u21d2 R1-vacuous, correct. Admission-log set (`tools.go` 409,595,599,729,733,763,902,907,916,920,926,931,951,957,964; `direct_execution.go` 37,42) is exact. #178 AC1\u2013AC5 (R1\u2013R4) and #179 AC6\u2013AC8 (R5) literally covered; AC9/AC10 correctly declared bridge-side and authorized.\n\n### By Severity\n- CRITICAL: 0 \u00b7 HIGH: 0 \u00b7 MEDIUM: 0 \u00b7 LOW: 2\n\n### Issues\n\n[LOW][documentation] \u00a79 still lacks disposition rows for the r19 findings\nFile: `.scratch/bridge-error-taxonomy/spec-r21.md:261`\nID: CR-R21-1 (reopens CR20-R1)\nConfidence: HIGH\nIssue: CR20-R1's fix required adding `CR19-R1`/`CR19-R2` rows to the \u00a79 table; the r21 table adds only `CR20-D1..D3` and reframes D1's oracle as \"the rows this row heads\". The r19 round's MEDIUM/LOW findings remain undispositioned in \u00a79 (their substance lives in AC2/AC3/T2 text, not the ledger), so the table's own CR-R18-10 invariant still fails.\nFix: Add `CR19-R1` and `CR19-R2` rows (disposition `REPAIRED r20`), or amend the `CR20-D1` row to state explicitly that the r19 findings' disposition is recorded in the AC3/T2 rows.\n\n[LOW][stale-citation] \u00a71 revision metadata names superseded revisions as current\nFile: `.scratch/bridge-error-taxonomy/spec-r21.md:17` (and `:7`)\nID: CR-R21-2\nConfidence: HIGH\nIssue: `:17` states \"r17 is the current canonical revision \u2026 unchanged from r15\", contradicting the header and `:7` (\"repaired in **r21**, which is the current canonical revision (patched from r20\u2026)\"). `:7` also self-contradicts: \"\u2192 r19 (this revision)\". Separately, the \u00a79 rows rename the r20 CodeReviewer IDs `CR20-R1/R2/R3` to `CR20-D1/D2/D3`, hurting cross-revision traceability.\nFix: Set `:17`/`:7` to r21 patched-from-r20; keep the r20 finding IDs as issued (`CR20-R1..R3`) alongside any local label.\n\n### Open Questions (low-confidence \u2014 surfaced, not blocking)\n[HIGH] Owner-authorization provenance for the `/x/z` acceptance change\nFile: `.omp/plans/bridge-error-taxonomy/ledger.md:521-527`\nConfidence: LOW\nIssue: The deliberate acceptance change rests on the coordinator ledger's \"Owner ruled A: `/x/z`\" entry; no separate owner statement appears in the tracked artifacts or on #178 (whose three comments concern amendment A and ruling B, not the pointer). The r20 Critic required \"renewed affected owner confirmation\". Ledger record is likely sufficient; flag only for provenance.\nFix: If independence is required, cite the owner's raw confirmation in \u00a71/\u00a79 beside the ledger reference.\n\n### Positive Observations\n- The C2 repair is behavioural with all four pin sites and the ledger authority reconciled; no root-expansion exemption was smuggled in.\n- `errorResult`/`logAdmissionFailure` inventories and the four-key carve-out remain exact against the live tree, with the R1-vacuous surfaces correctly separated.\n- D2/D3 residuals are genuinely closed (twin row present; no corrupted bytes remain).\n\n### Recommendation\nAPPROVE"
+   }
+  }
+ ]
 }

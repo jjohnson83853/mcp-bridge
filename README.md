@@ -540,6 +540,9 @@ pages report `total_pages` and reconstruct the retained bytes byte-for-byte.
 The outer `call_tool` envelope contains `server`, `tool_name`, `request_id`,
 `upstream_result`, and, when a projection decision is disclosed, `projection`;
 discovery revision and health fields are not duplicated.
+
+Failure payloads retain `code`, `message`, `retryable`, and `execution_state`, with bounded, control-free optional `tool_name`, `server`, and `property_path` attribution when known. Argument-schema failures derive a value-free JSON-pointer `property_path` under the stored schema's effective dialect, but only when exactly one argument position owns the rejection; root-level, cross-property, multi-position, and unrepresentable constraints (including `$dynamicRef` and `unevaluated*`) omit it.
+
 Duplicate reuse is delivery-only: after execution, a byte-identical repeat of a live result in the same session returns `already_delivered: true`, the bridge-issued handle, and a bounded preview. Execution is never skipped; reuse is session-scoped, and the reference expires with its retained result.
 
 ## Prompt surface
