@@ -245,6 +245,25 @@ func TestProgressiveMetadataSessionEnrollment(t *testing.T) {
 	}
 }
 
+type progressiveSessionHarnessOptions struct {
+	config          *config.Config
+	deps            ReloadDeps
+	retainedResults func() config.RetainedResultBounds
+}
+
+type progressiveHarnessOption func(*progressiveSessionHarnessOptions)
+
+func withProgressiveHarnessConfig(cfg *config.Config) progressiveHarnessOption {
+	return func(options *progressiveSessionHarnessOptions) {
+		options.config = cfg
+		options.retainedResults = func() config.RetainedResultBounds { return cfg.RetainedResultBounds }
+	}
+}
+
+func withProgressiveHarnessDeps(deps ReloadDeps) progressiveHarnessOption {
+	return func(options *progressiveSessionHarnessOptions) { options.deps = deps }
+}
+
 type progressiveSessionHarness struct {
 	server   *httptest.Server
 	client   *http.Client
@@ -255,14 +274,29 @@ type progressiveSessionHarness struct {
 	base     time.Time
 }
 
-func newProgressiveSessionHarness(t *testing.T) *progressiveSessionHarness {
+func newProgressiveSessionHarness(t *testing.T, opts ...progressiveHarnessOption) *progressiveSessionHarness {
 	t.Helper()
+	var harnessOptions progressiveSessionHarnessOptions
+	for _, option := range opts {
+		option(&harnessOptions)
+	}
+	cfg := harnessOptions.config
+	if cfg == nil {
+		cfg = progressiveTestConfig(t, "old")
+	}
+	deps := harnessOptions.deps
+	if deps.Discover == nil {
+		deps = progressiveTestDeps(&progressiveTestUpstream{})
+	}
 	runtime := NewRuntime()
-	assembly, err := runtime.Reload(progressiveTestConfig(t, "old"), progressiveTestDeps(&progressiveTestUpstream{}))
+	assembly, err := runtime.Reload(cfg, deps)
 	if err != nil {
 		t.Fatalf("admit pinned test assembly: %v", err)
 	}
-	surface, err := NewToolSurface(runtime, ToolSurfaceConfig{Model: search.ModelIdentity{Dimensions: 1}})
+	surface, err := NewToolSurface(runtime, ToolSurfaceConfig{
+		Model:           search.ModelIdentity{Dimensions: 1},
+		RetainedResults: harnessOptions.retainedResults,
+	})
 	if err != nil {
 		t.Fatalf("new tool surface: %v", err)
 	}

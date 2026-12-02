@@ -1,0 +1,362 @@
+{
+  "schemaVersion": 2,
+  "feature": "failure-path-structured-content",
+  "revision": "r1",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "spec": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/spec-r1.md",
+    "sha256": "360bb701d019083e201258de952c87cf4b7f826cb1a5096dca6d2b1dd06be1fe",
+    "sectionBindings": {
+      "requirements": {
+        "revision": "r1",
+        "sha256": "a4166f756dd2100c98d8ed493bd7c6788643f30cf9190e7659c5208b32eeddab"
+      },
+      "design": {
+        "revision": "r1",
+        "sha256": "4cf02537da23843f3fa83b8f9d6313b372775e6e35bfa7a6d3c68294b6c0ffde"
+      },
+      "tasks": {
+        "revision": "r1",
+        "sha256": "19d178dd700f392de2f9e788f86d9d9416f3dc30418847b5146d699b76eda574"
+      },
+      "envelope": {
+        "revision": "r1",
+        "sha256": "c4229abc11ba50e6eef2b474589504433e13d0e768670f5d81fe8905585b11f6"
+      }
+    }
+  },
+  "packet": {
+    "digest": "8a4b65d43ec8b7e18f8cf5461d0b77979b8648068d36acf51572efe486c5e041",
+    "branches": [
+      {
+        "id": "failure-path-structured-content-r1",
+        "answerIds": [],
+        "taskIds": [
+          "CR1",
+          "CT1",
+          "T1",
+          "T2",
+          "T3"
+        ],
+        "envelopeId": "env-failure-path-structured-content-implementation",
+        "sectionBindings": {
+          "requirements": {
+            "revision": "r1",
+            "sha256": "a4166f756dd2100c98d8ed493bd7c6788643f30cf9190e7659c5208b32eeddab"
+          },
+          "design": {
+            "revision": "r1",
+            "sha256": "4cf02537da23843f3fa83b8f9d6313b372775e6e35bfa7a6d3c68294b6c0ffde"
+          },
+          "tasks": {
+            "revision": "r1",
+            "sha256": "19d178dd700f392de2f9e788f86d9d9416f3dc30418847b5146d699b76eda574"
+          },
+          "envelope": {
+            "revision": "r1",
+            "sha256": "c4229abc11ba50e6eef2b474589504433e13d0e768670f5d81fe8905585b11f6"
+          }
+        }
+      }
+    ],
+    "selectedBranchId": "failure-path-structured-content-r1"
+  },
+  "actors": {
+    "plannerId": "planner",
+    "implementerIds": [
+      "engineer"
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R1",
+      "summary": "Every failure delivery on the direct invocation surface of a repairable-outputSchema tool carries IsError:true, schema-satisfying structuredContent, full attribution (code/message/tool_name/server/retryable/execution_state), preserved upstream content and upstream structured members, with new code upstream_tool_error for upstream-reported errors."
+    },
+    {
+      "id": "R2",
+      "summary": "Both upstream branches are covered: isError:true with absent/non-object/attribution-only/nonconforming S, and isError:false text-only or nonconforming wrapped results; absent-S normal returns normalize to {\"result\": <upstream text>} without inventing data or converting a normal return into an error."
+    },
+    {
+      "id": "R3",
+      "summary": "Over-ceiling failure frames (preview, terminal, duplicate-reference) deliver schema-satisfying structuredContent via the repaired reference or bounded attribution fallback; nil only when even that is unfit, with the existing substitution event; ceilings and paging envelopes unchanged."
+    },
+    {
+      "id": "R4",
+      "summary": "Preservation: non-repairable tools keep r4 byte-for-byte; bounded success frames keep r9 verbatim-or-absent and Mutated drop; no outputSchema advertisement is removed or modified."
+    },
+    {
+      "id": "R5",
+      "summary": "A2 advertisement soundness: no bridge-native built-in advertises an outputSchema; unrepairable advertised schemas remain a documented residual boundary with existing observability."
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC1",
+      "requirementIds": [
+        "R1"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC2",
+      "requirementIds": [
+        "R1"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC3",
+      "requirementIds": [
+        "R2"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC4",
+      "requirementIds": [
+        "R3"
+      ],
+      "ownerTaskIds": [
+        "T2"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC5",
+      "requirementIds": [
+        "R4"
+      ],
+      "ownerTaskIds": [
+        "T2"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC6",
+      "requirementIds": [
+        "R5"
+      ],
+      "ownerTaskIds": [
+        "T3"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC7",
+      "requirementIds": [
+        "R1"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    }
+  ],
+  "authorization": null,
+  "reviews": null,
+  "sources": [],
+  "decisions": [],
+  "envelope": {
+    "id": "env-failure-path-structured-content-implementation",
+    "root": "/home/opencode/projects/default/mcp-bridge",
+    "allowedTaskIds": [
+      "CR1",
+      "CT1",
+      "T1",
+      "T2",
+      "T3"
+    ],
+    "readPaths": [
+      ".scratch/failure-path-structured-content/issues",
+      ".omp/artifacts/failure-path-structured-content",
+      ".scratch/bounded-result-schema-compat",
+      "internal/service",
+      "internal/core",
+      "internal/config",
+      "internal/observe",
+      "docs",
+      "go.mod"
+    ],
+    "writePaths": [
+      "internal/service/direct_execution.go",
+      "internal/service/error_attribution.go",
+      "internal/service/bounded_delivery.go",
+      "internal/service/progressive_direct_execution_test.go",
+      "internal/service/bounded_delivery_test.go",
+      "internal/service/failure_path_schema_test.go",
+      "internal/service/tools_test.go",
+      "docs/runbooks/upstream-tool-errors.md"
+    ],
+    "allowedEffects": [
+      "read",
+      "write",
+      "test"
+    ],
+    "forbiddenEffects": [
+      "network",
+      "publish",
+      "deploy",
+      "schedule",
+      "credentials",
+      "infrastructure"
+    ],
+    "decisionPolicy": {
+      "technicalDecisionIds": [],
+      "ownerCategories": []
+    },
+    "retryPolicy": {
+      "maxAttempts": 1,
+      "resetOn": [
+        "owner-signal",
+        "material-evidence"
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "id": "CR1",
+      "stage": "research",
+      "status": "pending",
+      "blockedBy": [],
+      "requires": [],
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r1.md"
+        ]
+      },
+      "acceptanceIds": [],
+      "evidenceIds": [],
+      "agentRoles": [
+        "code-reviewer"
+      ]
+    },
+    {
+      "id": "CT1",
+      "stage": "research",
+      "status": "pending",
+      "blockedBy": [],
+      "requires": [],
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r1.md"
+        ]
+      },
+      "acceptanceIds": [],
+      "evidenceIds": [],
+      "agentRoles": [
+        "critic"
+      ]
+    },
+    {
+      "id": "T1",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [],
+      "requires": [],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/service/direct_execution.go",
+          "internal/service/error_attribution.go",
+          "internal/service/bounded_delivery.go",
+          "internal/service/progressive_direct_execution_test.go",
+          "internal/service/failure_path_schema_test.go",
+          "docs/runbooks/upstream-tool-errors.md"
+        ]
+      },
+      "acceptanceIds": [
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC7"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ]
+    },
+    {
+      "id": "T2",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [
+        "T1"
+      ],
+      "requires": [],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/service/bounded_delivery.go",
+          "internal/service/bounded_delivery_test.go"
+        ]
+      },
+      "acceptanceIds": [
+        "AC4",
+        "AC5"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ]
+    },
+    {
+      "id": "T3",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [],
+      "requires": [],
+      "effects": {
+        "kind": "test",
+        "paths": [
+          "internal/service/tools_test.go"
+        ]
+      },
+      "acceptanceIds": [
+        "AC6"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ]
+    }
+  ],
+  "capabilities": [],
+  "evidence": [],
+  "blockers": [],
+  "gate": {
+    "markerPath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/failure-path-structured-content/marker.json",
+    "activationEvidenceIds": []
+  }
+}

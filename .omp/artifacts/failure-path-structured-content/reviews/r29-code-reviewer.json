@@ -1,0 +1,57 @@
+{
+  "role": "code-reviewer",
+  "reviewerId": "code-reviewer",
+  "candidateId": "failure-path-structured-content-r29",
+  "revision": "r29",
+  "invocationId": "7c5601c4-2575-46eb-8e7d-b72964b107d1",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/spec-r29.md",
+      "sha256": "c246b96ea17ec63f9f143750e6610740945ec8110ee65e27669bfe240f013ee4"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md",
+      "sha256": "cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewFailurePathStructuredContentR29",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r29.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r29",
+      "targetRevision": "r29",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "db91581125f781502da0997a894fd3e9e07401168baf750626507b54182ab41c",
+      "instructionsSha256": "d67089d3d795b4a00dc193876d524d0edd57a85b46c82148d84aee33f7973625",
+      "requestSha256": "2c8b2c2eb98fb5180e9e2b029893cb07252ac8e7e276f6c83958a73637f12b4e"
+    },
+    {
+      "name": "CritiqueFailurePathStructuredContentR29",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r29.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r29",
+      "targetRevision": "r29",
+      "reviewerId": "critic",
+      "taskSha256": "4d2cd246a6c459ff5549f394430378f3c48aa8e9b7751181d3bb8f837f441b23",
+      "instructionsSha256": "d67089d3d795b4a00dc193876d524d0edd57a85b46c82148d84aee33f7973625",
+      "requestSha256": "cb6bdd264fab3524e9a4d6ce762cfa90f699797aca5c535274b4fb1351646506"
+    }
+  ],
+  "output": "## Code Review Summary\n\nMode: specification; pass: repair (r29 of r28). Read: candidate r29, ticket A1–A3, ledger (seq 172, +3 extension), refinement, root-cause, and live code at every cited anchor. Issues: 12.\n\n### Issues\n\n[CR29-H1][HIGH][contract-contradiction] Floor's delivered shape contradicts itself and re-creates #183.\nFile: spec §1(d), R1(b), AC1(h); `error_attribution.go:47-81`\nConfidence: HIGH\nIssue: the floor is specified as `errorResultWithAttribution(...)`, which ALWAYS sets `StructuredContent` (the r4 map), while §1(d)/R1(b)/AC1(h) require \"no `structuredContent`\". Omitting S yields the ticket's exact caller-side error; the r4 S is schema-invalid for the wrap fixture. AC1(h) cannot pass as written.\nFix: define one floor shape (new S-less result or the validated maxObject as S), assert exactly that, and disclose the consequence against A2.\n\n[CR29-H2][HIGH][contract-gap] The \"stored maxObject\" has no storage and no delivery-side source.\nFile: AD3/AD4; §4 data contract; `projection.go:38,47,64`; `error_attribution.go` `realFailureObject` signature\nConfidence: HIGH\nIssue: only `repairableSchema bool` is added to the three types and the contract gains only `repairable`/`schema`. `realFailureObject` receives no maxObject or inputSchema, yet `property_path` (and therefore the validated variant) derives from the stored input schema. The fallback required by AD4/AC1(e)/AC2(a-iv) is not constructible.\nFix: name the exact stored fields (e.g., `maxObject map[string]any` or validated variants plus derived `propertyPath`) on the projection/union entry and contract, and state the delivery read.\n\n[CR29-H3][HIGH][coverage-gap] AC2(c)'s mutations cannot produce the asserted envelope.\nFile: AC2(c); `session_exposure.go:63-90,104-125,146-173`; `tools.go:303-305`\nConfidence: HIGH\nIssue: a never-served name fails `isProjectedToolName`, bypasses the middleware, and hits no registered handler (JSON-RPC error). A name in the union with a missing/zero epoch is rejected by `admitExposureRequest` before `:305`. Only a direct `callPinnedTool` with a headerless request reaches `:305`; if that name is served, the r4 S (no `result`) violates the advertised schema, so residual (b)'s \"nothing served\" reason is false for that state.\nFix: name a constructible mutation; broaden/narrow residual (b) precisely; either repair the served-entry `:305` case or record it as an accepted, disclosed gap.\n\n[CR29-H4][HIGH][verifiability] AC4's preservation set is not byte-unmodified.\nFile: AC4; `tool_metadata_test.go:173,177`; AD5\nConfidence: HIGH\nIssue: the named pin `tool_metadata_test.go:170-178` calls `sdkToolDescriptor(\"alpha__read\", def)` at `:173`; AD5's new third argument forces an edit inside the pin AC4 claims \"passes byte-unmodified\" (an exception is declared, not owner-authorized). The packet's pinned list says unmodified.\nFix: keep a two-argument descriptor entry point for the pin (gated wrapper), or obtain an explicit owner-approved deviation and drop the unmodified claim.\n\n[CR29-M1][MEDIUM][contract-contradiction] AD4 construction ownership is contradictory.\nFile: AD4 vs §4 items 2–3; `bounded_delivery.go:272,359,450`; `direct_execution.go:82-94`\nConfidence: HIGH\nIssue: AD4/§4 item 2 put construction in the delivery renderers; §4 item 3 puts it at `:82-84`. Renderers receive only `entry.reference`/`entry.contract` — no upstream text, served name, or execution_state — and the contract is built at `:94`, after `:82-84`.\nFix: assign one producer (direct_execution/`rejectPinnedCall`), state the renderers consume the committed reference and only convert on no-fit, and correct the ordering.\n\n[CR29-M2][MEDIUM][coverage-gap] AC1(h)/AC2(a-iv) oracles are not deterministic.\nFile: AC1(h), AC2(a-iv)\nConfidence: HIGH\nIssue: \"ceiling smaller than the maxObject's serialized length\" does not imply `resultReferenceFits` fails (it measures the whole frame; the real object may be smaller). AC2(a-iv) expects the maxObject/fixed internal message although a text-bearing result would take the real-object path. Bridge-constructed \"fixed message\" strings are never named.\nFix: pin the exact ceiling and force the maxObject path (no upstream text); name the exact message per row; assert the real-object path separately.\n\n[CR29-M3][MEDIUM][contract-gap] `describe_tool` gate resolution is unspecified and can break a pinned repairable case.\nFile: AD5; `tools.go:685-686`; `service_edge_test.go:790`; `tools.go:1210-1238`\nConfidence: MEDIUM\nIssue: describe resolves by wire name or public hash, while the union is keyed by `effectiveWireName`; a hash-alias describe (pinned) would miss the entry and fail-closed omit `output_schema` for a repairable tool, violating R2's keep rule.\nFix: specify the `effectiveWireName(binding.ServerID, binding.RawName)` lookup under the barrier (buffered) and its fallback; add the hash-alias subtest.\n\n[CR29-M4][MEDIUM][type] Normative width invariant uses the wrong helper.\nFile: §4 width invariants; AD3 CR28-M3; `result_handle.go:518-538`\nConfidence: HIGH\nIssue: `len(escapedJSONRuneLength(message))` and \"`escapedJSONRuneLength` is exactly 144\" are type errors: that helper takes a rune; the string helper is `escapedJSONLength(string) uint64`.\nFix: use `escapedJSONLength(message) <= 144` and `escapedJSONLength(maximalFailureMessage) == 144`.\n\n[CR29-L1][LOW][stale-anchor] `tools.go:318` is not the descriptor-key guard (actual `:336`); `:685-687`→`:685-686`; `bounded_delivery.go:24-28`→`24-27`, `:52-54`→`50-52`; `projection.go:38/47/64`→`37/43/61`.\nFix: correct the cited anchors.\n\n[CR29-L2][LOW][deadweight] `unionTool.repairableSchema` duplicates the served descriptor's `OutputSchema` presence, creating two copy sources for one verdict.\nFix: use descriptor presence, or state the copy invariant.\n\n[CR29-L3][LOW][accounting] \"exactly the nine authorized edits (H1–H5, M1–M4, L1–L3)\" lists twelve findings; residual (d) is a third residual carrying AC1(h)/a test versus the packet's two no-AC/no-test residuals.\nFix: reconcile the counts/residual inventory with the ledger before dispatch.\n\n### Positive Observations\nPrune fidelity holds: no tuple/`registeredTool`, `registryDelta.add` type change, handoff staging, stale-handler special-casing, fallback row, or caller-enumeration claim re-entered. AD5's passed-in single verdict and the served-name rule (AD3/AD4, AC1(i)) are correctly threaded; `pinnedToolHandler`/`callPinnedTool` signatures and `internal/config` are untouched; the envelope is one task with a minimal write set.\n\n### Review Limits\nNo shell/Git/LSP: candidate sha256 and the packet digest were not recomputed, and `spec-lint`/`assemble-revision`/tests were not run (consistent with the declared unrun status). CR28-H1/H2/H4/H5/M1/M3/M4/L1/L3 textually close against live bytes; CR28-H3 and CR28-M2 do not (CR29-H1/H3).\n\n### Recommendation\nREQUEST CHANGES\n"
+}

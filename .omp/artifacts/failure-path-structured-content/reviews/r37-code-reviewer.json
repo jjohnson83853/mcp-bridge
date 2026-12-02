@@ -1,0 +1,57 @@
+{
+  "role": "code-reviewer",
+  "reviewerId": "code-reviewer",
+  "candidateId": "failure-path-structured-content-r37",
+  "revision": "r37",
+  "invocationId": "2b9225ce-662f-4d10-a9ee-4dfacbfa3a57",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/spec-r37.md",
+      "sha256": "a1a0bf17ff578ecacb03f4fbab58c1954a4ffb0fa069e98a8a213eb2f0cebf68"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md",
+      "sha256": "cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewFailurePathStructuredContentR37",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r37.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r37",
+      "targetRevision": "r37",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "9b28ea7f03325abde143c84246ca8d3a482ec41afe505326f142ec152a954ad1",
+      "instructionsSha256": "09c5599b42a66013dd277c06f27cee60049e609ab72eb8a40a6f30b4055a4eb0",
+      "requestSha256": "648ea6e9fce9fbdfe187e393f773178009e4eb054f133c0489b0b47c2c5d06e8"
+    },
+    {
+      "name": "CritiqueFailurePathStructuredContentR37",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r37.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r37",
+      "targetRevision": "r37",
+      "reviewerId": "critic",
+      "taskSha256": "dfaeacba2e162e9fbff051f3fed3dfb4eff439353a3f366aeafe4e8eb19e12ed",
+      "instructionsSha256": "09c5599b42a66013dd277c06f27cee60049e609ab72eb8a40a6f30b4055a4eb0",
+      "requestSha256": "dfea3df435a911d7a8aeae623772fb818278bc7a36ea62673a7038beb2e2ac2c"
+    }
+  ],
+  "output": "## Code Review Summary\n\n**Mode:** specification, initial pass for r37 (r36-finding closure verified). **Candidate:** `failure-path-structured-content-r37`. **Files reviewed:** 16 (spec, ticket, ledger/refinement, r36 review, 11 live source/test files).\n**Total Issues:** 7 (CRITICAL 0, HIGH 1, MEDIUM 4, LOW 2)\n\n### Issues\n\n[HIGH][feasibility] AC1 seam cannot publish the supplied schemas/names\nFile: `spec-r37.md` §4 \"Test seam\"; `progressive_session_test.go:258` (`newProgressiveSessionHarness`, no deps param, outside write set); `progressive_projection_test.go:67` (fixed `Discover`, no `OutputSchema`); `progressive_direct_execution_test.go:61`\nID: CR37-H1 · Confidence: HIGH\nIssue: The seam takes only schemas/upstream, but the harness hardcodes `progressiveTestDeps` before `Published`. \"Discover overridden\" after publication never reaches `projected.binding.Def.OutputSchema`, so `repairable=false` and AC1(a)/(b) take the r4 arm; AC1(c)'s 65–128-byte pinned name is inexpressible (config pins `old`). T1 GREEN cannot pass as written.\nFix: specify reload+`surface.Published` with schema-bearing `ReloadDeps` before tools/list, add `serverID/rawName` params, and assert the served descriptor carries the schema pre-call.\n\n[MEDIUM][falsifiability] Suppressed-tool delivery arm unoracled\nFile: AD3 \"Non-repairable ⇒ r4\"; AC3; `progressive_direct_execution_test.go:704`\nID: CR37-M1 · Confidence: HIGH\nIssue: AC1 covers repairable only; AC3's r4 suite uses tools with no schema. R3(a)'s \"without a repairable advertised schema\" (suppressed) class is never invoked, so a body-dropping/S-less regression there passes.\nFix: add AC1(d): pinned unrepairable schema (required `detail`), direct call, assert r4 envelope + full body.\n\n[MEDIUM][falsifiability] Real-object const/`property_path` fills unpinned\nFile: AD3; AC2(iv); AC1(a)/(b)\nID: CR37-M2 · Confidence: HIGH\nIssue: AC2(iv) validates only the publication maxObject; AC1(b) forces the maxObject fallback. AD3's real-object const fill has no oracle.\nFix: add a row requiring `accepted:{const:\"new\"}` (and `property_path`) delivered via the validated real object.\n\n[MEDIUM][contract] `executionState` provenance is impossible at `tools.go:356`\nFile: §4 item 6; AD3; `tools.go:356`; `direct_execution.go:44`\nID: CR37-M3 · Confidence: HIGH\nIssue: dispatch occurs after construction, so no frame exists at `:356`; \"set by this producer at construction from the frame\" cannot be implemented. Item 6 also says `schema` comes \"from the stored verdict\", but AD2 returns only `(maxObject, wrapResult, repairable)`.\nFix: state a construction-time literal (`\"executed\"`, or pass the carrier from `upstream` at delivery) and name `contract.schema = binding.Def.OutputSchema`.\n\n[MEDIUM][falsifiability/anchor] AC2(vii) catalog-only fallback oracle does not exist\nFile: AC2(vii); `service_edge_test.go:418-434,759`; `tools_test.go:975-1001`\nID: CR37-M4 · Confidence: HIGH\nIssue: both cited tests pin `alpha/read`, so a union entry exists; `:1001` is a search-payload assertion. No test exercises \"no union entry ⇒ forward `binding.Def.OutputSchema`\"; a fail-closed implementation passes.\nFix: add an unpinned describe case carrying an `outputSchema` and assert presence.\n\n[LOW][anchor] `projection.go:307` is actually `:312` (two occurrences).\nID: CR37-L1 · Confidence: HIGH\n\n[LOW][intake] Packet says AC1–AC4; candidate reconciles to AC1–AC3; envelope id still `...-r36`. Align ids in canonical state (no oracle is dropped).\nID: CR37-L2 · Confidence: HIGH\n\n### Open Questions (low-confidence, non-blocking)\n- Residual (c) keeps A2 violated for over-ceiling frames; ledger records the strict \"every failure emits schema-valid S\" default. Confirm owner acknowledgement.\n- AD1's shallow copy is safe only for scalar consts; `const` may be an object/array.\n- Verdict recomputed per projection build (per owner/generation), no caching; cost unmeasured.\n- Describe gate: whether it emits `binding.Def.OutputSchema` or the served descriptor's bytes during handoff is unstated.\n\n### Positive Observations\n- Prune fidelity clean: no tuple/`registeredTool`, `registryDelta` type change, handoff AC, stale-handler special-case, fallback row, or caller enumeration.\n- CR36-H1 closed: `progressive_projection_test.go:147,342,522` const-required fixtures validate under AD1 (no `additionalProperties:false`).\n- CR36-H2 closed: `unionTool.target` populated (`projection.go:746`); one descriptor pointer (`:743,751`).\n- CR36-M1/M2/M4, L1/L2/L4 addressed; anchors `:34/:39/:47/:56/:61/:83/:94`, `bounded_delivery.go:24,34,200`, `tools.go:356,555,685` verified exact.\n\n### Review limits\nRead-only; no shell/Git/LSP/tests, so sha256/diff and RED/GREEN are unverified by me. External SDK `omitempty` on `Tool.OutputSchema` not inspected.\n\n### Recommendation\nREQUEST CHANGES"
+}

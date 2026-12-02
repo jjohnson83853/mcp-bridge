@@ -1,0 +1,57 @@
+{
+  "role": "code-reviewer",
+  "reviewerId": "code-reviewer",
+  "candidateId": "failure-path-structured-content-r31",
+  "revision": "r31",
+  "invocationId": "219a663a-6928-4be6-aa96-c88d5907d994",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/spec-r31.md",
+      "sha256": "250a60fdc7e1fa905bf5c6b4789311c218b08254f70b665a2a9b6724feb244e4"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md",
+      "sha256": "cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewFailurePathStructuredContentR31",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r31.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r31",
+      "targetRevision": "r31",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "e208f5ea90befd6a2a70b50692e1079a6f155cf898201da68511e2d9eb07f634",
+      "instructionsSha256": "7d3100ee1014e6445088349e1fbf20e5fcac43f14713898207d4981d8b54f56c",
+      "requestSha256": "83569311b547b56fb4a97fc0fcc9963d88685fed345dd0c3ef05e9e6dcedf8b5"
+    },
+    {
+      "name": "CritiqueFailurePathStructuredContentR31",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r31.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r31",
+      "targetRevision": "r31",
+      "reviewerId": "critic",
+      "taskSha256": "5aaa93d89ddf1ba4ab9bed78ce7e9237caf06d920c3aad9130b46491b70c4a6e",
+      "instructionsSha256": "7d3100ee1014e6445088349e1fbf20e5fcac43f14713898207d4981d8b54f56c",
+      "requestSha256": "2b45a766595aa445ca30a896e7fbbe3ae11f834c8856e10baa5c1d43434b747a"
+    }
+  ],
+  "output": "## Code Review Summary\n\nMode: specification; pass: repair (r31 of r30). Read: spec r31, ticket, ledger, r30 review, live `projection.go`, `tools.go`, `direct_execution.go`, `bounded_delivery.go`, `error_attribution.go`, `result_handle.go`, `tool_metadata.go`, `session_exposure.go`, `catalog/validate.go`, r4/r9/describe test fixtures. Issues: 3 MEDIUM, 2 LOW.\n\n### CR30 closure\nH1 closed: `internalErrorResult` named, `errorResultWithAttribution:47-81` untouched, AC1(h-β) the only S-less pin. H2 closed: 65–128 arithmetic matches `publishedToolName` (wire) vs `effectiveWireName` (`≤64`) bytes. M1/M2 closed: fit predicate is `measured+MaxUpstreamCodeBytes−codeWidth`; 24 at `bounded_delivery_test.go:32`. M3 closed. M4 mechanism closed (union keys `projection.go:312`/`:339`); oracle incomplete (M-2). M5 closed (copy sites `:497-513`, `:743-749`, `:751-753` exist; `:38` untouched). L1 closed. L2 partial (L-1).\n\n### Issues\n[MEDIUM][coverage-gap] Rows 1/3 have no oracle. R1 lists `direct_execution.go:39` and `:55-56` repaired; AC2 covers only rows 2,5,7,8a,10. Both states are constructible (`:39` via unresolvable stored input schema — `tools_test.go:48` schema is storable/publishable; `:55-56` via `directExecutionUpstream` failure, cf. `:453`). AC2's header also claims `:118-119` coverage no subtest provides. Fix: add AC2 (a-vi) `:39`, (a-vii) dispatch failure, and (a-viii) `:118-119` or drop the claim.\n\n[MEDIUM][verifiability] Describe two-candidate fallback untested. AC3(vi-long) union key = `publishedToolName` = wire (first hit); (vi-hash) both candidates equal. Interest-lane 65–128 (union key = `effectiveWireName` hash, `publishedToolName` = wire) is the only case needing the second candidate; untested. Fix: AC3 subtest with the AC1(i) fixture asserting `output_schema` survives.\n\n[MEDIUM][contract-gap] Floor `execution_state` has no carrier. AD3 template = `\"not_started\"`; §4.2 says renderers apply \"frame's true `execution_state`\"; contract gains only `repairable/schema/maxObject/wrapResult/propertyPath`, and `resultEntry` (`result_handle.go:39-58`) has none; AC1(h-α) asserts `\"executed\"`. Fix: name the source (`entry.reference` before drop, or add `executionState` to contract/entry).\n\n[LOW][stale-anchor] CR30-L2 partial: `publishedToolName` is `tools.go:1233-1239` (not `:1232-1240`); `errorResult` `:82-84` (not `:83-85`); `duplicateResultPrefix` `:310` (not `:303`); `recordStructuredContentSubstitution` `:175`; `missingRequiredProperties` `:207`.\n\n[LOW][contract-ambiguity] `internalErrorResult` \"ONLY callers are the renderers\" conflicts with §4.2's \"maxObject floor/S-less applies on no-fit\" at `:50-52`/`:118-119`, which have no fit decision.\n\n### Open Questions\nLOW: AD3 property-path tie-break still unspecified (carried).\nLOW: AC3(iii) \"candidate ALWAYS carries … wrap result\" imprecise — `result` is authored only when required/wrap.\n\n### Positive\nPrune fidelity clean (terms appear only as rejected/pruned). Decisive anchors verified: `:304-305/:340/:354/:356/:412`, `:637/:643/:650/:654/:672/:693/:863`, `:312/:339`, `:518-524/:526`, `:32/:71`. Envelope: one task, 11 write paths, `pinnedToolHandler`/`callPinnedTool` signatures unchanged (benchmark callers unaffected). RED/GREEN specified, not run (honest).\n\n### Review Limits\nNo shell/Git/LSP: sha256, spec-lint, assemble/verify-revision, RED/GREEN unrun.\n\n### Recommendation\nREQUEST CHANGES\n"
+}

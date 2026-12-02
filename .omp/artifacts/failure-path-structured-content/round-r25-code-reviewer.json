@@ -1,0 +1,50 @@
+{
+  "candidateId": "failure-path-structured-content-r25",
+  "revision": "r25",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "dispatchName": "ReviewFailurePathStructuredContentR25",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r25-code-reviewer.json",
+  "findings": [
+    {
+      "id": "CR25-01",
+      "class": "evidence",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR25-02",
+      "class": "authority",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR25-03",
+      "class": "contract-contradiction",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR25-04",
+      "class": "contract-contradiction",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR25-05",
+      "class": "contract-contradiction",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR25-06",
+      "class": "incomplete-coverage",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR25-07",
+      "class": "feasibility",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR25-08",
+      "class": "stale-anchor",
+      "severity": "LOW"
+    }
+  ]
+}

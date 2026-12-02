@@ -1,0 +1,50 @@
+{
+  "candidateId": "failure-path-structured-content-r24",
+  "revision": "r24",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "dispatchName": "ReviewFailurePathStructuredContentR24",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r24-code-reviewer.json",
+  "findings": [
+    {
+      "id": "CR24-01",
+      "class": "spec-conformance",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR24-02",
+      "class": "falsifiability",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR24-03",
+      "class": "evidence",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR24-04",
+      "class": "disclosure",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR24-05",
+      "class": "avoidable-cost",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR24-06",
+      "class": "verifiability",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR24-07",
+      "class": "falsifiability",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR24-08",
+      "class": "anchors",
+      "severity": "LOW"
+    }
+  ]
+}

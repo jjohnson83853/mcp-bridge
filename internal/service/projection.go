@@ -47,6 +47,9 @@ type projectedTool struct {
 	inputSchema   json.RawMessage
 	descriptor    *mcp.Tool
 	descriptorKey []byte
+	maxObject     map[string]any
+	wrapResult    bool
+	repairable    bool
 }
 
 // toolProjection is an immutable, name-sorted view. Its list, direct binding
@@ -254,7 +257,8 @@ func prepareProjectionWithBuiltinTools(owner projectionOwner, previous *toolProj
 			return nil, fmt.Errorf("service: progressive projection repeats tool %q", spec.name)
 		}
 		binding := cloneProjectionBinding(spec.binding)
-		descriptor, err := sdkToolDescriptor(spec.name, binding.Def)
+		maxObject, wrapResult, repairable := computePublicationVerdict(binding.Def.OutputSchema, spec.name, binding.ServerID)
+		descriptor, err := sdkToolDescriptorWithVerdict(spec.name, binding.Def, repairable)
 		if err != nil {
 			return nil, err
 		}
@@ -265,6 +269,9 @@ func prepareProjectionWithBuiltinTools(owner projectionOwner, previous *toolProj
 			inputSchema:   binding.Def.InputSchema,
 			descriptor:    descriptor,
 			descriptorKey: marshalToolDescriptor(descriptor),
+			maxObject:     maxObject,
+			wrapResult:    wrapResult,
+			repairable:    repairable,
 		}
 		projection.tools = append(projection.tools, descriptor)
 		if spec.interested {

@@ -1,0 +1,32 @@
+{
+  "intent": "Refine backlog issue 183 for feature failure-path-structured-content",
+  "instructions": "# Issue refinement — failure-path-structured-content (r0)\n\nRepo: /home/opencode/projects/default/mcp-bridge (Go MCP bridge). Read-only: no edits, no mutating commands, no state writes.\n\n## Authoritative intake\nGitHub issue #183: \"Failure-path results lose structuredContent and surface as an unattributed caller-side error\" (OPEN, owner @jjohnson83853, 2026-11-30T21:29:38Z).\nTicket source: `.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md`.\n\nIssue body essentials:\n- On failure after `outputSchema` is advertised, the bridge returns a text-only result; caller SDK raises `Output validation error: outputSchema defined but no structured output returned` (bridge does not emit this string).\n- Repro: `call_tool` -> `portainer__docker_proxy` with `{\"environment_id\":5,\"path\":\"/containers/json\",\"query_params\":{\"all\":\"true\"},\"select\":\"[].{name:Names[0],state:State,status:Status}\"}`. Env 6 succeeds (20,708 B, paged); env 5 (read-only Docker proxy) fails. Both upstreams up, so upstream erroring.\n- `describe_tool(portainer__docker_proxy)` advertises `output_schema {result: string}`, `x-fastmcp-wrap-result: true`.\n- Expected: attributed bridge error with `code`, `message`, `tool_name: \"portainer__docker_proxy\"`, `server: \"portainer\"`, `retryable`, `execution_state`, `IsError: true`; if `structuredContent` cannot satisfy the advertised schema, do not advertise-and-return-text-only; preserve upstream error body.\n- Acceptance: no caller-side Output validation error and attributed error names tool/server/upstream status; no tool advertises an outputSchema for a path that can return text-only on failure; regression test for a proxied tool whose upstream returns non-2xx while outputSchema is advertised.\n- Cross-refs: #174 closed bounded-frame success path; #177/#178 taxonomy; #173 wrapped-payload projection.\n\n## Task\nThe original issue and its acceptance text are authoritative. Produce the refinement assessment with a bidirectional AC equivalence table. Do not plan the implementation. If the issue needs splitting or an owner decision, follow the role contract (READY / NEEDS_OWNER / BLOCKED) and give ranked resolutions.",
+  "workflowDispatch": {
+    "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+    "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+    "feature": "failure-path-structured-content",
+    "revision": "r0",
+    "schemaVersion": 1,
+    "requests": [
+      {
+        "name": "RefineIssue183FailurePath",
+        "taskId": "T1",
+        "agent": "issue-refiner",
+        "effects": {
+          "kind": "read",
+          "paths": [
+            ".scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md"
+          ]
+        }
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "name": "RefineIssue183FailurePath",
+      "agent": "issue-refiner",
+      "task": "# Target\nRefine backlog issue #183 before its initial planner dispatch for feature `failure-path-structured-content` in /home/opencode/projects/default/mcp-bridge. Read-only; return the structured assessment only.\n\n# Inputs\n- `.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md` (authoritative ticket source, contains the owner's verbatim acceptance text).\n- The issue text supplied in the shared instructions (GitHub issue #183).\n\n# Work\n1. Inventory every required outcome, AC, non-goal, constraint, failure behavior and dependency, preserving issue text by reference.\n2. Judge whether one coherent plan/review cycle can resolve it; cite concrete coupling/testability risks.\n3. Rewrite the request minimally; keep authoritative AC text verbatim and reference it by ID.\n4. Give a bidirectional equivalence table: original requirement/AC -> rewritten clause -> why neither weaker nor stronger observable contract results. Cover errors, boundaries, compatibility (#174/#177/#178/#173, delivered r4 attribution) and nonfunctional requirements.\n5. Return READY only when equivalent scope is bounded and decisive dependencies known; otherwise NEEDS_OWNER with exactly three ranked resolutions, affected ACs and tradeoffs, or BLOCKED naming missing evidence. Do not plan implementation or name code changes beyond the issue's own anchors.\n\n# Output\nThe role's structured schema (`assessment`, `handoff`). `handoff` <= 3072 UTF-8 bytes; full assessment in `assessment`. No file writes.",
+      "solutionSpace": "refinement only: preserve acceptance semantics, decide single-cycle readiness, no implementation design"
+    }
+  ]
+}

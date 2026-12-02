@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "feature": "failure-path-structured-content",
+  "revision": "r42",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "authorizationId": "owner-authorization:98f4dba71dbab15129588bac312ac8bd",
+  "envelopeId": "env-failure-path-structured-content-r42",
+  "packetDigest": "2eef5aafce40313e2d862b5f22d6552210f599e948a0bc4a341b4d4fbdc129d5",
+  "selectedBranchId": "failure-path-structured-content-r42"
+}

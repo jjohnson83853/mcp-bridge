@@ -1,0 +1,40 @@
+{
+  "candidateId": "failure-path-structured-content-r33",
+  "revision": "r33",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "dispatchName": "ReviewFailurePathStructuredContentR33",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r33-code-reviewer.json",
+  "findings": [
+    {
+      "id": "CR33-H1",
+      "class": "feasibility",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR33-M1",
+      "class": "spec-ambiguity",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR33-M2",
+      "class": "coverage-gap",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR33-L1",
+      "class": "stale-anchor",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR33-L2",
+      "class": "spec-consistency",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR33-L3",
+      "class": "spec-consistency",
+      "severity": "LOW"
+    }
+  ]
+}

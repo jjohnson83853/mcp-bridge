@@ -1,0 +1,57 @@
+{
+  "role": "code-reviewer",
+  "reviewerId": "code-reviewer",
+  "candidateId": "failure-path-structured-content-r23",
+  "revision": "r23",
+  "invocationId": "d2d70e77-2c86-4272-bb4f-8d6dc851b244",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/spec-r23.md",
+      "sha256": "1e0c17a6db4e8d549649befd478dd168741d15d8eaff47bd4e349831266c4f1d"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md",
+      "sha256": "cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewFailurePathStructuredContentR23",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r23.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r23",
+      "targetRevision": "r23",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "65ec016c510b238dd93bdd8fdd12e984a517e81b27cd17e44fbf4838acb8f1e8",
+      "instructionsSha256": "07d8d8f83298c82c7e2bf0de94d46f8965ded094c4f72756e4b853be9eb63bd3",
+      "requestSha256": "1ba24059274060faac24371082e32e383ed920d1c27c50b3a565f8d05304db7a"
+    },
+    {
+      "name": "CritiqueFailurePathStructuredContentR23",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r23.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r23",
+      "targetRevision": "r23",
+      "reviewerId": "critic",
+      "taskSha256": "1cc2d912d815eefb52055956d916a0c636e1de62c55113ca328a83ad0ec921fa",
+      "instructionsSha256": "07d8d8f83298c82c7e2bf0de94d46f8965ded094c4f72756e4b853be9eb63bd3",
+      "requestSha256": "06a4759e774d3a3efab01c2f82a53325d95e1470ad59dc7a08c32d247c25c4e3"
+    }
+  ],
+  "output": "## Code Review Summary\n**Mode:** specification (implementation r23) · **Pass:** repair · **Files reviewed:** 8 · **Total:** 5\n\n### By Severity\nCRITICAL 0 · HIGH 1 · MEDIUM 3 · LOW 1\n\n### Issues\n\n**[HIGH][spec-contradiction] Zero-tuple fallback contradicts the unmodified `:863` pin**\n`progressive_direct_execution_test.go:863-877`; `tools.go:330-353`; AC7(iii-d-α; AD7 fallback (3)\nConfidence: HIGH\nThe `:863` call is the 4-arg wrapper → zero tuple → fallback; `coordinator.union[name]` is populated (`newDirectExecutionFixture` publishes via `Published`→`applyRegistryDelta`), and the owner is the probe session → `:330-331`, binding nil → today 5 keys, `server` absent. AC7(iii-d-α requires `server == registration.target.serverID` on exactly that state (and `len==6`, plus `ownerLogs[0][\"server\"]`), so the test fails. If the fallback instead omits `server`, AC7(iii-d-α fails. AD7 scopes server enrichment \"on this class\" (tuple) while the AC applies it to the fallback.\nFix: state one rule — zero-tuple fallback keeps `:351-353` binding-only attribution (r4 pin) and sources only the schema; then rewrite (iii-d-α) to assert `server` absent, or move the α row to the tuple class.\n\n**[MEDIUM][contract-gap] `tools.go:334-335` is unclassified**\nAD7 \"stale-handler class\"; §3 evidence; §9 target 8 (\"enumerated exactly\")\nConfidence: HIGH\nThe arm `registration.target != projected.target || …ServerID/RawName` fires before the `:336` guard and is in neither the guard-consistent (`:338`,`:344`) nor the stale-handler list (`:316-321`,`:330-331`,`:332-333`,`:336-337`). Its contract source is undefined; a binding-derived choice reproduces the C3 defect on a re-pin window (identical descriptors, different target).\nFix: add `:334-335` to the stale-handler class in AD7/T1/§9 and stage it (re-pin same name to another server).\n\n**[MEDIUM][contract-violation] CR22-04 \"sole production call\" is false**\n`projection.go:427`, `:441`, `:964`, `:813`\nConfidence: HIGH\n`validateProjectionDescriptors` takes `[]*mcp.Tool` and has three production callers, two passing `[]*mcp.Tool` (`:427` via `changedProjectionDescriptors`, `:964`). Changing its parameter to the add-entry type breaks both; design item 5 names only `:441`.\nFix: either keep a `[]*mcp.Tool` validator and call it per `entry.descriptor`, or enumerate `:427`/`:964` as updated call sites.\n\n**[MEDIUM][falsifiability] Two AC7 rows name no constructible rejection**\nAC7(iii-d-α), AC7(iii-b)\nConfidence: MEDIUM\n(iii-d-α invokes the 2-arg handler with the registered descriptor on a healthy assembly → key+input-schema+drain all pass → the call executes and never reaches `:354`. (iii-b's \"draining scenario where `projected.binding` is nil\" is contradictory: `:344` requires a non-nil binding; the reachable `:332` state is tool-absent-from-projection, already staged by `removeDirectTestProjectionTool` `:178-190`).\nFix: name the arm-inducing condition (nil assembly or `removeDirectTestProjectionTool`) and drop \"draining\".\n\n**[LOW][editorial] Stale anchors**\nAD7/T1/AC7(vi): pause hook `:1034-1036` (actual `:1038-1039`); add construction `:770-790` (actual `:733-758`); `:674` called an empty-delta return (actual error return). Fix: correct anchors.\n\n### Closure evidence\n- CR22-01 **closed**: `registeredDescriptor.Name` is the served name (`projection.go:312`, `:339` verified).\n- CR22-02 **compile closed**: caller set verified exhaustive (`:1042`, `benchmark:98,:113`, `progressive:842,:863`); behavior-compat **not closed** (finding 1).\n- CR22-03 **closed**: absent/empty ⇒ false (`core.go:27-38` has `RawName`; staged union copy `:494-503` carries bytes; AC7(vi) byte-equality pin).\n- CR22-04 **partial** (finding 3); `delta.add` consumers `:441,:538,:576,:785,:1038-1042` and `session_exposure.go:219` verified.\n- CR22-05 **not closed** (finding 1).\n\n### Limits\nNo test execution (RED/GREEN unrun); cap arithmetic (AC8(vii)/(viii), AC4(v)) not re-derived — declared operational, not normative; no LSP/graph/git evidence.\n\n### Positive\nWrapper preservation is minimal and exhaustive; absent-schema totality and the served-name rule are correct root repairs; AC8(xi) validate-vs-fit split is genuinely discriminating.\n\n### Recommendation\nREQUEST CHANGES\n"
+}

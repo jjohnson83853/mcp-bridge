@@ -1,0 +1,35 @@
+{
+  "candidateId": "failure-path-structured-content-r32",
+  "revision": "r32",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "dispatchName": "ReviewFailurePathStructuredContentR32",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r32-code-reviewer.json",
+  "findings": [
+    {
+      "id": "CR32-M1",
+      "class": "coverage-gap",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR32-M2",
+      "class": "spec-conformance",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR32-M3",
+      "class": "feasibility",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR32-L1",
+      "class": "documentation",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR32-L2",
+      "class": "anchor",
+      "severity": "LOW"
+    }
+  ]
+}

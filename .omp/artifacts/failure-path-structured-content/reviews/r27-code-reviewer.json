@@ -1,0 +1,57 @@
+{
+  "role": "code-reviewer",
+  "reviewerId": "code-reviewer",
+  "candidateId": "failure-path-structured-content-r27",
+  "revision": "r27",
+  "invocationId": "5eee45e3-28a9-42d6-a821-f581bf1f0710",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/spec-r27.md",
+      "sha256": "54b3d40e573f88201a4c3d73149abb1cd9ecab8a8f0474d8fbfb366b41938e29"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md",
+      "sha256": "cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewFailurePathStructuredContentR27",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r27.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r27",
+      "targetRevision": "r27",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "941350ea4e1eac5f7254c154653ab2433357ec0dc6be4cfe22cd31cd21b485bc",
+      "instructionsSha256": "5b446f9f8ffcd8cf6cd28f9528b798e5d4f0c7e7dc9f13b3fbc013fc486d5eb0",
+      "requestSha256": "a3e9894eea04531f4685cae7c6bfc3e7e9e6b0b1cced28e4ed95a59a954f6dbc"
+    },
+    {
+      "name": "CritiqueFailurePathStructuredContentR27",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r27.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r27",
+      "targetRevision": "r27",
+      "reviewerId": "critic",
+      "taskSha256": "458f5261a0724d8805bf87a6977a7a6a965657b1459920d4caaedec38c2ff2eb",
+      "instructionsSha256": "5b446f9f8ffcd8cf6cd28f9528b798e5d4f0c7e7dc9f13b3fbc013fc486d5eb0",
+      "requestSha256": "073584b31a111db23f874de9be8883127205a367c7824f143b8f20b8dd0fd91f"
+    }
+  ],
+  "output": "## Code Review Summary\nMode: specification, Stage 1 (initial); candidate `failure-path-structured-content-r27`, r27. Reviewed 18 files: spec packet plus `direct_execution.go`, `bounded_delivery.go`, `tools.go`, `projection.go`, `tool_metadata.go`, `config/bounds.go`, `config/config.go`, and 6 test files. Issues: 10 — HIGH 4, MEDIUM 4, LOW 2; no CRITICAL.\n\n### HIGH\n**CR27-01 [infeasibility][HIGH]** Bounds source is absent at the advertisement site. AD3/AD5 route the verdict through `config.Parse`, but `config.Parse(data,path)` (`config.go:115`) parses a document; `prepareProjectionWithBuiltinTools` (`projection.go:232→:257`) holds no config, and `RetainedResults` lives on `ToolSurface` (`tools.go:42`). Threading bounds alters `prepareProjection*` callers (`session_exposure.go:218`, `progressive_projection_test.go:509`), beyond \"projection.go:257 only\". Fix: pass bounds/verdict into `sdkToolDescriptor` (widen the envelope) or compute where cfg exists and carry it on `projectionToolSpec`.\n\n**CR27-02 [wrong-oracle][HIGH]** maxObject membership contradicts R2/AC3 and the `progressive_projection_test.go:147,252-255` pin. AD3 adds `result` only if required/wrap and `property_path` only if admitted; R1(e) forbids other authored members. A required non-attribution member (const `accepted`) is absent → invalid → suppressed, yet R2/AC3(v) require it advertised unmodified. AC3(iii) suppression presumes the candidate carries property_path/result; AC3(iv) fails validation, not fit. Fix: specify complete fill (six + result + property_path + required members with determinable const), align AC3(iii)-(v).\n\n**CR27-03 [contract-violation][HIGH]** No verdict carrier. AD6 limits the verdict constructor to publication/describe; §4.4/T1 require every failure site and the `:93-102` block to carry repairable/schema plus the maxObject fallback; the contract gains only repairable/schema and AD5 allows no cache. Per-delivery recomputation contradicts AD6's cost claim. Fix: store the publication verdict on projectedTool/binding and copy it into the contract, or explicitly authorize recomputation.\n\n**CR27-04 [wrong-oracle][HIGH]** AC2(a)/(a-ii)/(a-iv) assert execution_state `not_started`/`unknown` while relying on the maxObject fallback, whose execution_state is fixed `\"executed\"`. With required `result` and no upstream text, the real object fails validation → fallback → executed. Fix: deterministic `result` fill for bridge-constructed failures, or change the ACs.\n\n### MEDIUM\n**CR27-05 [coverage-gap][HIGH]** Row 8b/T1 claim pinned-path input-schema rejections at `tools.go:354`; that switch emits only backend_unavailable/catalog_changed/unknown_tool (invalid_arguments live at `direct_execution.go:39/:47`). Fix: drop 8b or remap.\n**CR27-06 [coverage-gap][HIGH]** No oracle exercises configured-bounds fit: AC3(iv)'s blob-const maxObject fails validation first, so W09E's fit claim is unsupported. Fix: add a fit-only oracle (validating maxObject over a small PreviewCeilingBytes) plus a just-fits control.\n**CR27-07 [contract-violation][MEDIUM]** AD6 gates `:52`/`:119` on `len(contract.schema)>0`; schema bytes also exist for unrepairable tools, contradicting R3(a)'s byte-for-byte r4 rule, while success-origin frames force repairable=false yet AC2(a-iv) requires repair. Fix: gate on an explicit frame verdict.\n**CR27-08 [wrong-oracle][MEDIUM]** AC2(a)'s served-name assertion is satisfiable only by the real object; `maximalFailureObject` has no servedName input. Fix: thread servedName/attribution into it.\n\n### LOW\n**CR27-09 [anchor][HIGH]** `rejectPinnedCall` is `tools.go:412`, not `:413-416`; the \":318 guard\" is `tools.go:318`, not projection.go; row 6's \":314-337 unchanged\" overlaps arms row 8a declares repaired; AC4's `:704-790` omits the final admission subtest.\n**CR27-10 [contract][MEDIUM]** AC1(a) equates `message` with the upstream body while calling it a bounded prefix; state equality only under the cap.\n\n### Positive\nPrune fidelity is clean (no tuple/registeredTool, registryDelta change, handoff AC, stale-handler special-casing, fallback rows, or caller enumeration); `pinnedToolHandler`/`callPinnedTool` are untouched; one task T1 owns AC1-AC4; AD2's one-code rule and the CR26-M6 `content[]` channel are concrete; verification honesty is explicit (RED/GREEN unrun).\n\n### Open question\nResidual (d) vs the dispatch's \"two residuals\": ledger r25 records an owner strict-default acknowledgement; confirm. [Confidence LOW]\n\n### Review limits\nNo shell: supplied sha256 digests unverified; spec-lint and RED/GREEN unrun by this pass; `x-` keyword tolerance remains [INFERENCE] with AC1(g) as the tripwire.\n\n### Recommendation\nREQUEST CHANGES\n"
+}

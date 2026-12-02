@@ -179,6 +179,31 @@ func TestMetadataDescriptorCarriesOutputSchema(t *testing.T) {
 	}
 }
 
+func TestUnrepairableOutputSchemaNotAdvertised(t *testing.T) {
+	assertOutputSchema := func(name string, schema json.RawMessage, want bool) {
+		t.Helper()
+		definition := metadataDefinition()
+		definition.RawName = name
+		definition.OutputSchema = schema
+		binding := &core.Binding{ServerID: "alpha", RawName: name, Def: definition}
+		projection, err := prepareProjectionWithBuiltinTools(
+			projectionOwner{kind: projectionSession, sessionID: "schema-verdict-test", epoch: 1}, nil, 1,
+			[]projectionToolSpec{{name: publishedToolName("alpha", name), binding: binding}}, nil, nil,
+		)
+		if err != nil {
+			t.Fatalf("prepare schema projection: %v", err)
+		}
+		tool := projection.byName[publishedToolName("alpha", name)].descriptor
+		if present := tool.OutputSchema != nil; present != want {
+			t.Fatalf("outputSchema present=%t for %q, want %t", present, name, want)
+		}
+	}
+	assertOutputSchema("unfillable", json.RawMessage(`{"type":"object","properties":{"detail":{"type":"string"}},"required":["detail"]}`), false)
+	assertOutputSchema("invalid-document", json.RawMessage(`{"type":`), false)
+	assertOutputSchema("fixed-const-conflict", json.RawMessage(`{"type":"object","properties":{"message":{"const":"different"}},"required":["message"]}`), false)
+	assertOutputSchema("const-fill", json.RawMessage(`{"type":"object","properties":{"accepted":{"const":"new"}},"required":["accepted"]}`), true)
+}
+
 // Derivation diagnostics must surface constant-text errors only: a malformed
 // configured metadata value must never echo a fragment of the withheld value.
 func TestDerivationErrorDoesNotEchoValue(t *testing.T) {

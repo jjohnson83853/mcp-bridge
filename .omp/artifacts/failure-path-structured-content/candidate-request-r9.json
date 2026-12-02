@@ -1,0 +1,31 @@
+{
+  "candidateId": "failure-path-structured-content-r9",
+  "revision": "r9",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": ".scratch/failure-path-structured-content/spec-r9.md",
+      "sha256": "016e106a37daa560e115eac69693e565eeff455358fec66441301bd35ab8e47f"
+    },
+    {
+      "path": ".scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md",
+      "sha256": "cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02"
+    }
+  ],
+  "reviewers": [
+    {
+      "name": "ReviewFailurePathStructuredContentR9",
+      "taskId": "CR1",
+      "reviewerId": "code-reviewer",
+      "payloadPath": ".omp/artifacts/failure-path-structured-content/cr-payload-r9.json"
+    },
+    {
+      "name": "CritiqueFailurePathStructuredContentR9",
+      "taskId": "CT1",
+      "reviewerId": "critic",
+      "payloadPath": ".omp/artifacts/failure-path-structured-content/ct-payload-r9.json"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "candidateId": "failure-path-structured-content-r28",
+  "revision": "r28",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "dispatchName": "ReviewFailurePathStructuredContentR28",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r28-code-reviewer.json",
+  "findings": [
+    {
+      "id": "CR28-H1",
+      "class": "contract-contradiction",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR28-H2",
+      "class": "contract-violation",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR28-H3",
+      "class": "lifecycle-hazard",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR28-H4",
+      "class": "contract-contradiction",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR28-H5",
+      "class": "coverage-gap",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR28-M1",
+      "class": "contract-violation",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR28-M2",
+      "class": "coverage-gap",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR28-M3",
+      "class": "contract",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR28-M4",
+      "class": "deadweight",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR28-L1",
+      "class": "type",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR28-L2",
+      "class": "anchor",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR28-L3",
+      "class": "ledger",
+      "severity": "LOW"
+    }
+  ]
+}

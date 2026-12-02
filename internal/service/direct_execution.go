@@ -27,6 +27,7 @@ type boundDirectExecution struct {
 	correlation  string
 	requestStart time.Time
 	request      mcp.Request
+	contract     structuredContentContract
 }
 
 func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*mcp.CallToolResult, error) {
@@ -80,7 +81,16 @@ func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*
 	}
 	structuredContent := upstream.StructuredContent
 	if upstream.IsError {
-		structuredContent = attributedUpstreamStructured(upstream.StructuredContent, attribution)
+		if e.contract.repairable {
+			var preserveStructured bool
+			structuredContent, preserveStructured = realFailureObject(upstream.Content, upstream.StructuredContent, e.contract)
+			if preserveStructured {
+				encoded, _ := json.Marshal(upstream.StructuredContent)
+				upstream.Content = append(upstream.Content, &mcp.TextContent{Text: "upstream structured content: " + string(encoded)})
+			}
+		} else {
+			structuredContent = attributedUpstreamStructured(upstream.StructuredContent, attribution)
+		}
 	}
 	result := &mcp.CallToolResult{
 		Content:           upstream.Content,
@@ -91,7 +101,7 @@ func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*
 	identity := e.surface.invocationIdentityForResult(
 		e.request, e.binding.ServerID, e.binding.RawName, e.assembly.CatalogRevision(), args, upstream, projectionDecisionValue,
 	)
-	contract := outputSchemaContract(e.binding.ServerID, e.binding.RawName, e.binding.Def.OutputSchema)
+	contract := e.contract
 	if identity != nil {
 		return e.surface.boundedCallToolResultWithIdentity(e.request, result, upstreamCode, identity, attribution, contract), nil
 	}

@@ -1,0 +1,70 @@
+{
+  "candidateId": "failure-path-structured-content-r35",
+  "revision": "r35",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "dispatchName": "ReviewFailurePathStructuredContentR35",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r35-code-reviewer.md",
+  "findings": [
+    {
+      "id": "CR35-01",
+      "class": "review-finding",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR35-02",
+      "class": "review-finding",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR35-03",
+      "class": "review-finding",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR35-04",
+      "class": "review-finding",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR35-05",
+      "class": "review-finding",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR35-06",
+      "class": "review-finding",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR35-07",
+      "class": "review-finding",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR35-08",
+      "class": "review-finding",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR35-09",
+      "class": "review-finding",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR35-10",
+      "class": "review-finding",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR35-11",
+      "class": "review-finding",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR35-12",
+      "class": "review-finding",
+      "severity": "LOW"
+    }
+  ]
+}

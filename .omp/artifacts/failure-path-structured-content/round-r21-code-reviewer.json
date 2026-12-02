@@ -1,0 +1,30 @@
+{
+  "candidateId": "failure-path-structured-content-r21",
+  "revision": "r21",
+  "reviewerId": "code-reviewer",
+  "verdict": "APPROVE",
+  "dispatchName": "ReviewFailurePathStructuredContentR21",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r21-code-reviewer.json",
+  "findings": [
+    {
+      "id": "CR21-M1",
+      "class": "coverage-gap",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR21-L1",
+      "class": "spec-inconsistency",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR21-L2",
+      "class": "verification-honesty",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR21-L3",
+      "class": "reachability",
+      "severity": "LOW"
+    }
+  ]
+}

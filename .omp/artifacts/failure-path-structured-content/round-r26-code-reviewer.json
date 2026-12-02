@@ -1,0 +1,60 @@
+{
+  "candidateId": "failure-path-structured-content-r26",
+  "revision": "r26",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "dispatchName": "ReviewFailurePathStructuredContentR26",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r26-code-reviewer.json",
+  "findings": [
+    {
+      "id": "CR26-H1",
+      "class": "contract-contradiction",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR26-H2",
+      "class": "contract-contradiction",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR26-M1",
+      "class": "contract-contradiction",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR26-M2",
+      "class": "falsifiability",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR26-M3",
+      "class": "feasibility",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR26-M4",
+      "class": "contract-contradiction",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR26-M5",
+      "class": "contract-contradiction",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR26-M6",
+      "class": "contract-contradiction",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR26-M7",
+      "class": "feasibility",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR26-L1",
+      "class": "stale-anchor",
+      "severity": "LOW"
+    }
+  ]
+}

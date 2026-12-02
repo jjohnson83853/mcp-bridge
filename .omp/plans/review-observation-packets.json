@@ -1360,6 +1360,128 @@
     ],
     "output": "## Code Review Summary\n\n**Subject mode:** specification \u00b7 **Pass:** repair\n**Candidate:** `bridge-error-taxonomy-r21` (spec r21, sha256 `c130fbde\u20265218a1`)\n**Files Reviewed:** 1 spec (r21) \u00b7 prior CodeReviewer `review-critic-r20-raw.md` \u00b7 prior CodeReviewer `review-code-r20-raw.md` \u00b7 evidence pack \u00b7 coordinator ledger \u00b7 issues #177/#178/#179 \u00b7 live anchors `internal/service/{tools.go,direct_execution.go,bounded_delivery.go,result_handle.go}` (read-only; no tests, no hash recompute)\n\n### Prior-finding dispositions (Stage 1, verified against live source)\n\n- **C2 (r20 Critic, reopened) \u2014 CLOSED (behavioural, not wording-only).** All four pin sites now yield **`/x/z`**: \u00a73 (`spec-r21.md:77`), AC2 (`:143`), AC3 (`:145`), T2 (`:173`). No root-exemption text survives (`:34,:96,:101,:120,:264`). The acceptance change is authorized: ledger `OWNER RULING (2026-11-30) \u2014 root-self-reference pointer` records \"**Owner ruled A: `/x/z`**\". The algorithm reproduces it: root position `x` is the sole offender (value `{}` fails root via `Resolved`), and the expanded root's single missing member `z` deepens the pointer to `/x/z`; the fixture stays satisfiable (`{\"x\":{\"z\":1},\"z\":1}` asserted).\n- **CR20-R1 / CR20-D1 \u2014 PARTIALLY CLOSED.** The C2-row staleness half is addressed (dedicated `C2 (r18, reopened)` and `C2 (r20, reopened again)` rows). The explicit half \u2014 **add `CR19-R1`/`CR19-R2` disposition rows** \u2014 is not met; `CR19` appears nowhere in the \u00a79 table (only at `:7,:95,:144,:145`). See CR-R21-1.\n- **CR20-R2 / CR20-D2 \u2014 CLOSED.** AC2 (`:144`) now carries the non-structural reference/inline twin omission row (`$defs.n` with two offending present members + inline twin, both \u21d2 omission).\n- **CR20-R3 / CR20-D3 \u2014 CLOSED.** No `U+FFFD` remains in the file; AC3 (`:145`) renders `\u21d2`.\n\n**Independent enumeration check (R1/R3 completeness).** Re-derived from the live tree and matching \u00a74/\u00a72 exactly: `call_tool` attributed `tools.go` 903,908,917,921,927,932,946,952,958,965,1009,1015,1071; `describe_tool` 585,589,596,600,605,608,612,667,673; delivery `bounded_delivery.go` 52,119,269; four-key carve-out `bounded_delivery.go:807`, `result_handle.go:489,:496`; `direct_execution.go` 38,43,52 attributed. `failureResult` (`tools.go:1322-1327`) is reachable only from `searchTools`/`exposeTools` \u21d2 R1-vacuous, correct. Admission-log set (`tools.go` 409,595,599,729,733,763,902,907,916,920,926,931,951,957,964; `direct_execution.go` 37,42) is exact. #178 AC1\u2013AC5 (R1\u2013R4) and #179 AC6\u2013AC8 (R5) literally covered; AC9/AC10 correctly declared bridge-side and authorized.\n\n### By Severity\n- CRITICAL: 0 \u00b7 HIGH: 0 \u00b7 MEDIUM: 0 \u00b7 LOW: 2\n\n### Issues\n\n[LOW][documentation] \u00a79 still lacks disposition rows for the r19 findings\nFile: `.scratch/bridge-error-taxonomy/spec-r21.md:261`\nID: CR-R21-1 (reopens CR20-R1)\nConfidence: HIGH\nIssue: CR20-R1's fix required adding `CR19-R1`/`CR19-R2` rows to the \u00a79 table; the r21 table adds only `CR20-D1..D3` and reframes D1's oracle as \"the rows this row heads\". The r19 round's MEDIUM/LOW findings remain undispositioned in \u00a79 (their substance lives in AC2/AC3/T2 text, not the ledger), so the table's own CR-R18-10 invariant still fails.\nFix: Add `CR19-R1` and `CR19-R2` rows (disposition `REPAIRED r20`), or amend the `CR20-D1` row to state explicitly that the r19 findings' disposition is recorded in the AC3/T2 rows.\n\n[LOW][stale-citation] \u00a71 revision metadata names superseded revisions as current\nFile: `.scratch/bridge-error-taxonomy/spec-r21.md:17` (and `:7`)\nID: CR-R21-2\nConfidence: HIGH\nIssue: `:17` states \"r17 is the current canonical revision \u2026 unchanged from r15\", contradicting the header and `:7` (\"repaired in **r21**, which is the current canonical revision (patched from r20\u2026)\"). `:7` also self-contradicts: \"\u2192 r19 (this revision)\". Separately, the \u00a79 rows rename the r20 CodeReviewer IDs `CR20-R1/R2/R3` to `CR20-D1/D2/D3`, hurting cross-revision traceability.\nFix: Set `:17`/`:7` to r21 patched-from-r20; keep the r20 finding IDs as issued (`CR20-R1..R3`) alongside any local label.\n\n### Open Questions (low-confidence \u2014 surfaced, not blocking)\n[HIGH] Owner-authorization provenance for the `/x/z` acceptance change\nFile: `.omp/plans/bridge-error-taxonomy/ledger.md:521-527`\nConfidence: LOW\nIssue: The deliberate acceptance change rests on the coordinator ledger's \"Owner ruled A: `/x/z`\" entry; no separate owner statement appears in the tracked artifacts or on #178 (whose three comments concern amendment A and ruling B, not the pointer). The r20 Critic required \"renewed affected owner confirmation\". Ledger record is likely sufficient; flag only for provenance.\nFix: If independence is required, cite the owner's raw confirmation in \u00a71/\u00a79 beside the ledger reference.\n\n### Positive Observations\n- The C2 repair is behavioural with all four pin sites and the ledger authority reconciled; no root-expansion exemption was smuggled in.\n- `errorResult`/`logAdmissionFailure` inventories and the four-key carve-out remain exact against the live tree, with the R1-vacuous surfaces correctly separated.\n- D2/D3 residuals are genuinely closed (twin row present; no corrupted bytes remain).\n\n### Recommendation\nAPPROVE"
    }
+  },
+  {
+   "candidateId": "bridge-error-attribution-complete-r3",
+   "revision": "r3",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-attribution-complete/review-code-r3-raw.md",
+    "sha256": "8ebb57f8c2197cc682a049055d2027cf384622560e1bc3cd4ce900fe65696474"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-attr-r3",
+    "candidateId": "bridge-error-attribution-complete-r3",
+    "revision": "r3",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-attribution-complete/spec-r3.md",
+      "sha256": "4e55188933d810f08911a44d4470ff3787692cf19fa5dcda8af08fb78c10730e"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewSpecAttrR3",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        ".scratch/bridge-error-attribution-complete/spec-r3.md"
+       ]
+      },
+      "targetCandidateId": "bridge-error-attribution-complete-r3",
+      "targetRevision": "r3",
+      "reviewerId": "code-reviewer-spec-attr-r3",
+      "taskSha256": "060255e2ab3fab9ad91807fdbeb889df662d8eb0c6b737940d4c83e88ac7dc83",
+      "instructionsSha256": "060255e2ab3fab9ad91807fdbeb889df662d8eb0c6b737940d4c83e88ac7dc83",
+      "requestSha256": "3533224df3bd2741952536cdbab70c494dab0fbbce737aeea188010606f43fd9"
+     },
+     {
+      "name": "CriticSpecAttrR3",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        ".scratch/bridge-error-attribution-complete/spec-r3.md"
+       ]
+      },
+      "targetCandidateId": "bridge-error-attribution-complete-r3",
+      "targetRevision": "r3",
+      "reviewerId": "critic-spec-attr-r3",
+      "taskSha256": "060255e2ab3fab9ad91807fdbeb889df662d8eb0c6b737940d4c83e88ac7dc83",
+      "instructionsSha256": "060255e2ab3fab9ad91807fdbeb889df662d8eb0c6b737940d4c83e88ac7dc83",
+      "requestSha256": "940f39b1517923adcc3f381a9760b952dd68289a5affadc6062626e801f755e1"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Mode:** specification, repair pass (4th). Candidate: `.scratch/bridge-error-attribution-complete/spec-r3.md`. Read-only; every anchor below re-checked against the worktree. Limits: no test execution, no `spec-lint.mjs` run (planner reports it unrun), and the Go module cache is unreadable here, so `jsonschema.Schema.Extra` is confirmed only indirectly (spec itself marks it `[INFERENCE]` assumption (a); `go.mod` pins jsonschema-go v0.4.3).\n\n### Per-finding disposition\n- **F-A CLOSED (HIGH).** `tools.go:755-756` is the per-entry `publicToolNamePattern` rejection returning five-key `invalid_arguments` before the sink; the pattern (`catalog/schema.go:19`) rejects `\"missing\"` and admits `alpha__not_registered`, so `service_edge_test.go:941-943` (`len != 5`, verified) is a shape pin, and the miss sink is `:767-770`. AC7(h) now uses its own parseable-unpublished fixture \u21d2 six keys; AC7(i) asserts the pin green throughout. Every occurrence of `941-943` in r3 (lines 27, 30, 39-40, 47, 64, 84, 99, 120, 129, 158, 164, 208) is consistently five-key; no stale six-key instruction survives.\n- **F-B CLOSED (MEDIUM).** R4 now scopes the supersession to r21:200's four-field class (\"failures carrying neither attribution nor a miss classification\"), parseable misses 5\u21926 at `:617`/`:770`/`:940`, empty-name 4\u21925. Verified: the r21 pins are 5 keys at `:941-943` and 4 keys at `service_edge_test.go:841-844`; r21:200 does say \"unattributed failures stay exactly four fields\". AD4, AC7(d)/(g)/(h), \u00a78(b) agree.\n- **F-C CLOSED (MEDIUM).** R3 carries \"except when the result pages\" with `bounded_delivery.go:66` (ceiling), `:97` (terminal render), `:124` (preview frame) \u2014 all three verified exact; AC6 declares under-ceiling fixtures; R1 exception (ii) cross-referenced.\n- **F-D CLOSED (LOW).** AC5's RED is now text-only; the `property_path` RED is assigned to AC4, which states it explicitly. No contradiction with T1\u2192T2 dependency order.\n- **F-E FIXED, residual LOW nits.** `keywordApplies :219-231` and budgets `:9-13` are exact. `decideContainerWithResourceChain` actually closes at `:380`, not `:379`; the adjacent `representable` is `:780-787`, not `:779-786` (both shifted one line; `representableSchema :789-813` and `:800-801` are exact).\n\n### Convergence scan (no blocking defect)\nAC7 fixtures are realizable: `core.PublicName` returns `t_`+base32 (`core.go:101-112`, no `__`) \u21d2 `unparseable_name`; `alpa__read`/`alpha__not_registered` split via `ParseWireToolName` (`config.go:1285-1291`), `\"alpha\"` is in `Bindings()`; empty name reaches `resolveBinding(\"\")` with `requestedToolName(\"\")==\"\"` \u21d2 5 keys, `tool_name` absent. AC2's four-key rows route through `errorResult` (`bounded_delivery.go:806`, `result_handle.go:489/:496`); AC2(c)'s `guardEmptyBoundedFrame:259` returns `errorResultWithAttribution`. T2's text-site list is complete: the only failure-text equality assertions in the repo are `:1026`, `:1155`, `progressive_direct_execution_test.go:243`, `bounded_delivery_attribution_test.go:39` (no other Go test pins those messages; only `.omp`/`.scratch` artifacts do). T4's log pairing matches source (describe miss logs nothing; `:939`, `:769` emit) and `logAdmissionFailureWithAttribution` reads only `toolName`/`server`. No existing `x-mcp-header` test pin exists to be broken by T1. All edits fall inside \u00a710 writePaths; R1's r21:53/:133/:200 quotes verify.\n\n### Open Questions (non-blocking)\n- [LOW] R3's parenthetical defines only size-ceiling paging, while an under-ceiling duplicate-reference substitution (`bounded_delivery.go:78`) can also replace the payload; R1(ii)'s cross-reference names \"substitution wrappers\", so intent is covered. Suggest \"except when delivery substitutes a frame\". Confidence: LOW on materiality (retained-result surface predates the feature; AC6 uses fresh invocations).\n- [LOW] The two one-line range nits above (\u00a73 \"VERIFIED\" list).\n\n### Positive Observations\nAnchor discipline is now strong: the miss/shape boundary is stated once (R4 scope note) and echoed consistently through AD4, T4, \u00a76.1, \u00a78, \u00a79. Per-row RED reasoning (AC7(i) green-before, AC6(c) genuine RED, AC4 owning the helper-level failure) is genuinely discriminating, and the supersession scope is explicit rather than silent.\n\n### Recommendation\nAPPROVE",
+    "invocationId": "19ceca9a-e5bf-4b34-af5a-26075e41d410"
+   }
+  },
+  {
+   "candidateId": "bridge-error-attribution-complete-r4",
+   "revision": "r4",
+   "source": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/bridge-error-attribution-complete/review-code-r4-raw.md",
+    "sha256": "fecb0648d6bcc8c14c6a887cf410ba2339fa3e1588a04559e5291d08309e9888"
+   },
+   "packet": {
+    "role": "code-reviewer",
+    "reviewerId": "code-reviewer-spec-attr-r4",
+    "candidateId": "bridge-error-attribution-complete-r4",
+    "revision": "r4",
+    "authorIds": [
+     "planner"
+    ],
+    "inputs": [
+     {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/bridge-error-attribution-complete/spec-r4.md",
+      "sha256": "341fa78ca47dc332257eb36f1a7e4973b95292ffcd37ffc219d882a328f0942a"
+     }
+    ],
+    "dispatches": [
+     {
+      "name": "ReviewSpecAttrR4",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        ".scratch/bridge-error-attribution-complete/spec-r4.md"
+       ]
+      },
+      "targetCandidateId": "bridge-error-attribution-complete-r4",
+      "targetRevision": "r4",
+      "reviewerId": "code-reviewer-spec-attr-r4",
+      "taskSha256": "73fd1d35c601325d318a670c5dddafb6683514f5104753458e293d0d0a008808",
+      "instructionsSha256": "73fd1d35c601325d318a670c5dddafb6683514f5104753458e293d0d0a008808",
+      "requestSha256": "07730adf93461db987dbe08f294cec31336f0aa9ab5854f7925aacc9038d3670"
+     },
+     {
+      "name": "CriticSpecAttrR4",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+       "kind": "read",
+       "paths": [
+        ".scratch/bridge-error-attribution-complete/spec-r4.md"
+       ]
+      },
+      "targetCandidateId": "bridge-error-attribution-complete-r4",
+      "targetRevision": "r4",
+      "reviewerId": "critic-spec-attr-r4",
+      "taskSha256": "73fd1d35c601325d318a670c5dddafb6683514f5104753458e293d0d0a008808",
+      "instructionsSha256": "73fd1d35c601325d318a670c5dddafb6683514f5104753458e293d0d0a008808",
+      "requestSha256": "4b4857a6c8663e5116660d1fa83329b1a9912333495274b1f7d1431284893a09"
+     }
+    ],
+    "output": "## Code Review Summary\n\n**Mode:** Specification (final pass) \u2014 candidate `.scratch/bridge-error-attribution-complete/spec-r4.md` (r4), reviewed against r21 contract, tickets 01\u201304, and live source anchors.\n\n**Files Reviewed:** 1 spec + 3 prior review artifacts + 3 source files (read-only)\n\n### By Severity\n- CRITICAL: 0 \u2014 HIGH: 0 \u2014 MEDIUM: 0 \u2014 LOW: 0\n\n### C1 closure (independently verified)\n**FIXED.** `spec-r4.md:66` now reads: parse succeeds + exact `ServerID` match \u21d2 `unknown_tool`, empty segment; no match \u21d2 `unknown_server` with the parsed segment. Compare r3 (`spec-r3.md:64`), which had the inverted mapping.\n\nConsistency across every dependent statement:\n- `spec-r4.md:24-25` (R4 definitions), `:28` (`:159-170` membership definition), `:39` (R4 projection), `:87` (T4 edits), `:123` (T4 task), `:91` (W09E T4 counterexample \u2014 absence of an exact byte match \u21d2 `unknown_server`), `:146` (\u00a78 failure mode), `:71` (inversion recorded as rejected), `:168` (C1 disposition). No residual inverted phrasing found.\n- AC7 `:101`: (a) `alpa__read` \u21d2 `unknown_server` + `miss_segment:\"alpa\"`; (b) `alpha__not_registered` \u21d2 `unknown_tool`, no `miss_segment`. Matches AD4 exactly.\n\nSource corroboration: `internal/core/core.go:159-170` \u2014 `Bindings()` enumerates `b.bindings` only, so a zero-tool `Register(..., nil)` server is unpublished, as R4 states; `config.ParseWireToolName` (`config.go:1285-1291`) requires a non-empty split at the first `__`; `core.PublicName` (`core.go:101`) is `t_` + 52 lowercase base32 chars (no underscore), so hash names are genuinely unparseable \u2014 AC7(c) holds; empty `wire.ToolName` reaches `resolveBinding(\"\")` at `tools.go:937` and misses at `:940` with empty `attribution.toolName`, matching AC7(d)'s five-key shape (`error_attribution.go:50-58` emits `tool_name` only when non-empty).\n\n### Repair containment\nDelta r3\u2192r4 is confined as claimed: \u00a71 status line; R4 anchor `:159`\u2192`:159-170` and projection parentheticals; AD4 rewrite (+2 lines); F-E endpoint nit `:238-380` (\u00a73 VERIFIED, T1 prohibited list, \u00a79 note); consistency edits to T4 edits/task, W09E, \u00a78; \u00a79 C1 table. R1/R2/R3/R5 texts, all AC oracle texts (AC1\u2013AC8), the AC/requirement/task machine-state JSON, and the envelope are unchanged.\n\n### Open Questions\nNone.\n\n### Review limits\n`workflow-policy/spec-lint.mjs` unrun (no shell); stated as unrun in \u00a71, not claimed passed. No tests or runtime checks executed \u2014 this is a specification pass.\n\n### Positive Observations\nThe repair names the corrected mapping in six independent places and records the inversion as a rejected alternative, making a later silent re-inversion visible to T4's implementer. AC7's key-set rows make the branch behavior falsifiable rather than prose-only.\n\n### Recommendation\nAPPROVE",
+    "invocationId": "79949376-ae2f-41a5-a728-8f3d3d761687"
+   }
   }
  ]
 }

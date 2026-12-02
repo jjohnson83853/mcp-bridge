@@ -1,0 +1,45 @@
+{
+  "candidateId": "failure-path-structured-content-r38",
+  "revision": "r38",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "dispatchName": "ReviewFailurePathStructuredContentR38",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r38-code-reviewer.json",
+  "findings": [
+    {
+      "id": "CR38-H1",
+      "class": "review-finding",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR38-H2",
+      "class": "review-finding",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR38-M1",
+      "class": "review-finding",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR38-M2",
+      "class": "review-finding",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR38-M3",
+      "class": "review-finding",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR38-L1",
+      "class": "review-finding",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR38-L2",
+      "class": "review-finding",
+      "severity": "LOW"
+    }
+  ]
+}

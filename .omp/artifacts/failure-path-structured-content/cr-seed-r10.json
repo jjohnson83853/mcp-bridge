@@ -1,0 +1,34 @@
+{
+  "intent": "code-reviewer review of failure-path-structured-content-r10",
+  "instructions": "# Shared review packet — feature failure-path-structured-content, revision r10 (repair pass)\n\nRepo: /home/opencode/projects/default/mcp-bridge (Go MCP bridge). Read-only: no edits, no mutating commands.\nCandidate: `failure-path-structured-content-r10` (author planner), spec `.scratch/failure-path-structured-content/spec-r10.md` sha256 4801422ac1c7daf1576ee9293d45c7ef4f9a4f649ec91417b96292c389a7af30, packet digest null.\nTicket: `.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md` sha256 cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02 — owner acceptance A1–A3 verbatim.\n\n## Authoritative intake\n- GitHub issue #183: failure-path results lose structuredContent and surface as an unattributed caller-side error.\n- Refinement r0 READY: `.omp/artifacts/failure-path-structured-content/refinement-r0.json` (A1–A3 binding).\n- Root-cause r0: `.omp/artifacts/failure-path-structured-content/root-cause-r0.md`.\n- Round-9 CodeReviewer observation (r9): verdict REQUEST CHANGES (F1-F6). The r10 spec claims every finding amended; verify the superset candidate and the measured arithmetic, not the prose.\n\n## What changed r9 -> r10 (planner's claimed dispositions)\n- CR9-01 (F1): proof validation candidate restored to a true key-set superset incl. property_path/lookup_miss/miss_segment; additionalProperties:false six+result schemas suppressed; AC8 row.\n- CR9-02 (F2): primary under-ceiling sentinel for flagless required result pinned by AC1(v).\n- CR9-03 (F3): reload-level oracle AC8(x) for tools/list omission, no catalog_changed, registry re-add consistency.\n- CR9-04 (F4): maximal duplicate/terminal seeds pinned with is_error:false.\n- CR9-05 (F5): sdkToolDescriptor routes through the AD8 proof cache.\n- CR9-06 (F6): budget uses measured widths 174/150/151 -> 645 budget, ~101 margin.\n- Envelope unchanged.\n\n## W09E risk packet\n- Lifecycle: under-ceiling pass-through, commit, duplicate, preview, terminal, TTL-retire, page/retrieval carve-out.\n- Shared state: resultMu-guarded store; fresh repaired maps; entry.reference never written; descriptor-key consistency on targeted non-advertisement.\n- Contract: R1 AC1/AC2/AC7; R2 AC3; R3 AC4; R4 AC5; R5 AC6/AC8; exact-ceiling vs 8193 boundary.\n- Authority: A1–A3 verbatim; AD4/AD5/AD6 declarations; no blanket removal.\n- Observability: existing backend_complete/mcp_complete warn + structured_content_substituted; no new vocabulary.\n- Repair closure: root invariant across every branch, not only CR1 findings.\n\n## Verification honesty\nRED/GREEN specified, not run. Pinned suites (`progressive_direct_execution_test.go:704-790`, `bounded_delivery_test.go:206,452,1590`, `tool_metadata_test.go:170-178`, `service_edge_test.go:759`) must pass unmodified.\n",
+  "workflowDispatch": {
+    "schemaVersion": 1,
+    "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+    "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+    "feature": "failure-path-structured-content",
+    "revision": "r10",
+    "requests": [
+      {
+        "name": "ReviewFailurePathStructuredContentR10",
+        "taskId": "CR1",
+        "agent": "code-reviewer",
+        "effects": {
+          "kind": "read",
+          "paths": [
+            ".scratch/failure-path-structured-content/spec-r10.md"
+          ]
+        },
+        "targetCandidateId": "failure-path-structured-content-r10",
+        "targetRevision": "r10"
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "name": "ReviewFailurePathStructuredContentR10",
+      "agent": "code-reviewer",
+      "task": "# Target\nINDEPENDENT Stage-1 CodeReviewer repair review (specification mode) of candidate `failure-path-structured-content-r10` revision r10 for issue #183. Read-only.\n\n# Inputs\n- `.scratch/failure-path-structured-content/spec-r10.md` sha256 4801422ac1c7daf1576ee9293d45c7ef4f9a4f649ec91417b96292c389a7af30 — candidate under review.\n- `.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md` sha256 cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02 — owner acceptance A1–A3.\n- Round-9 observation (r9): REQUEST CHANGES with F1-F6 (ledger `.omp/artifacts/failure-path-structured-content/ledger.md`).\n- `.omp/artifacts/failure-path-structured-content/refinement-r0.json`, `.omp/artifacts/failure-path-structured-content/root-cause-r0.md`.\n\n# Focus (repair pass, W09D)\n1. Verify every r10 closure (F1-F6), especially the key-set superset and measured widths and the actual source anchors; a prose claim is not closure.\n2. Report regressions and new HIGH/MEDIUM findings introduced by the r10 delta (new write paths: `tool_metadata.go`, `tools.go`, `tool_metadata_test.go`); do not re-enumerate resolved LOWs.\n3. Attack the highest-risk amended decisions: validator-gated conformance and its failure fallback; targeted non-advertisement vs A2/A3 and descriptor-key churn; `rejectPinnedCall` contract threading; wrap-flag gating; AC4 key formula.\n4. Trace R1–R5 → AC1–AC8 → T1–T3 for ownership, falsifiability and envelope feasibility.\n5. Report unavailable evidence as a review limit.\n\n# Output\nFindings with class, severity, confidence, exact anchors and concrete fix. End with one verdict: APPROVE, REQUEST CHANGES, or COMMENT. Do not implement.",
+      "solutionSpace": "independent repair-pass verification of r2 closures and regressions"
+    }
+  ]
+}

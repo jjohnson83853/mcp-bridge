@@ -1,0 +1,57 @@
+{
+  "role": "code-reviewer",
+  "reviewerId": "code-reviewer",
+  "candidateId": "failure-path-structured-content-r33",
+  "revision": "r33",
+  "invocationId": "f797bc0e-733f-491e-aef7-e426a425fe4e",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/spec-r33.md",
+      "sha256": "74e16ce4b4285ecbbd1d976a397426ddeabf0e0e7ec6e51ca3a4a094c5341887"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md",
+      "sha256": "cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewFailurePathStructuredContentR33",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r33.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r33",
+      "targetRevision": "r33",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "20e8ffee5afaab0e4aa622f01d564394657764ad468339935a575b9eaa2d9854",
+      "instructionsSha256": "dc9a1d3d2c478cfa8282f5c40244725058d9c3eb2dc41523160e4c98585c2e0e",
+      "requestSha256": "88e4e34af3d436a550f791e4ce55d7efd1ce1f67c6bf99709d41ad6d3bcfe0b5"
+    },
+    {
+      "name": "CritiqueFailurePathStructuredContentR33",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r33.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r33",
+      "targetRevision": "r33",
+      "reviewerId": "critic",
+      "taskSha256": "185b7f780ee551c3d6f942dab3d4f848adbe27962885536590b93465670305f0",
+      "instructionsSha256": "dc9a1d3d2c478cfa8282f5c40244725058d9c3eb2dc41523160e4c98585c2e0e",
+      "requestSha256": "928d5e07578fc90c4d2ab0dfa9fb8e223c7fa2e11fcb1130566fa0b4bc476f29"
+    }
+  ],
+  "output": "## Code Review — `failure-path-structured-content` r33 (specification mode, initial pass)\n\n**Subject:** spec r33 (sha256 74e16ce4…). **Mode:** specification; **pass:** initial. **Limits:** read-only, no git/LSP/shell; RED/GREEN not run (not claimed). All anchors re-checked against live bytes.\n\n### Issues\n\n**[HIGH][feasibility/spec-conformance][Confidence: HIGH] Describe gate is not inside a barrier-held section**\nFile: spec AD5, §4 design item 6, §4 shared-state, T1 (tools.go clause); live `internal/service/tools.go:685-686`.\nIssue: the plan says the `describe_tool` gate resolves `coordinator.union` \"under the barrier-held critical section … the same sections that already read `coordinator.union` at `:325` and `:92-97`\". Live: the gate (`payload[\"output_schema\"]` at `:686`) holds **no** barrier; `union` is replaced/mutated under the barrier (`projection.go:1017-1020`, `462-463`) and read under it at `tools.go:325` and `session_exposure.go:92-97`. Implemented as written → unsynchronized concurrent map read (data race; `go test ./...` without `-race` misses it). §3's [INFERENCE] also wrongly lists `:305` among \"existing\" sections, contradicting §3's own \"coordinator is acquired only at `:308`\".\nFix: require a NEW critical section in the describe handler (`coordinator := t.projectionCoordinator(); coordinator.barrier.Lock()` around both candidates, unlock before use); add it to T1's tools.go change list; correct §3/§4.\n\n**[MEDIUM][spec-ambiguity][MEDIUM] `property_path` has two conflicting sources**\nFile: spec AD3(ii)/AD4/AD6, T1 `realFailureObject(..., propertyPath string, ...)`; live `direct_execution.go:43-44`, `:34`.\nIssue: `contract.propertyPath` is the publication-maximal derivable path; the real object may carry `property_path` only when a live path was derived (row 2). The same-named constructor parameter invites passing `contract.propertyPath`; rows 5/7/8 have live contracts whose publication path can be non-empty, and no oracle asserts absence there (AC2(a-vi) asserts absence only for the unresolvable-input row), so a fabricated `property_path` passes every test.\nFix: define the parameter as the frame's real path (`\"\"` unless `attribution.propertyPath` set); state `contract.propertyPath` is consumed only inside maxObject construction; pin equality in AC2(a-ii).\n\n**[MEDIUM][coverage-gap][MEDIUM] AC1 variant constructor is named but not parameterized**\nFile: spec AC1/T1 constructor; AC2(a-ii)/(a-vi)/(a-vii); live `progressive_direct_execution_test.go:61,140`, `progressive_projection_test.go:155-158,208`.\nIssue: (a-ii) needs a required input property, (a-vi) the unresolvable input schema, (a-vii) the fixture `directExecutionUpstream` plus the post-reload `*Assembly`/`projectedTool` for `directAdapterForTest`; the description fixes only Discover+OutputSchema+rawName, and `newDirectExecutionFixture` cannot be reused (it reloads `progressiveTestConfig(t,\"old\")`).\nFix: specify the helper's signature/returns (input+output schema, upstream → harness/assembly/projection/owner), built from `progressiveTestDeps(upstream)` with Discover overridden; name it in (a-ii)/(a-vi)/(a-vii).\n\n**[LOW][stale-anchor][HIGH]** `projection.byName` literal is `:262-268`, not `:267-273` (five citations: §3, AD6, design 5, T1, §9); `result_handle.go:142` is `:141`. §3's \"every anchor read-verified this pass\" is overstated — recurrence of the CR32-L2 class.\n\n**[LOW][spec-consistency][HIGH]** AD6 names `maximalFailureObject` as the publication constructor; no such symbol exists in the design/T1 inventory (the maxObject is built inside `computePublicationVerdict`).\n\n**[LOW][spec-consistency][HIGH]** AC3(iii) says the candidate \"ALWAYS also carries … the wrap `result`\"; AD3(iii) carries `result` only when required or `x-…-wrap-result:true`, and the cited six-key closed fixture has neither. Suppression still holds via `property_path`.\n\n### Closure evidence\nCR32-M1 closed as the seam (recipe verified live); residual parameterization is issue #3. M2 closed (`:305`/`:349-354` overrides specified; live `:303`, `:350-354` confirm the gap). M3 closed (adapter has `projectedTool`; feasible). L1 closed (four files match the write set). L2 closed (`:448-478`; live subtest starts at 448; only the historical `:452-478` mention survives).\n\n### Open Questions\n**[HIGH]** AC2 has no `(d)` subtest (jumps (c)→(e)); residual (d) is pinned by AC1(h-β). State the deliberate skip.\n\n### Positive Observations\nPrune fidelity clean (no tuple/`registeredTool`, no `registryDelta.add` change, no handoff/stale-handler special-casing, no fallback rows, no caller enumeration). AD5 one-source verdict, byte-frozen `errorResultWithAttribution`, renderer-only `internalErrorResult`, and pinned `pinnedToolHandler`/`callPinnedTool` signatures match live bytes. Envelope: one T1, 11 write paths. AC1(h) ceiling formula matches live `resultReferenceFits` (`bounded_delivery.go:248-258`).\n\n### Recommendation\nREQUEST CHANGE**Recommendation**\nREQUEST CHANGES\n"
+}

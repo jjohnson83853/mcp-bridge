@@ -1,0 +1,35 @@
+{
+  "candidateId": "failure-path-structured-content-r23",
+  "revision": "r23",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "dispatchName": "ReviewFailurePathStructuredContentR23",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r23-code-reviewer.json",
+  "findings": [
+    {
+      "id": "CR23-H1",
+      "class": "spec-contradiction",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR23-M1",
+      "class": "contract-gap",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR23-M2",
+      "class": "contract-violation",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR23-M3",
+      "class": "falsifiability",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR23-L1",
+      "class": "editorial",
+      "severity": "LOW"
+    }
+  ]
+}

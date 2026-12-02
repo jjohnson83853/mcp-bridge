@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "feature": "failure-path-structured-content",
+  "entries": [
+    {
+      "id": "failure-path-structured-content:failure-path-structured-content-r42:r42:reviews.specification",
+      "feature": "failure-path-structured-content",
+      "candidateId": "failure-path-structured-content-r42",
+      "revision": "r42",
+      "checkpoint": "reviews.specification",
+      "reason": "Owner waiver: accept R41-1..R41-7 and skip the independent review gate for the narrowed #183 delivery.",
+      "receipt": {
+        "sourceId": "src-owner-authorization-98d562c5c5ddf21c",
+        "recordedAt": "2026-12-02T00:13:10.000Z",
+        "response": {
+          "origin": "user",
+          "explicit": true,
+          "timedOut": false,
+          "automatic": false,
+          "packetDigest": "2eef5aafce40313e2d862b5f22d6552210f599e948a0bc4a341b4d4fbdc129d5",
+          "selectedBranchId": "failure-path-structured-content-r42"
+        }
+      },
+      "reportIds": [],
+      "recordedAt": "2026-12-02T00:13:16.000Z",
+      "legacy": true
+    },
+    {
+      "id": "failure-path-structured-content:failure-path-structured-content-r42:r42:reviews.tasks",
+      "feature": "failure-path-structured-content",
+      "candidateId": "failure-path-structured-content-r42",
+      "revision": "r42",
+      "checkpoint": "reviews.tasks",
+      "reason": "Owner waiver: accept R41-1..R41-7 and skip the independent review gate for the narrowed #183 delivery.",
+      "receipt": {
+        "sourceId": "src-owner-authorization-98d562c5c5ddf21c",
+        "recordedAt": "2026-12-02T00:13:10.000Z",
+        "response": {
+          "origin": "user",
+          "explicit": true,
+          "timedOut": false,
+          "automatic": false,
+          "packetDigest": "2eef5aafce40313e2d862b5f22d6552210f599e948a0bc4a341b4d4fbdc129d5",
+          "selectedBranchId": "failure-path-structured-content-r42"
+        }
+      },
+      "reportIds": [],
+      "recordedAt": "2026-12-02T00:13:16.000Z",
+      "legacy": true
+    }
+  ]
+}

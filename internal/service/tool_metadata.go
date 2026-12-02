@@ -55,6 +55,17 @@ func sdkToolDescriptor(name string, def core.ToolDefinition) (*mcp.Tool, error) 
 	return descriptor, nil
 }
 
+func sdkToolDescriptorWithVerdict(name string, def core.ToolDefinition, repairable bool) (*mcp.Tool, error) {
+	descriptor, err := sdkToolDescriptor(name, def)
+	if err != nil {
+		return nil, err
+	}
+	if !repairable {
+		descriptor.OutputSchema = nil
+	}
+	return descriptor, nil
+}
+
 // upstreamMetadataValue renders a definition's metadata for the describe
 // payload, or nil when the definition carries none, so the describe view
 // exposes exactly the SDK-normalized source metadata.

@@ -1,0 +1,21 @@
+{
+  "baseSha64hex": "d8fa1e958d1d743d517b93f2914adb575d45e1bd7148beee372295e05985bd5f",
+  "taskId": "CR1",
+  "evidence": [
+    {
+      "id": "ev-cr1-1",
+      "kind": "inspection",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/failure-path-structured-content/evidence/waiver.md"
+      },
+      "acceptanceIds": [],
+      "outcome": "pass",
+      "observedAt": "2026-12-02T00:40:49Z",
+      "producer": "owner",
+      "details": {
+        "rubric": "owner waiver of reviews.specification (accepting R41-1..R41-7); registry entry matched by receipt",
+        "observedOutcome": "x"
+      }
+    }
+  ]
+}

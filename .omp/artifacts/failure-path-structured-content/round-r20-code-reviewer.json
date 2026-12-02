@@ -1,0 +1,30 @@
+{
+  "candidateId": "failure-path-structured-content-r20",
+  "revision": "r20",
+  "reviewerId": "code-reviewer",
+  "verdict": "APPROVE",
+  "dispatchName": "ReviewFailurePathStructuredContentR20",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r20-code-reviewer.json",
+  "findings": [
+    {
+      "id": "CR20-M1",
+      "class": "undefined-term",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR20-L1",
+      "class": "stale-citation",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR20-L2",
+      "class": "stale-citation",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR20-L3",
+      "class": "stale-citation",
+      "severity": "LOW"
+    }
+  ]
+}

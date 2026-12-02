@@ -1,0 +1,57 @@
+{
+  "role": "code-reviewer",
+  "reviewerId": "code-reviewer",
+  "candidateId": "failure-path-structured-content-r21",
+  "revision": "r21",
+  "invocationId": "10cecfbf-3271-4bd3-bb91-24540782540a",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/spec-r21.md",
+      "sha256": "364dea4fc3fdb1b3472830db4db96f12005f86dcdebaffb81decde8f686347d9"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md",
+      "sha256": "cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewFailurePathStructuredContentR21",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r21.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r21",
+      "targetRevision": "r21",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "70a9ba3210900692cffdc3c35904581306abbbf818a1c15108f37cdd84b3e438",
+      "instructionsSha256": "66faf6c18ba804d5aad7340754aeefb8423e517a3e96aeff1f0dbf7ef1a54a33",
+      "requestSha256": "8ce26f2f5e406e31a31e0ed8d97118b0d03f02668f7a00fd4bc2c6fd692d8039"
+    },
+    {
+      "name": "CritiqueFailurePathStructuredContentR21",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r21.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r21",
+      "targetRevision": "r21",
+      "reviewerId": "critic",
+      "taskSha256": "71ceaeb42b1fb707ca1929b064da507888aff102cc854b6cf794cca07b4d084b",
+      "instructionsSha256": "66faf6c18ba804d5aad7340754aeefb8423e517a3e96aeff1f0dbf7ef1a54a33",
+      "requestSha256": "790b665ed484e2b2b2336238e09f0203de31993fed195554af2c93a41b82e64e"
+    }
+  ],
+  "output": "## Code Review Summary\n\n**Mode:** specification · **Pass:** repair (r21)\n**Candidate:** `failure-path-structured-content-r21`, spec sha256 `364dea4f…` (as supplied; not recomputed — no shell).\n**Reviewed inputs:** spec-r21, ticket 01 (A1–A3), refinement-r0, r21 repair prompt/ledger; live bytes: `tools.go`, `projection.go`, `session_exposure.go`, `direct_execution.go`, `error_attribution.go`, `bounded_delivery.go`, `tool_metadata.go`, `tool_metadata_test.go`, `bounded_delivery_test.go`, `tools_test.go`, `docs/logging-contract.md`, `internal/catalog/{schema,validate}.go`, `internal/config/config.go`.\n**Files Reviewed:** 14 · **Total Issues:** 4 (CRITICAL 0 / HIGH 0 / MEDIUM 1 / LOW 3)\n\n### Closure evidence\n- **C1 closed.** Hoist matches real anchors: Lock `:309`, Load `:310`, `var projection` `:311`, `var projected` `:312`, switch `:315`, arms `:316-321`, union `:325`, `:333` unknown_tool, `:344` backend_busy, `:354` call, `rejectPinnedCall` `:412`. `:305` is correctly pinned to `emptyContract()` before the coordinator read. AD7/R5/AC7 no longer equate `registration == nil` with \"lookup not performed\"; new AC7(iii-e/f/g) are constructible (union persists; `accept` is the only writer of `runtime.current`/`acceptedGeneration`, both under the barrier). Post-unlock reads of the captured entry are safe today: published union entries are copy-on-write staging (`projection.go:497-503`) swapped wholesale (`:1014-1016`); the live in-place mutators (`session_exposure.go:221`, `projection.go:885`) pass only nil/empty projections.\n- **C2 closed.** Selector is bounded stream labels + `| json` field filters; `operation_id`/`outcome` are emitted fields (`direct_execution.go:171,185`; `envelope.go` allows `operation_id`); `timestamp`/`environment`/`version` are collector-owned per `docs/logging-contract.md:660-671`; collector delivery declared external; no shipping/scrape claim remains anywhere.\n- **Rest carried:** §7/T1/R1/AD7/AC7 spot-compared with r20 — delta-only. No full byte diff (no shell); stated as a limit.\n\n### Issues\n**[MEDIUM][coverage-gap] No verdict defined for an absent `OutputSchema`**\nAnchor: AD3 clause 1 / §4 data contract; R4(a); AD5 gate; `direct_execution.go:94` (unconditional `outputSchemaContract(…, Def.OutputSchema)`).\nConfidence: MEDIUM. The proof passes vacuously on empty schema bytes (no top-level keyword, no `required`, no wrap flag), so `repairable` would be `true` for every schema-less tool. T2's ladder is gated on `repairable` alone, so bounded **error** frames of schema-less tools would switch from r9 omission+event to the step-2 attribution object (upstream members dropped) — contrary to R4(a) \"byte-for-byte\" — and no listed AC discriminates (AC5(C)/AC3(a) are under-ceiling pass-through; existing error-frame pins use `emptyContract()` via builtins). Pre-existing, not introduced by C1/C2.\nFix: state that absent/empty schema ⇒ `repairable=false` (or gate the ladder on non-empty `schema`), and add one oracle: over-ceiling schema-less error frame keeps the r4 S and the `budget` substitution event.\n\n**[LOW][spec-inconsistency] AD7 sentinel condition conflicts with CR16-02**\nAnchor: AD7 §3 text vs AD3/AD4/AD5 and AC4(viii-c). Confidence: HIGH.\nIssue: AD7 says the sentinel fills `result` \"when … `result` is required\", while the normative rule is \"required OR wrap-flagged\". Both variants validate, so conforming output is unaffected; only implementation choices diverge.\nFix: reuse the uniform \"required or wrap-flagged\" clause in AD7.\n\n**[LOW][verification-honesty] Pinned range contains a required edit**\nAnchor: packet/spec \"tool_metadata_test.go:170-178 must pass unmodified\" vs T3 \"call sites `:37,:65,:75,:173` update\" (`:173` lies inside 170-178). Confidence: HIGH.\nFix: say \"body unchanged except the `sdkToolDescriptor` call at `:173`\", as T3 already does.\n\n**[LOW][reachability] AC7(iii-e)/(iii-g) are harness-only states**\nAnchor: `projection.go:160-176` (`accept` writes `current` and `acceptedGeneration` together under the barrier); §3 evidence admits this only for (iii-e). Confidence: HIGH.\nIssue: the C1 repair governs defensive arms; AC text should not be read as production coverage for assembly-nil/ generation-mismatch.\nFix: one sentence scoping both subtests to harness-constructed states.\n\n### Open Questions\n[MEDIUM] Registration-sourced schema provenance: the pre-`default:` arms bypass `sameToolDescriptorKey`, validating S against the current union descriptor rather than the handler's registered one. The union conflict guard (`projection.go:686-698`) forces equal descriptor keys across live owners, and I found no concrete counterexample — confidence LOW. Optional fix: take schema bytes from the registered descriptor and use `registration.target` only for names/key.\n\n### Positive Observations\n- C1 was repaired at the root (single hoist) rather than per-arm, with the `:305`/`registration==nil` residuals named rather than glossed.\n- C2 replaced a fabricated label selector with a query whose fields I verified are actually emitted; ownership and the external dependency are stated instead of claimed.\n- Width rules check out: `serverIDPattern` caps server at 32, `PublicToolNamePattern` caps published names at exactly 128, so the 32/128 fit bounds are sound upper bounds.\n\n**Review limits:** RED/GREEN, `spec-lint`, `assemble/verify-revision`, and digest recomputation were not run (planner had no shell; reviewer has no shell/git/LSP). Source-anchor verification is by read only.\n\n### Recommendation\nAPPROVE\n"
+}

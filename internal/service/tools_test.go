@@ -711,6 +711,28 @@ func TestToolSurfaceCallToolRejectsBeforeAnyExecution(t *testing.T) {
 
 // describe_tool serves the stored exact schemas with validation_status, and an
 // unresolvable stored schema is reported unsupported without rewriting it.
+func TestUnrepairableOutputSchemaNotAdvertisedAtDescribe(t *testing.T) {
+	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	unrepairable := json.RawMessage(`{"type":"object","properties":{"detail":{"type":"string"}},"required":["detail"]}`)
+	definitions := []core.ToolDefinition{
+		{RawName: "read", InputSchema: json.RawMessage(`{"type":"object"}`), OutputSchema: unrepairable},
+		{RawName: "write", InputSchema: json.RawMessage(`{"type":"object"}`), OutputSchema: unrepairable},
+	}
+	h := newToolHarnessWithDefinitions(t, parseReloadConfig(t, toolSurfaceConfig), service.ToolSurfaceConfig{
+		Model: search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+	}, definitions)
+	for _, toolName := range []string{h.readName, h.writeName} {
+		payload := structured(t, h.call(t, catalog.ToolDescribeTool, map[string]any{
+			"tool_name":        toolName,
+			"catalog_revision": h.assembly.CatalogRevision(),
+		}))
+		if _, present := payload["output_schema"]; present {
+			t.Fatalf("describe_tool advertised unrepairable output_schema for %q: %#v", toolName, payload["output_schema"])
+		}
+	}
+}
+
 func TestToolSurfaceDescribeToolServesExactStoredSchema(t *testing.T) {
 	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
 	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
@@ -920,9 +942,9 @@ func TestToolSurfaceSearchToolsUsesWireBoundaryAndFallbackNames(t *testing.T) {
 		t.Fatalf("search results = %v; want the invalid, long, and boundary tools", structured(t, result)["results"])
 	}
 	expected := map[string]struct{}{
-		core.PublicName("alpha", "read.v2"): {},
+		core.PublicName("alpha", "read.v2"):   {},
 		core.PublicName("alpha", longRawName): {},
-		"alpha__" + boundaryRawName: {},
+		"alpha__" + boundaryRawName:           {},
 	}
 	for _, item := range results {
 		entry, ok := item.(map[string]any)

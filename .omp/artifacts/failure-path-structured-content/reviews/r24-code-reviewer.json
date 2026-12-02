@@ -1,0 +1,57 @@
+{
+  "role": "code-reviewer",
+  "reviewerId": "code-reviewer",
+  "candidateId": "failure-path-structured-content-r24",
+  "revision": "r24",
+  "invocationId": "bb0a07c0-c8c3-48ce-a82f-04d7990f36d5",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/spec-r24.md",
+      "sha256": "c3705adaf4afe150ec95e99205738eb9c7a26d8b0a182dc69a5da96c95d1d164"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md",
+      "sha256": "cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewFailurePathStructuredContentR24",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r24.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r24",
+      "targetRevision": "r24",
+      "reviewerId": "code-reviewer",
+      "taskSha256": "d0d614ad39c61be974045cb8593c09a961c4f688e0276388e78bbee0ddd59041",
+      "instructionsSha256": "b773da7c77e97f1801817abbbba3b857f16528d6974b0ad3b5fe79259451f553",
+      "requestSha256": "531f95b611f2d6673dca20d552cc4be65d1e90d26ab2d1f91015eaec89f6aa90"
+    },
+    {
+      "name": "CritiqueFailurePathStructuredContentR24",
+      "taskId": "CT1",
+      "agent": "critic",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content/spec-r24.md"
+        ]
+      },
+      "targetCandidateId": "failure-path-structured-content-r24",
+      "targetRevision": "r24",
+      "reviewerId": "critic",
+      "taskSha256": "475351a0db294cd8bc7e9a1911c18a1406b59b2a20e77d0aa7e88ff50b9c6b77",
+      "instructionsSha256": "b773da7c77e97f1801817abbbba3b857f16528d6974b0ad3b5fe79259451f553",
+      "requestSha256": "ebb10829bd8ea5f4c9ef720342bacd48d2ab27aea939cde5b36aff568b0edcaf"
+    }
+  ],
+  "output": "## Code Review Summary\n\nMode: specification, initial pass. Candidate `failure-path-structured-content-r24` (`spec-r24.md`, sha256 c3705a…164), reviewed against ticket A1–A3, ledger, refinement-r0, root-cause-r0 and live bytes.\n\n**Files Reviewed:** 6 artifacts + 10 source/test files\n**Total Issues:** 8\n\n### By Severity\n- CRITICAL: 0\n- HIGH: 2\n- MEDIUM: 3\n- LOW: 3\n\n### Issues\n[CR24-01][HIGH][spec-conformance] Rejection paths keep the unfilled map. R1 (spec:17) and spec:87 (\"dispatch failures; invalid args\") require schema-valid S; design:70/:73 and T1:101 change only `direct_execution.go:82-84` and `tools.go:344`, leaving invalid-args returns (`direct_execution.go:39-57`) and `rejectPinnedCall` (`tools.go:412-415`) on `errorResultWithAttribution` (`error_attribution.go:47-81`), which never fills `result`. With the docker wrap fixture the caller-side validation error persists (root-cause r0 \"Second defect\"). Fix: route them through the contract-aware constructor (or narrow R1 with owner authority) and add an AC row. Confidence: HIGH\n\n[CR24-02][HIGH][falsifiability] AC2's stated RED cannot fail. `union` is keyed by `descriptor.Name` (`projection.go:741,749,1042`) and read by `toolName` (`tools.go:325`), while `tools.go:318` rejects `toolName != registeredName` first, so `registration.descriptor.Name == toolName`: spec:73's override is identity, and the attribution map already carries every member (spec:44). AC2(a)/(b) are green pre-change except schema validity, which CR24-01 leaves false. Fix: delete the false RED and add a required-member RED. Confidence: HIGH\n\n[CR24-03][MEDIUM][evidence] spec:42 (error arrives `isError:true`) and spec:43 (clients skip IsError validation) cannot both hold; spec:47 \"both branches covered by R1\" is false (R1 is failure-only). root-cause-r0 ranks the non-error wrapped-error chain #1 and lists the live branch unknown. Fix: capture env-5's raw result, or declare the non-error bounded-reference-loss class residual. Confidence: MEDIUM\n\n[CR24-04][MEDIUM][disclosure] \"two declared residuals\" is inaccurate: AD4(1) (upstream-invalid member ⇒ r4 shape, spec:56/75) and AD4(3) (omission under shrunk ceilings, spec:56) are further classes absent from §1:9, R4:20, §8:120, AC2(d) and T1's runbook. Fix: enumerate them in the owner-facing record. Confidence: HIGH\n\n[CR24-05][MEDIUM][avoidable cost] `outputSchemaContract` runs unconditionally (`direct_execution.go:94`); AD3 (spec:54) makes it resolve the schema, build and validate two candidates and fit-check, contradicting spec:67's failure-only cost claim. Success frames pay it. Fix: compute the verdict only when `upstream.IsError`. Confidence: HIGH\n\n[CR24-06][LOW][verifiability] AC3's single function lives in `tool_metadata_test.go` (`package service`) but its describe_tool half needs `tools_test.go` (`package service_test`); cross-package helpers are impossible. Name the second function explicitly.\n\n[CR24-07][LOW][falsifiability] AC3(iv)'s `blob` const is not declared required; AD3 fills only required members, so the predicted suppression cannot occur. Make `blob` required.\n\n[CR24-08][LOW][anchors] spec:30 places `registration := coordinator.union[toolName]` in projection.go (it is `tools.go:325`); spec:36's exported `MaximalPreviewMetadata`/`MaximalTerminalMetadata` accessors do not exist (only unexported helpers).\n\n### Positive Observations\nPrune fidelity holds: no tuple/`registeredTool`, `registryDelta`/`unionTool` change, handoff AC, stale-handler special-casing, fallback row or caller-enumeration claim; T1 is single-task and its write set matches the design. AD5 is feasible (`describe_tool` and `projection.go:257` both have ServerID; the signature change breaks no out-of-envelope file). AC4's preservation set is genuinely non-error/unrepairable-contract, so it passes unmodified; AC1's RED is real.\n\n### Open Questions\n[LOW] jsonschema-go `x-fastmcp-wrap-result` tolerance is unverified; AC1(f) is the tripwire.\n[LOW] AD3's duplicate-frame fit seed (spec:54) has no accessor; confirm byte-equality with `renderDuplicateReference`'s sizing metadata.\n\n### Limits\nPlanning-only review: no shell, compile, test or LSP evidence; RED/GREEN are specified, not run.\n\n### Recommendation\nREQUEST CHANGES\n"
+}

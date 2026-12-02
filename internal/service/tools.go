@@ -353,6 +353,13 @@ func (t *ToolSurface) callPinnedTool(ctx context.Context, req *mcp.CallToolReque
 		}
 		return t.rejectPinnedCall(ctx, requestID, operationID, corrState, start, failureCode, failureMessage, failureReason, attribution)
 	}
+	contract := outputSchemaContract(projected.binding.ServerID, projected.binding.RawName, projected.binding.Def.OutputSchema)
+	contract.schema = projected.binding.Def.OutputSchema
+	contract.maxObject = projected.maxObject
+	contract.wrapResult = projected.wrapResult
+	contract.repairable = projected.repairable
+	contract.servedName = projected.descriptor.Name
+	contract.executionState = "executed"
 	execution := boundDirectExecution{
 		surface:      t,
 		assembly:     assembly,
@@ -365,6 +372,7 @@ func (t *ToolSurface) callPinnedTool(ctx context.Context, req *mcp.CallToolReque
 		correlation:  corrState,
 		requestStart: start,
 		request:      req,
+		contract:     contract,
 	}
 	return t.callDirectExecution(ctx, execution, args)
 }
@@ -584,6 +592,35 @@ func classifyLookupMiss(catalog *core.Bridge, toolName string) (kind, segment st
 	return "unknown_server", serverID
 }
 
+func (t *ToolSurface) describeOutputSchema(binding *core.Binding, requestedName string) json.RawMessage {
+	target := logicalToolTarget{serverID: binding.ServerID, rawName: binding.RawName}
+	coordinator := t.projectionCoordinator()
+	coordinator.barrier.Lock()
+	defer coordinator.barrier.Unlock()
+	for _, entry := range coordinator.union {
+		if entry.target != target {
+			continue
+		}
+		schema, _ := entry.descriptor.OutputSchema.(json.RawMessage)
+		return append(json.RawMessage(nil), schema...)
+	}
+	for _, projection := range coordinator.projections {
+		for _, projected := range projection.byName {
+			if projected.target == target {
+				if !projected.repairable {
+					return nil
+				}
+				return append(json.RawMessage(nil), binding.Def.OutputSchema...)
+			}
+		}
+	}
+	_, _, repairable := computePublicationVerdict(binding.Def.OutputSchema, requestedName, binding.ServerID)
+	if !repairable {
+		return nil
+	}
+	return append(json.RawMessage(nil), binding.Def.OutputSchema...)
+}
+
 // describeTool answers one exact stored definition (plan §4.4).
 func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	var requestID string
@@ -682,7 +719,7 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 		}
 		payload["input_schema"] = rawValue(schema)
 	}
-	if schema := binding.Def.OutputSchema; len(schema) > 0 {
+	if schema := t.describeOutputSchema(binding, wire.ToolName); len(schema) > 0 {
 		payload["output_schema"] = rawValue(schema)
 	}
 	raw, err := json.Marshal(payload)

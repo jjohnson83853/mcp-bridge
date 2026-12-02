@@ -1,0 +1,94 @@
+{
+  "binding": {
+    "candidateId": "failure-path-structured-content-r20",
+    "reviewerId": "code-reviewer",
+    "authorIds": [
+      "planner"
+    ],
+    "inputs": [
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/spec-r20.md",
+        "sha256": "7be079384cd66b50498e7acec676b8ab4c15426d5de3f48a1731bc162e31db91"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md",
+        "sha256": "cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02"
+      }
+    ],
+    "dispatches": [
+      {
+        "name": "ReviewFailurePathStructuredContentR20",
+        "taskId": "CR1",
+        "agent": "code-reviewer",
+        "effects": {
+          "kind": "read",
+          "paths": [
+            ".scratch/failure-path-structured-content/spec-r20.md"
+          ]
+        },
+        "targetCandidateId": "failure-path-structured-content-r20",
+        "targetRevision": "r20",
+        "reviewerId": "code-reviewer",
+        "taskSha256": "1cfbb6a9543ce9e1540354e0620713bb24b11b53f68597f8937577f4402ae935",
+        "instructionsSha256": "f8b7811854629f9dc2ca1742c8c35b5d3df84d054f70b468d3b190bd95425783",
+        "requestSha256": "441116d29b38dc54829fb3127d734c824e51a5705200e21fc2ce27db42626436"
+      },
+      {
+        "name": "CritiqueFailurePathStructuredContentR20",
+        "taskId": "CT1",
+        "agent": "critic",
+        "effects": {
+          "kind": "read",
+          "paths": [
+            ".scratch/failure-path-structured-content/spec-r20.md"
+          ]
+        },
+        "targetCandidateId": "failure-path-structured-content-r20",
+        "targetRevision": "r20",
+        "reviewerId": "critic",
+        "taskSha256": "fc4d3789fe644f95fc603cf2294ba8407178038d609486cc6588823461f7e781",
+        "instructionsSha256": "f8b7811854629f9dc2ca1742c8c35b5d3df84d054f70b468d3b190bd95425783",
+        "requestSha256": "fee4128cfe98603aa605bce976bdc384688b5538e8dc0799c11cf0325bb277d2"
+      }
+    ],
+    "verdict": "APPROVE",
+    "findings": [
+      {
+        "id": "CR20-M1",
+        "class": "undefined-term",
+        "severity": "MEDIUM"
+      },
+      {
+        "id": "CR20-L1",
+        "class": "stale-citation",
+        "severity": "LOW"
+      },
+      {
+        "id": "CR20-L2",
+        "class": "stale-citation",
+        "severity": "LOW"
+      },
+      {
+        "id": "CR20-L3",
+        "class": "stale-citation",
+        "severity": "LOW"
+      }
+    ],
+    "format": "installed",
+    "source": {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/failure-path-structured-content/reviews/r20-code-reviewer.json",
+      "sha256": "38fa65f01da133a0ffc42a887793881b61f4ba7985eef701700a9d9fd3d72780"
+    },
+    "recordedAt": "2026-12-01T12:24:10.572Z"
+  },
+  "runBinding": {
+    "candidateId": "failure-path-structured-content-r20",
+    "invocationId": "3914ab75-3751-4ae5-89a1-35cc21520d5a",
+    "fingerprint": "d45845a199f2aedf293bd2842eb82ef7e86d19b7a52f0f04bd794937d836a5ba",
+    "reviewerId": "code-reviewer",
+    "status": "succeeded",
+    "role": "code-reviewer",
+    "revision": "r20"
+  },
+  "status": "succeeded"
+}

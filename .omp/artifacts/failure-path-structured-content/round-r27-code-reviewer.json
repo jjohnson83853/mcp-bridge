@@ -1,0 +1,60 @@
+{
+  "candidateId": "failure-path-structured-content-r27",
+  "revision": "r27",
+  "reviewerId": "code-reviewer",
+  "verdict": "REQUEST CHANGES",
+  "dispatchName": "ReviewFailurePathStructuredContentR27",
+  "sourcePath": ".omp/artifacts/failure-path-structured-content/reviews/r27-code-reviewer.json",
+  "findings": [
+    {
+      "id": "CR27-01",
+      "class": "infeasibility",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR27-02",
+      "class": "wrong-oracle",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR27-03",
+      "class": "contract-violation",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR27-04",
+      "class": "wrong-oracle",
+      "severity": "HIGH"
+    },
+    {
+      "id": "CR27-05",
+      "class": "coverage-gap",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR27-06",
+      "class": "coverage-gap",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR27-07",
+      "class": "contract-violation",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR27-08",
+      "class": "wrong-oracle",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "CR27-09",
+      "class": "anchor",
+      "severity": "LOW"
+    },
+    {
+      "id": "CR27-10",
+      "class": "contract",
+      "severity": "LOW"
+    }
+  ]
+}

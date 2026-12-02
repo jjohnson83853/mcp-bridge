@@ -25,6 +25,12 @@ type structuredContentContract struct {
 	server             string
 	tool               string
 	requiredProperties []string
+	repairable         bool
+	schema             json.RawMessage
+	maxObject          map[string]any
+	wrapResult         bool
+	servedName         string
+	executionState     string
 }
 
 func emptyContract() structuredContentContract {
@@ -161,7 +167,10 @@ func resultMeasurementBase(reference any, metadata map[string]any, isError bool)
 	}
 }
 
-func structuredReferenceForFrame(reference any, contract structuredContentContract, decision *projectionDecision) any {
+func structuredReferenceForFrame(reference any, contract structuredContentContract, decision *projectionDecision, isError, overDeliveryCeiling bool) any {
+	if authoritativeFailureOverCeiling(isError, contract, overDeliveryCeiling) {
+		return copyFailureMaxObject(contract)
+	}
 	if contract.server == "" && contract.tool == "" {
 		return reference
 	}
@@ -170,6 +179,14 @@ func structuredReferenceForFrame(reference any, contract structuredContentContra
 		return nil
 	}
 	return object
+}
+
+func authoritativeFailureOverCeiling(isError bool, contract structuredContentContract, overDeliveryCeiling bool) bool {
+	return isError && overDeliveryCeiling && contract.repairable && contract.maxObject != nil
+}
+
+func repairableFailureFrame(isError bool, contract structuredContentContract) bool {
+	return isError && contract.repairable && contract.maxObject != nil
 }
 
 func recordStructuredContentSubstitution(logger *observe.Logger, metrics *observe.Metrics, frameKind string, contract structuredContentContract, sourceReference, delivered any, decision *projectionDecision) {
@@ -291,12 +308,18 @@ func renderDuplicateReference(entry *resultEntry, attribution errorAttribution) 
 	if addProjectionDisclosure(sizingMetadata, entry.projection, entry.upstreamCode, entry.maxUpstreamCodeBytes, entry.previewCeilingBytes) {
 		metadata["projection"] = sizingMetadata["projection"]
 	}
-	reference := structuredReferenceForFrame(entry.reference, entry.contract, entry.projection)
-	content, includesUpstreamCode, includesReference := duplicateResultPrefix(entry.payload, entry.previewCeilingBytes, metadata, sizingMetadata, entry.isError, reference)
+	overDeliveryCeiling := uint64(len(entry.payload)) > entry.deliveryCeilingBytes
+	preserveFailureReference := repairableFailureFrame(entry.isError, entry.contract)
+	reference := structuredReferenceForFrame(entry.reference, entry.contract, entry.projection, entry.isError, overDeliveryCeiling)
+	fitReference := reference
+	if preserveFailureReference {
+		fitReference = nil
+	}
+	content, includesUpstreamCode, includesReference := duplicateResultPrefix(entry.payload, entry.previewCeilingBytes, metadata, sizingMetadata, entry.isError, fitReference)
 	if entry.upstreamCode != "" && !includesUpstreamCode {
 		delete(metadata, "upstream_code")
 	}
-	if !includesReference {
+	if !includesReference && !preserveFailureReference {
 		reference = nil
 	}
 	return guardEmptyBoundedFrame(&mcp.CallToolResult{
@@ -370,11 +393,17 @@ func renderResultPreview(entry *resultEntry, attribution errorAttribution) *mcp.
 	if _, ok := sizingMetadata["projection"]; ok {
 		metadata["projection"] = sizingMetadata["projection"]
 	}
-	reference := structuredReferenceForFrame(entry.reference, entry.contract, entry.projection)
-	if !resultReferenceFits(reference, sizingMetadata, entry.isError, entry.upstreamCode, entry.maxUpstreamCodeBytes, entry.previewCeilingBytes) {
+	overDeliveryCeiling := uint64(len(entry.payload)) > entry.deliveryCeilingBytes
+	preserveFailureReference := repairableFailureFrame(entry.isError, entry.contract)
+	reference := structuredReferenceForFrame(entry.reference, entry.contract, entry.projection, entry.isError, overDeliveryCeiling)
+	fitReference := reference
+	if preserveFailureReference {
+		fitReference = nil
+	} else if !resultReferenceFits(reference, sizingMetadata, entry.isError, entry.upstreamCode, entry.maxUpstreamCodeBytes, entry.previewCeilingBytes) {
 		reference = nil
+		fitReference = nil
 	}
-	content := boundedResultPrefix(entry.payload, entry.previewCeilingBytes, sizingMetadata, entry.upstreamCode, entry.maxUpstreamCodeBytes, reference, entry.isError)
+	content := boundedResultPrefix(entry.payload, entry.previewCeilingBytes, sizingMetadata, entry.upstreamCode, entry.maxUpstreamCodeBytes, fitReference, entry.isError)
 	return guardEmptyBoundedFrame(&mcp.CallToolResult{
 		Content:           []mcp.Content{&mcp.TextContent{Text: content}},
 		StructuredContent: reference,
@@ -453,11 +482,18 @@ func renderResultTerminal(payload []byte, isError bool, upstreamCode, retention 
 	if addProjectionDisclosure(sizingMetadata, decision, upstreamCode, bounds.MaxUpstreamCodeBytes, bounds.PreviewCeilingBytes) {
 		included = append(included, *decision)
 	}
-	reference = structuredReferenceForFrame(reference, contract, decision)
-	if !resultReferenceFits(reference, sizingMetadata, isError, upstreamCode, bounds.MaxUpstreamCodeBytes, bounds.PreviewCeilingBytes) {
+	overDeliveryCeiling := uint64(len(payload)) > bounds.DeliveryCeilingBytes
+	preserveFailureReference := repairableFailureFrame(isError, contract)
+	reference = structuredReferenceForFrame(reference, contract, decision, isError, overDeliveryCeiling)
+	fitReference := reference
+	if preserveFailureReference {
+		fitReference = nil
+	} else if !resultReferenceFits(reference, sizingMetadata, isError, upstreamCode, bounds.MaxUpstreamCodeBytes, bounds.PreviewCeilingBytes) {
 		reference = nil
+		fitReference = nil
 	}
-	content := boundedResultPrefix(payload, bounds.PreviewCeilingBytes, sizingMetadata, upstreamCode, bounds.MaxUpstreamCodeBytes, reference, isError)
+
+	content := boundedResultPrefix(payload, bounds.PreviewCeilingBytes, sizingMetadata, upstreamCode, bounds.MaxUpstreamCodeBytes, fitReference, isError)
 	return guardEmptyBoundedFrame(terminalResult(content, isError, len(payload), retention, upstreamCode, reference, included...), attribution)
 }
 

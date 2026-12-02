@@ -1,0 +1,34 @@
+{
+  "intent": "code-reviewer review of failure-path-structured-content-r18",
+  "instructions": "# Shared review packet — feature failure-path-structured-content, revision r18 (repair pass)\n\nRepo: /home/opencode/projects/default/mcp-bridge (Go MCP bridge). Read-only: no edits, no mutating commands.\nCandidate: `failure-path-structured-content-r18` (author planner), spec `.scratch/failure-path-structured-content/spec-r18.md` sha256 a7debd18dad56ab9a17f7f84c03ad7b41127fb81e592cd3e6664cff72799ff67, packet digest null.\nTicket: `.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md` sha256 cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02 — owner acceptance A1–A3 verbatim.\n\n## Authoritative intake\n- GitHub issue #183: failure-path results lose structuredContent and surface as an unattributed caller-side error.\n- Refinement r0 READY: `.omp/artifacts/failure-path-structured-content/refinement-r0.json` (A1–A3 binding).\n- Root-cause r0: `.omp/artifacts/failure-path-structured-content/root-cause-r0.md`.\n- Round-17 CodeReviewer observation (r17): verdict REQUEST CHANGES with 1 HIGH, 4 MEDIUM, 1 LOW, plus the owner A1 amendment. The r18 spec claims every finding amended; verify closures and regressions. Do not reopen the owner-recorded A1 interpretation.\n\n## What changed r17 -> r18 (planner's claimed dispositions)\n- CR17-01: nil-binding rejection uses registration.descriptor.OutputSchema; :305 decided via coordinator.union descriptor; registration==nil is the true residual.\n- CR17-02: AD5 decode-resume claim withdrawn; hard cut yields no text; AC9(d) aligned; byte scanners forbidden.\n- CR17-03: inert annotations admitted at property level; AC8 row + control.\n- CR17-04: owner A1 amendment cited in R1/AC1/AC4; full body in content; 144-escaped message prefix; cap unchanged.\n- CR17-05: AC5 pinned to terminal frames that emit substitutions; AC4(x) scoped to terminal.\n- CR17-06: rendered-name width oracle added.\n- Open: fit candidate excludes property_path; contract schema retention/lifetime out of scope.\n- Envelope unchanged.\n\nNote: the A1 amendment is owner-recorded (2026-12-01); a review must not reopen A1's body-preservation interpretation. This is the final authorized review of the cycle.\n\n## W09E risk packet\n- Lifecycle: under-ceiling pass-through, commit, duplicate, preview, terminal, TTL-retire, page/retrieval carve-out.\n- Shared state: resultMu-guarded store; fresh repaired maps; entry.reference never written; descriptor-key consistency on targeted non-advertisement.\n- Contract: R1 AC1/AC2/AC7; R2 AC3; R3 AC4; R4 AC5; R5 AC6/AC8; exact-ceiling vs 8193 boundary.\n- Authority: A1–A3 verbatim; AD4/AD5/AD6 declarations; no blanket removal.\n- Observability: existing backend_complete/mcp_complete warn + structured_content_substituted; no new vocabulary.\n- Repair closure: root invariant across every branch, not only CR1 findings.\n\n## Verification honesty\nRED/GREEN specified, not run. Pinned suites (`progressive_direct_execution_test.go:704-790`, `bounded_delivery_test.go:206,452,1590`, `tool_metadata_test.go:170-178`, `service_edge_test.go:759`) must pass unmodified.\n",
+  "workflowDispatch": {
+    "schemaVersion": 1,
+    "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+    "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+    "feature": "failure-path-structured-content",
+    "revision": "r18",
+    "requests": [
+      {
+        "name": "ReviewFailurePathStructuredContentR18",
+        "taskId": "CR1",
+        "agent": "code-reviewer",
+        "effects": {
+          "kind": "read",
+          "paths": [
+            ".scratch/failure-path-structured-content/spec-r18.md"
+          ]
+        },
+        "targetCandidateId": "failure-path-structured-content-r18",
+        "targetRevision": "r18"
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "name": "ReviewFailurePathStructuredContentR18",
+      "agent": "code-reviewer",
+      "task": "# Target\nINDEPENDENT Stage-1 CodeReviewer repair review (specification mode) of candidate `failure-path-structured-content-r18` revision r18 for issue #183. Read-only.\n\n# Inputs\n- `.scratch/failure-path-structured-content/spec-r18.md` sha256 a7debd18dad56ab9a17f7f84c03ad7b41127fb81e592cd3e6664cff72799ff67 — candidate under review.\n- `.scratch/failure-path-structured-content/issues/01-failure-path-structured-content.md` sha256 cbed417ad0ad3eac4a6c84b2a1cfde49debb9b2f340f74aec3d4be51ce07cb02 — owner acceptance A1–A3.\n- Round-17 observation (r17): REQUEST CHANGES with the HIGH/MEDIUM/LOW set plus A1 (ledger `.omp/artifacts/failure-path-structured-content/ledger.md`).\n- `.omp/artifacts/failure-path-structured-content/refinement-r0.json`, `.omp/artifacts/failure-path-structured-content/root-cause-r0.md`.\n\n# Focus (repair pass, W09D)\n1. Verify every r18 closure and the A1 amendment citation and the actual source anchors; a prose claim is not closure.\n2. Report regressions and new HIGH/MEDIUM findings introduced by the r18 delta (new write paths: `tool_metadata.go`, `tools.go`, `tool_metadata_test.go`); do not re-enumerate resolved LOWs.\n3. Attack the highest-risk amended decisions: validator-gated conformance and its failure fallback; targeted non-advertisement vs A2/A3 and descriptor-key churn; `rejectPinnedCall` contract threading; wrap-flag gating; AC4 key formula.\n4. Trace R1–R5 → AC1–AC8 → T1–T3 for ownership, falsifiability and envelope feasibility.\n5. Report unavailable evidence as a review limit.\n\n# Output\nFindings with class, severity, confidence, exact anchors and concrete fix. End with one verdict: APPROVE, REQUEST CHANGES, or COMMENT. Do not implement.",
+      "solutionSpace": "independent repair-pass verification of r2 closures and regressions"
+    }
+  ]
+}

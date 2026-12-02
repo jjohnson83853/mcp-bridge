@@ -15,6 +15,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jjohnson83853/mcp-bridge/internal/catalog"
+	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
 	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 )
@@ -98,6 +100,276 @@ func newDirectExecutionFixture(t *testing.T, upstream *directExecutionUpstream) 
 
 func directCallBody(name string, args string) string {
 	return fmt.Sprintf(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":%q,"arguments":%s}}`, name, args)
+}
+
+const schemaFixtureOutputSchema = `{"type":"object","properties":{"result":{"type":"string"}},"required":["result"],"x-fastmcp-wrap-result":true}`
+
+func newSchemaDirectFixture(t *testing.T, upstream *directExecutionUpstream, serverID, rawName string, outputSchema json.RawMessage, advertised bool) (*progressiveSessionHarness, string, projectionOwner, *toolProjection, projectedTool, *Assembly) {
+	t.Helper()
+	cfg := progressiveTestConfig(t, rawName)
+	return newSchemaDirectFixtureWithConfig(t, upstream, serverID, rawName, outputSchema, advertised, cfg)
+}
+
+func newSchemaDirectFixtureWithConfig(t *testing.T, upstream *directExecutionUpstream, serverID, rawName string, outputSchema json.RawMessage, advertised bool, cfg *config.Config) (*progressiveSessionHarness, string, projectionOwner, *toolProjection, projectedTool, *Assembly) {
+	t.Helper()
+	t.Setenv("PROGRESSIVE_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("PROGRESSIVE_CLIENT_TOKEN", "client-token")
+	definition := core.ToolDefinition{RawName: rawName, Description: "schema fixture", InputSchema: json.RawMessage(`{"type":"object"}`), OutputSchema: outputSchema}
+	deps := progressiveTestDeps(upstream)
+	deps.Discover = func(config.Server) ([]core.ToolDefinition, error) {
+		return []core.ToolDefinition{definition}, nil
+	}
+	harness := newProgressiveSessionHarness(t, withProgressiveHarnessConfig(cfg), withProgressiveHarnessDeps(deps))
+	sessionID := harness.initialize(t)
+	listed := harness.send(t, http.MethodPost, sessionID, `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`, nil)
+	if listed.Response == nil || listed.Response.StatusCode != http.StatusOK {
+		t.Fatalf("tools/list failed: %#v %s", listed.Response, listed.body)
+	}
+	name := publishedToolName(serverID, rawName)
+	servedSchema := directListOutputSchema(t, listed.body, name)
+	if (len(servedSchema) > 0) != advertised {
+		t.Fatalf("tools/list outputSchema present=%t, want %t for %q", len(servedSchema) > 0, advertised, name)
+	}
+	owner := harness.owner(t, sessionID)
+	projection := harness.projection(owner)
+	projected, ok := projection.byName[name]
+	if !ok || projected.binding == nil {
+		t.Fatalf("projected tool %q has no binding", name)
+	}
+	return harness, sessionID, owner, projection, projected, harness.assembly
+}
+
+func directListOutputSchema(t *testing.T, body []byte, name string) json.RawMessage {
+	t.Helper()
+	payload := bytes.TrimSpace(body)
+	if start := bytes.Index(payload, []byte("data: ")); start >= 0 {
+		payload = payload[start+len("data: "):]
+		if end := bytes.IndexByte(payload, '\n'); end >= 0 {
+			payload = payload[:end]
+		}
+	}
+	var response struct {
+		Result struct {
+			Tools []struct {
+				Name         string          `json:"name"`
+				OutputSchema json.RawMessage `json:"outputSchema"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(payload, &response); err != nil {
+		t.Fatalf("decode tools/list response: %v; body=%s", err, body)
+	}
+	for _, tool := range response.Result.Tools {
+		if tool.Name == name {
+			return tool.OutputSchema
+		}
+	}
+	t.Fatalf("tools/list has no tool %q", name)
+	return nil
+}
+
+func schemaFixtureConfig(t *testing.T, rawName string, delivery, preview, retained uint64) *config.Config {
+	t.Helper()
+	t.Setenv("PROGRESSIVE_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("PROGRESSIVE_CLIENT_TOKEN", "client-token")
+	text := fmt.Sprintf(progressiveConfig, rawName) + fmt.Sprintf(`retained_results:
+  delivery_ceiling_bytes: %d
+  preview_ceiling_bytes: %d
+  max_retained_result_bytes: %d
+  max_bytes_per_namespace: %d
+  max_entries_per_namespace: 16
+  max_bytes_aggregate: %d
+  max_upstream_code_bytes: 11
+  max_markers_per_namespace: 16
+`, delivery, preview, retained, retained*2, retained*2)
+	cfg, err := config.Parse([]byte(text), "schema-direct-test.yaml")
+	if err != nil {
+		t.Fatalf("parse schema direct fixture config: %v", err)
+	}
+	return cfg
+}
+
+func schemaFixtureMaxObject(name, server string) map[string]any {
+	message := strings.Repeat("x", 144)
+	return map[string]any{
+		"code":            "upstream_tool_error",
+		"message":         message,
+		"tool_name":       name,
+		"server":          server,
+		"retryable":       false,
+		"execution_state": "executed",
+		"result":          message,
+	}
+}
+
+func TestUpstreamErrorSchemaValidDelivery(t *testing.T) {
+	message := strings.Repeat("🙂", 37)
+	upstreamResult, err := json.Marshal(map[string]any{
+		"content":           []any{map[string]any{"type": "text", "text": message}},
+		"structuredContent": map[string]any{"origin": "upstream"},
+		"isError":           true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	upstream := &directExecutionUpstream{calls: make(chan directExecutionCall, 2), result: upstreamResult}
+	rawName := strings.Repeat("x", 65)
+	harness, sessionID, _, projection, projected, _ := newSchemaDirectFixture(t, upstream, "alpha", rawName, json.RawMessage(schemaFixtureOutputSchema), true)
+	call := func() directToolResultWire {
+		response := harness.send(t, http.MethodPost, sessionID, directCallBody(projection.tools[0].Name, `{}`), nil)
+		if response.Response == nil || response.Response.StatusCode != http.StatusOK {
+			t.Fatalf("schema-valid upstream error response: %#v %s", response.Response, response.body)
+		}
+		return decodeDirectToolResponse(t, response.body).Result
+	}
+	first := call()
+	if !first.IsError {
+		t.Fatal("upstream failure lost IsError=true")
+	}
+	encoded, err := json.Marshal(first.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := catalog.ValidateSchema(string(projected.binding.Def.OutputSchema), string(encoded)); err != nil {
+		t.Fatalf("delivered structured content fails served outputSchema: %v; content=%s", err, encoded)
+	}
+	if first.StructuredContent["code"] != "upstream_tool_error" || first.StructuredContent["tool_name"] != projection.tools[0].Name || first.StructuredContent["server"] != "alpha" || first.StructuredContent["retryable"] != false || first.StructuredContent["execution_state"] != "executed" {
+		t.Fatalf("failure attribution = %#v", first.StructuredContent)
+	}
+	wantMessage := strings.Repeat("🙂", 33) + "[truncated]"
+	if first.StructuredContent["message"] != wantMessage || first.StructuredContent["result"] != wantMessage {
+		t.Fatalf("bounded failure message/result = %#v/%#v, want %q", first.StructuredContent["message"], first.StructuredContent["result"], wantMessage)
+	}
+	if first.StructuredContent["origin"] != "upstream" || len(first.Content) != 1 || first.Content[0].Text != message {
+		t.Fatalf("merged failure delivery = %#v; content=%#v", first.StructuredContent, first.Content)
+	}
+	second := call()
+	firstJSON, _ := json.Marshal(first.StructuredContent)
+	secondJSON, _ := json.Marshal(second.StructuredContent)
+	if !bytes.Equal(firstJSON, secondJSON) {
+		t.Fatalf("under-ceiling duplicate structured content = %s, want stored frame %s", secondJSON, firstJSON)
+	}
+}
+
+func TestUpstreamErrorMergeFailureDeliversRealObject(t *testing.T) {
+	schema := json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"code":{"type":"string"},"message":{"type":"string"},"tool_name":{"type":"string"},"server":{"type":"string"},"retryable":{"type":"boolean"},"execution_state":{"type":"string"},"result":{"type":"string"}},"required":["result"],"x-fastmcp-wrap-result":true}`)
+	upstream := &directExecutionUpstream{calls: make(chan directExecutionCall, 1), result: json.RawMessage(`{"content":[{"type":"text","text":"denied"}],"structuredContent":{"extra":"not allowed"},"isError":true}`)}
+	harness, sessionID, _, projection, projected, _ := newSchemaDirectFixture(t, upstream, "alpha", "merge", schema, true)
+	response := harness.send(t, http.MethodPost, sessionID, directCallBody(projection.tools[0].Name, `{}`), nil)
+	result := decodeDirectToolResponse(t, response.body).Result
+	if result.StructuredContent["message"] != "denied" || result.StructuredContent["result"] != "denied" {
+		t.Fatalf("merge-failure structured content = %#v; want real bridge object", result.StructuredContent)
+	}
+	if _, exists := result.StructuredContent["extra"]; exists {
+		t.Fatalf("invalid upstream member was merged: %#v", result.StructuredContent)
+	}
+	if len(result.Content) != 2 || !strings.HasPrefix(result.Content[1].Text, "upstream structured content: ") || !strings.Contains(result.Content[1].Text, `"extra":"not allowed"`) {
+		t.Fatalf("unmerged upstream structure was not labeled in content: %#v", result.Content)
+	}
+	encoded, _ := json.Marshal(result.StructuredContent)
+	if err := catalog.ValidateSchema(string(projected.binding.Def.OutputSchema), string(encoded)); err != nil {
+		t.Fatalf("real bridge object fails served outputSchema: %v", err)
+	}
+}
+
+func TestUpstreamErrorMaxObjectFallback(t *testing.T) {
+	schema := json.RawMessage(`{"type":"object","properties":{"message":{"type":"string","minLength":144},"result":{"type":"string","minLength":144}},"required":["message","result"],"x-fastmcp-wrap-result":true}`)
+	upstream := &directExecutionUpstream{calls: make(chan directExecutionCall, 1), result: json.RawMessage(`{"content":[{"type":"text","text":"short"}],"isError":true}`)}
+	harness, sessionID, _, projection, projected, _ := newSchemaDirectFixture(t, upstream, "alpha", "fallback", schema, true)
+	response := harness.send(t, http.MethodPost, sessionID, directCallBody(projection.tools[0].Name, `{}`), nil)
+	result := decodeDirectToolResponse(t, response.body).Result
+	want := strings.Repeat("x", 144)
+	if result.StructuredContent["message"] != want || result.StructuredContent["result"] != want {
+		t.Fatalf("real-object validation fallback = %#v; want maxObject message/result", result.StructuredContent)
+	}
+	encoded, _ := json.Marshal(result.StructuredContent)
+	if err := catalog.ValidateSchema(string(projected.binding.Def.OutputSchema), string(encoded)); err != nil {
+		t.Fatalf("maxObject fails served outputSchema: %v", err)
+	}
+}
+
+func TestUpstreamErrorBothFailDeliversMaxObject(t *testing.T) {
+	schema := json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"code":{"type":"string"},"message":{"type":"string","minLength":144},"tool_name":{"type":"string"},"server":{"type":"string"},"retryable":{"type":"boolean"},"execution_state":{"type":"string"},"result":{"type":"string","minLength":144}},"required":["result"],"x-fastmcp-wrap-result":true}`)
+	upstream := &directExecutionUpstream{calls: make(chan directExecutionCall, 1), result: json.RawMessage(`{"content":[{"type":"text","text":"short"}],"structuredContent":{"extra":"not allowed"},"isError":true}`)}
+	harness, sessionID, _, projection, projected, _ := newSchemaDirectFixture(t, upstream, "alpha", "both-fail", schema, true)
+	response := harness.send(t, http.MethodPost, sessionID, directCallBody(projection.tools[0].Name, `{}`), nil)
+	result := decodeDirectToolResponse(t, response.body).Result
+	want := strings.Repeat("x", 144)
+	if result.StructuredContent["message"] != want || result.StructuredContent["result"] != want {
+		t.Fatalf("both-fail fallback = %#v; want maxObject", result.StructuredContent)
+	}
+	if len(result.Content) != 2 || !strings.HasPrefix(result.Content[1].Text, "upstream structured content: ") {
+		t.Fatalf("both-fail upstream block = %#v; want labeled original object", result.Content)
+	}
+	encoded, _ := json.Marshal(result.StructuredContent)
+	if err := catalog.ValidateSchema(string(projected.binding.Def.OutputSchema), string(encoded)); err != nil {
+		t.Fatalf("both-fail maxObject fails served outputSchema: %v", err)
+	}
+}
+
+func TestUpstreamErrorOverCeilingUsesMaxObject(t *testing.T) {
+	rawName := "over-ceiling"
+	serverName := publishedToolName("alpha", rawName)
+	maxFrame, err := json.Marshal(terminalResult("", true, 0, "result_capacity_exceeded", "", schemaFixtureMaxObject(serverName, "alpha")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview := uint64(len(maxFrame) - 1)
+	delivery := preview + 1024
+	retained := delivery + 1024
+	cfg := schemaFixtureConfig(t, rawName, delivery, preview, retained)
+	bodyText := strings.Repeat("z", int(retained+512))
+	upstreamResult, _ := json.Marshal(map[string]any{"content": []any{map[string]any{"type": "text", "text": bodyText}}, "isError": true})
+	upstream := &directExecutionUpstream{calls: make(chan directExecutionCall, 1), result: upstreamResult}
+	harness, sessionID, _, projection, _, _ := newSchemaDirectFixtureWithConfig(t, upstream, "alpha", rawName, json.RawMessage(schemaFixtureOutputSchema), true, cfg)
+	response := harness.send(t, http.MethodPost, sessionID, directCallBody(projection.tools[0].Name, `{}`), nil)
+	result := decodeDirectToolResponse(t, response.body).Result
+	want := schemaFixtureMaxObject(serverName, "alpha")
+	if !result.IsError || len(result.StructuredContent) != len(want) || result.StructuredContent["message"] != strings.Repeat("x", 144) || result.StructuredContent["result"] != strings.Repeat("x", 144) {
+		t.Fatalf("over-ceiling terminal structured content = %#v; want maxObject", result.StructuredContent)
+	}
+	encoded, _ := json.Marshal(result.StructuredContent)
+	if err := catalog.ValidateSchema(schemaFixtureOutputSchema, string(encoded)); err != nil {
+		t.Fatalf("over-ceiling maxObject fails served schema: %v", err)
+	}
+}
+
+func TestUpstreamErrorOverCeilingDuplicateUsesMaxObject(t *testing.T) {
+	rawName := "over-duplicate"
+	serverName := publishedToolName("alpha", rawName)
+	maxFrame, err := json.Marshal(terminalResult("", true, 0, "result_capacity_exceeded", "", schemaFixtureMaxObject(serverName, "alpha")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview := uint64(len(maxFrame) - 1)
+	delivery := preview + 1024
+	retained := delivery + 1024
+	cfg := schemaFixtureConfig(t, rawName, delivery, preview, retained)
+	bodyText := strings.Repeat("z", int(delivery+100))
+	upstreamResult, _ := json.Marshal(map[string]any{"content": []any{map[string]any{"type": "text", "text": bodyText}}, "isError": true})
+	upstream := &directExecutionUpstream{calls: make(chan directExecutionCall, 2), result: upstreamResult}
+	harness, sessionID, _, projection, _, _ := newSchemaDirectFixtureWithConfig(t, upstream, "alpha", rawName, json.RawMessage(schemaFixtureOutputSchema), true, cfg)
+	call := func() directToolResultWire {
+		response := harness.send(t, http.MethodPost, sessionID, directCallBody(projection.tools[0].Name, `{}`), nil)
+		return decodeDirectToolResponse(t, response.body).Result
+	}
+	first := call()
+	second := call()
+	for label, result := range map[string]directToolResultWire{"preview": first, "duplicate": second} {
+		if !result.IsError || result.StructuredContent["message"] != strings.Repeat("x", 144) || result.StructuredContent["result"] != strings.Repeat("x", 144) {
+			t.Fatalf("over-ceiling %s structured content = %#v; want maxObject", label, result.StructuredContent)
+		}
+	}
+}
+
+func TestRepairableWrapSuccessUnchanged(t *testing.T) {
+	upstream := &directExecutionUpstream{calls: make(chan directExecutionCall, 1), result: json.RawMessage(`{"content":[{"type":"text","text":"ok"}],"structuredContent":{"result":"wrapped"},"isError":false}`)}
+	harness, sessionID, _, projection, _, _ := newSchemaDirectFixture(t, upstream, "alpha", "wrap-success", json.RawMessage(schemaFixtureOutputSchema), true)
+	response := harness.send(t, http.MethodPost, sessionID, directCallBody(projection.tools[0].Name, `{}`), nil)
+	result := decodeDirectToolResponse(t, response.body).Result
+	if result.IsError || len(result.StructuredContent) != 1 || result.StructuredContent["result"] != "wrapped" {
+		t.Fatalf("repairable success was normalized: %#v", result)
+	}
 }
 
 func trackerLeaseCount(tracker *leaseTracker) int {
