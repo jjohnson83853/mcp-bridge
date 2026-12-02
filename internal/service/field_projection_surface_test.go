@@ -353,6 +353,71 @@ func TestProjectionSurfaceDirectAbsentAndWrapperCarriers(t *testing.T) {
 	assertDisclosure(t, result[directProjectionMember].(map[string]any), true, "portainer.docker_proxy /containers/json", projectionModeDefault, []string{"Id", "Name", "State", "Image"}, "")
 }
 
+func TestProjectionSurfaceWrappedStringCarriers(t *testing.T) {
+	containers := []any{map[string]any{"Id": "ctr-1", "Names": []any{"/web"}, "State": "running", "Image": "nginx", "Hidden": "drop"}}
+	containerJSON := mustProjectionJSON(t, containers)
+	want := []any{map[string]any{"Id": "ctr-1", "Name": "/web", "State": "running", "Image": "nginx"}}
+	args := json.RawMessage(`{"environment_id":3,"path":"/containers/json"}`)
+	assertContainerProjection := func(t *testing.T, payload []any) {
+		t.Helper()
+		if !reflect.DeepEqual(payload, want) {
+			t.Fatalf("projected payload = %#v want %#v", payload, want)
+		}
+	}
+
+	t.Run("root JSON string", func(t *testing.T) {
+		rootString := mustProjectionJSON(t, string(containerJSON))
+		result := mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(rootString)}}}
+		decision := applyDirectProjection(&result, "portainer", "docker_proxy", args, projectionTestBudget)
+		if !decision.Applied || !decision.Mutated || decision.Reason != "" {
+			t.Fatalf("decision = %#v", decision)
+		}
+		assertDisclosure(t, result.StructuredContent.(map[string]any), true, "portainer.docker_proxy /containers/json", projectionModeDefault, []string{"Id", "Name", "State", "Image"}, "")
+		assertContainerProjection(t, decodeProjectionList(t, result.Content[0].(*mcp.TextContent).Text))
+	})
+
+	t.Run("content wrapper result string", func(t *testing.T) {
+		wrapper := mustProjectionJSON(t, map[string]any{"result": string(containerJSON)})
+		result := mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(wrapper)}}}
+		decision := applyDirectProjection(&result, "portainer", "docker_proxy", args, projectionTestBudget)
+		if !decision.Applied || !decision.Mutated || decision.Reason != "" {
+			t.Fatalf("decision = %#v", decision)
+		}
+		decoded, err := decodeProjectionJSON([]byte(result.Content[0].(*mcp.TextContent).Text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		object, ok := decoded.(map[string]any)
+		if !ok {
+			t.Fatalf("projected wrapper = %#v", decoded)
+		}
+		inner, ok := object["result"].(string)
+		if !ok {
+			t.Fatalf("projected wrapper result is not a string: %#v", object["result"])
+		}
+		assertContainerProjection(t, decodeProjectionList(t, inner))
+	})
+
+	t.Run("mirrored structured content result string", func(t *testing.T) {
+		rootString := mustProjectionJSON(t, string(containerJSON))
+		structured := map[string]any{"result": string(containerJSON), "status": "ok"}
+		result := mcp.CallToolResult{
+			Content:           []mcp.Content{&mcp.TextContent{Text: string(rootString)}},
+			StructuredContent: structured,
+		}
+		decision := applyDirectProjection(&result, "portainer", "docker_proxy", args, projectionTestBudget)
+		if !decision.Applied || !decision.Mutated || decision.Reason != "" {
+			t.Fatalf("decision = %#v", decision)
+		}
+		assertContainerProjection(t, decodeProjectionList(t, result.Content[0].(*mcp.TextContent).Text))
+		mirrored := result.StructuredContent.(map[string]any)
+		assertEqualJSONListString(t, mirrored["result"].(string), want)
+		if mirrored["status"] != "ok" {
+			t.Fatalf("non-payload structured content changed: %#v", mirrored)
+		}
+	})
+}
+
 func TestProjectionSurfaceDirectOverridesAndCarrierFailures(t *testing.T) {
 	items := []any{map[string]any{"Id": "ep-1", "Name": "primary", "Type": 1}}
 	listJSON := mustProjectionJSON(t, items)
