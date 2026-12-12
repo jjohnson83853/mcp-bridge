@@ -8,8 +8,20 @@ import (
 )
 
 func NewMCPServer() *mcp.Server {
+	return NewMCPServerWithPageSize(0)
+}
+
+// NewMCPServerWithPageSize constructs the bridge server with the shared SDK
+// page bound. A non-positive bound normalizes to 0, which the SDK treats as
+// its default page size; negative values must never reach the SDK, which
+// panics on them.
+func NewMCPServerWithPageSize(pageSize int) *mcp.Server {
+	if pageSize < 0 {
+		pageSize = 0
+	}
 	return mcp.NewServer(&mcp.Implementation{Name: "mcp-bridge", Version: "1"}, &mcp.ServerOptions{
 		HasPrompts: true,
+		PageSize:   pageSize,
 		SetCacheable: func(_ context.Context, req mcp.Request, c *mcp.Cacheable) {
 			if req == nil || c == nil {
 				return

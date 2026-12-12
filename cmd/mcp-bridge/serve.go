@@ -182,7 +182,7 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 	if err != nil {
 		return toolSurfaceFailure()
 	}
-	server := service.NewMCPServer()
+	server := service.NewMCPServerWithPageSize(pageSize)
 	if err := surface.Register(server); err != nil {
 		return toolSurfaceFailure()
 	}

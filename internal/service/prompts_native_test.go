@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"reflect"
 	"strings"
@@ -117,18 +118,21 @@ settled:
 	case <-time.After(100 * time.Millisecond):
 	}
 
-	pagedServer := mcp.NewServer(&mcp.Implementation{Name: "paged", Version: "1"}, &mcp.ServerOptions{HasPrompts: true, PageSize: 1})
+	pagedServer := NewMCPServerWithPageSize(1)
 	pagedSurface := NewPromptSurface(NewRuntime())
 	pagedSurface.Register(pagedServer)
 	pagedSurface.Published(assembly)
 	pagedClient := connectPromptClient(t, pagedServer, nil)
 	cursor := ""
 	seen := map[string]bool{}
+	pages := 0
+	var terminalCursor string
 	for {
 		got, err := pagedClient.ListPrompts(context.Background(), &mcp.ListPromptsParams{Cursor: cursor})
 		if err != nil {
 			t.Fatal(err)
 		}
+		pages++
 		if len(got.Prompts) > 1 {
 			t.Fatalf("page exceeded size: %d", len(got.Prompts))
 		}
@@ -138,10 +142,16 @@ settled:
 			}
 			seen[prompt.Name] = true
 		}
+		terminalCursor = got.NextCursor
 		if got.NextCursor == "" {
 			break
 		}
 		cursor = got.NextCursor
+	}
+	// AC1: bound 1 traverses every prompt exactly once over len(prompts)
+	// pages, ending on an empty terminal cursor.
+	if pages != len(assembly.prompts) || terminalCursor != "" {
+		t.Fatalf("pages=%d terminalCursor=%q, want %d pages and empty terminal cursor", pages, terminalCursor, len(assembly.prompts))
 	}
 	if len(seen) != len(assembly.prompts) {
 		t.Fatalf("paged prompts=%v", seen)
@@ -174,6 +184,79 @@ settled:
 		if err != nil || len(fetched.Messages) != 1 || versionUpstream.calls != 1 {
 			t.Fatalf("prompts/get on %s = %#v, %v (calls=%d)", version, fetched, err, versionUpstream.calls)
 		}
+	}
+}
+
+func promptPageSizeAssembly(n int) *Assembly {
+	prompts := make([]storage.Prompt, 0, n)
+	for i := range n {
+		prompts = append(prompts, storage.Prompt{
+			ServerID: "alpha", RawName: fmt.Sprintf("raw-%04d", i), PublicName: fmt.Sprintf("p_%04d", i),
+			Title: "T", Description: "D", Arguments: json.RawMessage("[]"),
+		})
+	}
+	return &Assembly{prompts: prompts}
+}
+
+func connectPagedPromptClient(t *testing.T, pageSize int, assembly *Assembly) *mcp.ClientSession {
+	t.Helper()
+	server := NewMCPServerWithPageSize(pageSize)
+	surface := NewPromptSurface(NewRuntime())
+	surface.Register(server)
+	surface.Published(assembly)
+	return connectPromptClient(t, server, nil)
+}
+
+// TestPromptPageSizeBounds covers AC3 (bound 0 keeps the SDK default of
+// 1000, proven discriminatively with a 1001-prompt catalog), AC4 (negative
+// bound normalizes to 0/default instead of the SDK panic), and AC5
+// (malformed cursor errors without panicking). AC8 (no new logs/metrics) is
+// covered by the existing no-new-surface assertions; this change adds none.
+func TestPromptPageSizeBounds(t *testing.T) {
+	// AC3, sub-1000 branch: bound 0 serves all prompts in one page.
+	small := connectPagedPromptClient(t, 0, promptPageSizeAssembly(3))
+	page, err := small.ListPrompts(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Prompts) != 3 || page.NextCursor != "" {
+		t.Fatalf("bound 0 small list = %d prompts cursor=%q, want 3 and empty cursor", len(page.Prompts), page.NextCursor)
+	}
+
+	// AC3, discriminating branch: with 1001 prompts bound 0 must page at
+	// exactly the SDK default (1000), then finish with an empty cursor. A
+	// wrong default (e.g. 1 or unbounded) fails the first-page length.
+	big := connectPagedPromptClient(t, 0, promptPageSizeAssembly(1001))
+	first, err := big.ListPrompts(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Prompts) != mcp.DefaultPageSize || first.NextCursor == "" {
+		t.Fatalf("bound 0 first page = %d prompts cursor=%q, want %d and non-empty cursor", len(first.Prompts), first.NextCursor, mcp.DefaultPageSize)
+	}
+	second, err := big.ListPrompts(context.Background(), &mcp.ListPromptsParams{Cursor: first.NextCursor})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(second.Prompts) != 1 || second.NextCursor != "" {
+		t.Fatalf("bound 0 second page = %d prompts cursor=%q, want 1 and empty cursor", len(second.Prompts), second.NextCursor)
+	}
+
+	// AC4: a negative bound must not panic (the SDK panics on negative
+	// PageSize) and must page exactly like bound 0.
+	negative := connectPagedPromptClient(t, -1, promptPageSizeAssembly(3))
+	page, err = negative.ListPrompts(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Prompts) != 3 || page.NextCursor != "" {
+		t.Fatalf("bound -1 list = %d prompts cursor=%q, want 3 and empty cursor", len(page.Prompts), page.NextCursor)
+	}
+
+	// AC5: a malformed cursor is an error, never a panic, on a bound server.
+	paged := connectPagedPromptClient(t, 1, promptPageSizeAssembly(3))
+	if _, err := paged.ListPrompts(context.Background(), &mcp.ListPromptsParams{Cursor: "%%not-a-valid-cursor%%"}); err == nil {
+		t.Fatal("malformed cursor: want error, got nil")
 	}
 }
 
