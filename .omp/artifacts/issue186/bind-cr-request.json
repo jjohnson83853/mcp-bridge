@@ -1,0 +1,145 @@
+{
+  "binding": {
+    "candidateId": "modern-cache-scope-r0-native2",
+    "reviewerId": "code-reviewer-gh186-r0",
+    "authorIds": [
+      "planner"
+    ],
+    "inputs": [
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/modern-cache-scope-spec-r2.md",
+        "sha256": "6d81d90c6a4d220d87f59e5ca3b514a2dc7717e0ad175ee54fbe59090c0acd5a"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/.scratch/modern-cache-scope/issues/01-modern-cache-scope.md",
+        "sha256": "42cfbe1169bc0f8f4c1462b7ea29eb7e77e0520cc700ccb4ab14e5da38ef8dca"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue186/issue.json",
+        "sha256": "8a7e972f0d8ca5b29ae39d14b993100653c05bb76ada31b3af06a119092c6d34"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue186/refiner-assessment.md",
+        "sha256": "4c2642f582c9fcc377d69d13d4d15efd8b92d357f31688ebe908002321bac2a1"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+        "sha256": "482b0f27c4354244477ba4b021aae38d776b7c9668625e0cf2293ee5e732177d"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/internal/service/server.go",
+        "sha256": "15d9b4f6d78bc13b1440a08bfd76eeee36814a840f86fbccdb78580e4b2be2f9"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/internal/service/initialize_wire_test.go",
+        "sha256": "97a2260c9d28c434900cb7f9200d4f6c9df395daeaca26183d80e6f818ac02f3"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/internal/service/prompts.go",
+        "sha256": "c4f350f86468365d4d4ff323468930a9f015e8feccdfb9db6ab048c67d04a0e5"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound.go",
+        "sha256": "d6efe1cbdd7b9c6ca60dd3dfbd00f1d806793a60d1a8bfeeef2634d59f6cef8a"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve.go",
+        "sha256": "518ce49bca90d9097bc6c10ab3da8f7b0b5239f4d6b435cd778713581ee653b0"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/go.mod",
+        "sha256": "da4e327b02dd0bbaa97330703c84e52c2150f4e3483460fb6cef69ace3f60c56"
+      }
+    ],
+    "dispatches": [
+      {
+        "name": "ReviewModernCacheScopeR0N",
+        "agent": "code-reviewer",
+        "reviewerId": "code-reviewer-gh186-r0",
+        "targetCandidateId": "modern-cache-scope-r0-native2",
+        "targetRevision": "r0",
+        "taskSha256": "e07eeabfc5b3b3bf183ff05a609318a485fb3c07c44879cac55d7642b13bd7ac",
+        "instructionsSha256": "f51b5890024d82a2009c1a2d4428fbddda16ef53e28023d517bc680b4e2a9339",
+        "readSet": {
+          "paths": [
+            "internal/service/initialize_wire_test.go",
+            "internal/service/prompts.go",
+            "internal/service/server.go",
+            "internal/service/session_exposure.go"
+          ]
+        }
+      },
+      {
+        "name": "CriticModernCacheScopeR0N",
+        "agent": "critic",
+        "reviewerId": "critic-gh186-r0",
+        "targetCandidateId": "modern-cache-scope-r0-native2",
+        "targetRevision": "r0",
+        "taskSha256": "ad78ebeab2a78b4cce4ffe91799a380de105f59b09a5902c7926465661b8370a",
+        "instructionsSha256": "9c14cd2875e513740ac2f68004790e052f62948528a91c1c92339e8a40a93a88",
+        "readSet": {
+          "paths": [
+            "internal/service/initialize_wire_test.go",
+            "internal/service/prompts.go",
+            "internal/service/server.go",
+            "internal/service/session_exposure.go"
+          ]
+        }
+      }
+    ],
+    "verdict": "APPROVE",
+    "findings": [
+      {
+        "id": "CR-AD2-01",
+        "class": "verification-gap",
+        "severity": "MEDIUM",
+        "confidence": "HIGH",
+        "anchor": ".omp/artifacts/modern-cache-scope-spec-r2.md §4 AD2",
+        "summary": "AD2 closure asserted but no scheduled case drives SDK-built tools/list path; non-blocking per reviewer (AC1-AC5 satisfied by AD1 branch).",
+        "fix": "Add surface-less SDK-path case in cache_scope_wire_test.go or restate AD2 as unverified defense-in-depth."
+      },
+      {
+        "id": "CR-ID-01",
+        "class": "spec-identity",
+        "severity": "LOW",
+        "confidence": "HIGH",
+        "anchor": ".omp/artifacts/modern-cache-scope-spec-r2.md §1",
+        "summary": "Candidate/revision labels in artifact (r2/r1) disagree with bound candidate modern-cache-scope-r0-native2 revision r0.",
+        "fix": "State one canonical pair; align §6/§9 text."
+      },
+      {
+        "id": "CR-ANCHOR-01",
+        "class": "stale-anchor",
+        "severity": "LOW",
+        "confidence": "HIGH",
+        "anchor": ".omp/artifacts/modern-cache-scope-spec-r2.md §3 EV3",
+        "summary": "SDK line anchors drift by ~3-7 lines from pinned go-sdk v1.8.0 module cache; mechanism and type set correct.",
+        "fix": "Refresh anchors against pinned module cache."
+      },
+      {
+        "id": "CR-STATUS-01",
+        "class": "status-inconsistency",
+        "severity": "LOW",
+        "confidence": "HIGH",
+        "anchor": ".omp/artifacts/modern-cache-scope-spec-r2.md §1",
+        "summary": "§1 says spec-lint not run; coordinator ran spec-lint --strict exit 0 on r2 bytes.",
+        "fix": "Reconcile §1 with coordinator-run lint result."
+      }
+    ],
+    "format": "installed",
+    "source": {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue186/observation-cr-packet.json",
+      "sha256": "160c887f4381e367d25b20fb5c677a8aff9b3d9cb55e6b4e3c4bbba7ee376eaa"
+    },
+    "recordedAt": "2026-12-12T20:25:34Z"
+  },
+  "runBinding": {
+    "agent": "code-reviewer",
+    "candidateId": "modern-cache-scope-r0-native2",
+    "revision": "r0",
+    "reviewerId": "code-reviewer-gh186-r0",
+    "invocationId": "b07a9dba-c9c3-40c8-b602-99cf76312818",
+    "fingerprint": "52984ad6aa4e10e1f46d79ec8d75c2125e9b65125145c7c0c3c68b41f141b010"
+  },
+  "status": "succeeded"
+}

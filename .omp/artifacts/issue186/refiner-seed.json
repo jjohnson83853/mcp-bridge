@@ -1,0 +1,12 @@
+{
+  "intent": "Refining issue 186 for planner dispatch",
+  "instructions": "You are refining GitHub issue #186 in /home/opencode/projects/default/mcp-bridge before planner dispatch. Read the authoritative issue snapshot at .omp/artifacts/issue186/issue.json (sha256 8a7e972f0d8ca5b29ae39d14b993100653c05bb76ada31b3af06a119092c6d34) and docs/agents/issue-tracker.md, docs/agents/triage-labels.md. Preserve every acceptance requirement bidirectionally. Return READY with rewritten request + complete AC equivalence mapping, or NEEDS_OWNER with exactly the unresolved scope/split decisions, or BLOCKED naming missing evidence. Do not edit files. Issue summary: modern MCP 2026-07-28 tools/list emits cacheScope:\"\" ttlMs:0, strict Hermes client rejects (must be private|public); expected private for auth-specific catalog, ttlMs 0 retained unless caching configured; audit other cacheable discovery/list types; add authenticated HTTP wire regression validating actual emitted JSON against modern schema; keep legacy 2025-11-25 working. Related #93/#153.",
+  "tasks": [
+    {
+      "name": "RefineIssue186",
+      "agent": "issue-refiner",
+      "task": "Refine GH issue #186 (modern-cache-scope empty cacheScope in tools/list). Authoritative snapshot: .omp/artifacts/issue186/issue.json sha256 8a7e972f0d8ca5b29ae39d14b993100653c05bb76ada31b3af06a119092c6d34. Preserve all acceptance semantics; map every original AC/requested-fix bullet to rewritten ACs and vice versa. Flag scope/split ambiguity (audit breadth of other cacheable list types, exact wire test seam) only if genuinely unresolved from issue text. Read-only; return structured assessment only.",
+      "solutionSpace": "one refinement: preserve ACs, flag genuine owner decisions only"
+    }
+  ]
+}

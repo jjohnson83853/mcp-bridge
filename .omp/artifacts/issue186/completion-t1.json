@@ -1,0 +1,24 @@
+{
+  "baseSha64hex": "534d332d623880d98e068d938a2767014f5306f58db4e9125dc58db8d4b77a91",
+  "taskId": "T1",
+  "evidence": [
+    {
+      "id": "ev-t1-cachescope-wire",
+      "kind": "test",
+      "artifact": {"path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue186/t1-verification.log"},
+      "acceptanceIds": ["AC1", "AC2", "AC3", "AC4", "AC5"],
+      "outcome": "pass",
+      "observedAt": "2026-12-12T20:30:00Z",
+      "producer": "engineer",
+      "details": {
+        "command": "go test ./internal/service/ -run TestCacheScope -count=1 -v && go test ./internal/service/ -count=1 && go test ./internal/observe/ -count=1 && go vet ./internal/service/",
+        "exitCode": 0
+      },
+      "declaredInputs": [
+        "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+        "/home/opencode/projects/default/mcp-bridge/internal/service/server.go",
+        "/home/opencode/projects/default/mcp-bridge/internal/service/cache_scope_wire_test.go"
+      ]
+    }
+  ]
+}

@@ -261,5 +261,5 @@ func (t *ToolSurface) ownerToolListPage(projection *toolProjection, cursor strin
 	if end < total {
 		nextCursor = encodeCursor(t.processSecret, projection.owner.epoch, projection.generation, uint64(end))
 	}
-	return &mcp.ListToolsResult{Tools: pageItems, NextCursor: nextCursor}, nil
+	return &mcp.ListToolsResult{Cacheable: mcp.Cacheable{TTLMs: 0, CacheScope: "private"}, Tools: pageItems, NextCursor: nextCursor}, nil
 }

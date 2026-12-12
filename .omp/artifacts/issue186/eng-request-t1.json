@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "modern-cache-scope",
+  "revision": "r0",
+  "requests": [
+    {
+      "name": "ImplementModernCacheScopeT1",
+      "taskId": "T1",
+      "agent": "engineer",
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/service/session_exposure.go",
+          "internal/service/server.go",
+          "internal/service/cache_scope_wire_test.go"
+        ]
+      }
+    }
+  ]
+}

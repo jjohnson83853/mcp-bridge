@@ -1,0 +1,1 @@
+[AUTO-DECISION]: specification_adopted feature=modern-cache-scope revision=r0 spec=6d81d90c6a4d220d87f59e5ca3b514a2dc7717e0ad175ee54fbe59090c0acd5a branch=modern-cache-scope-r2 tasks=3 decision=adopt-specification:r0 source=owner-approval-step4-gh186 txnId=20582a79-b7e0-42f4-b41f-bc74030b2bb7 recordedAt=2026-12-12T20:19:51Z

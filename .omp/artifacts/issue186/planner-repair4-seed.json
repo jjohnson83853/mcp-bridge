@@ -1,0 +1,12 @@
+{
+  "intent": "Fixing last stale citation in critic section",
+  "instructions": "Planner delta correction #3 for modern-cache-scope, superseding delta-r2c at revision r2 (still unadopted). Prior: .omp/artifacts/issue186/modern-cache-scope-spec-r1.md sha256 6ddf0044ecab49d8eb97f0e840464bca49a1408e9891a6b5aa890eedaf866b1a. Assembled r2 lint now shows ONE remaining structural stale-citation: critic section item 4 cites (`mcp/server.go:1105-1120`) in colon form.\n\nReturn revision-delta JSON (candidateId modern-cache-scope, revision r2, same priorRevision, finding LINT-STALE-CITATION-1) claiming FOUR sections: design, status, evidence (identical replacementText to delta-r2c — prose SDK citations), PLUS critic (prior critic text identical except item 4 citation rewritten prose: `go-sdk v1.8.0 mcp/server.go` lines 1105-1119, no colon-range). Unchanged: requirements,tasks,envelope,acceptance,observability,release,ledger. No semantic changes. Structured yield only.",
+  "tasks": [
+    {
+      "name": "RepairSpec186R2d",
+      "agent": "planner",
+      "task": "Re-emit delta r2 claiming design+status+evidence (same as delta-r2c) plus critic with item-4 SDK citation in prose form (go-sdk v1.8.0 mcp/server.go lines 1105-1119). Prior r1 sha256 6ddf0044ecab49d8eb97f0e840464bca49a1408e9891a6b5aa890eedaf866b1a. Unchanged: requirements,tasks,envelope,acceptance,observability,release,ledger.",
+      "solutionSpace": "one bounded delta: add critic claim"
+    }
+  ]
+}

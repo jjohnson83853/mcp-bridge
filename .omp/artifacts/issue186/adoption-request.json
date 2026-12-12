@@ -1,0 +1,43 @@
+{
+  "expectedStateSha256": "f91f32c362b37efdc26fd486359a1080c3c80dd88f4c15125bdf2761f74bf708",
+  "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/modern-cache-scope-spec-r2.md",
+    "sha256": "6d81d90c6a4d220d87f59e5ca3b514a2dc7717e0ad175ee54fbe59090c0acd5a"
+  },
+  "branchId": "modern-cache-scope-r2",
+  "envelopeId": "env-modern-cache-scope-r1",
+  "requirements": [
+    {"id": "R1", "summary": "No empty cacheScope on modern tools/list"},
+    {"id": "R2", "summary": "Private for auth-specific catalogs, TTL retained"},
+    {"id": "R3", "summary": "Sibling cacheable-type audit"},
+    {"id": "R4", "summary": "Authenticated modern wire regression"},
+    {"id": "R5", "summary": "Legacy compatibility"}
+  ],
+  "acceptance": [
+    {"id": "AC1", "requirementIds": ["R1"], "ownerTaskIds": ["T1"], "method": "test", "requiredEvidenceKinds": ["test"]},
+    {"id": "AC2", "requirementIds": ["R2"], "ownerTaskIds": ["T1"], "method": "test", "requiredEvidenceKinds": ["test"]},
+    {"id": "AC3", "requirementIds": ["R3"], "ownerTaskIds": ["T1"], "method": "test", "requiredEvidenceKinds": ["test"]},
+    {"id": "AC4", "requirementIds": ["R4"], "ownerTaskIds": ["T1"], "method": "test", "requiredEvidenceKinds": ["test"]},
+    {"id": "AC5", "requirementIds": ["R5"], "ownerTaskIds": ["T1"], "method": "test", "requiredEvidenceKinds": ["test"]}
+  ],
+  "tasks": [
+    {"id": "CR1", "stage": "research", "status": "pending", "blockedBy": [], "requires": [], "effects": {"kind": "read", "paths": [".omp/artifacts/issue186/tickets/01-modern-cache-scope.md", ".omp/artifacts/issue186/refiner-assessment.md", "internal/service/session_exposure.go", "internal/service/server.go", "internal/service/initialize_wire_test.go"]}, "acceptanceIds": [], "evidenceIds": [], "agentRoles": ["code-reviewer"]},
+    {"id": "CT1", "stage": "research", "status": "pending", "blockedBy": [], "requires": [], "effects": {"kind": "read", "paths": [".omp/artifacts/issue186/tickets/01-modern-cache-scope.md", ".omp/artifacts/issue186/refiner-assessment.md", "internal/service/session_exposure.go", "internal/service/server.go", "internal/service/prompts.go"]}, "acceptanceIds": [], "evidenceIds": [], "agentRoles": ["critic"]},
+    {"id": "T1", "stage": "implementation", "status": "pending", "blockedBy": [], "requires": [], "effects": {"kind": "write", "paths": ["internal/service/session_exposure.go", "internal/service/server.go", "internal/service/cache_scope_wire_test.go"]}, "acceptanceIds": ["AC1", "AC2", "AC3", "AC4", "AC5"], "evidenceIds": [], "agentRoles": ["engineer"]}
+  ],
+  "envelope": {
+    "readPaths": [".omp/artifacts/issue186", "internal/service", "cmd/mcp-bridge/serve.go", "go.mod"],
+    "writePaths": ["internal/service/session_exposure.go", "internal/service/server.go", "internal/service/cache_scope_wire_test.go"],
+    "allowedEffects": ["read", "write", "test"],
+    "forbiddenEffects": ["network", "publish", "deploy", "schedule", "credentials", "infrastructure"]
+  },
+  "actors": {"implementerIds": ["engineer"]},
+  "directive": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue186/owner-approval-step4.txt",
+    "sha256": "04f1de9448a1d573c64cfed999b2494e027c45429d63288da70db3be5d6313a5"
+  },
+  "sourceId": "owner-approval-step4-gh186",
+  "locator": ".omp/artifacts/issue186/owner-approval-step4.txt",
+  "recordedAt": "2026-12-12T20:19:51Z",
+  "reason": "Owner approved the presented modern-cache-scope r2 draft and step 4 (independent review gate) for GH #186."
+}

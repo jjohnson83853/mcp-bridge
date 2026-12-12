@@ -1,0 +1,7 @@
+{
+  "candidateId": "modern-cache-scope-r0-native2",
+  "revision": "r0",
+  "sourcePath": ".omp/artifacts/issue186/review-ct-source.md",
+  "expectedRunStoreSha256": "dc80d80653c9dd2a44502a2442825fdba7f5deef50762b8f9e741a8f15677f66",
+  "recordedAt": "2026-12-12T20:27:28Z"
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "modern-cache-scope",
+  "revision": "r0",
+  "requests": [
+    {
+      "name": "ReviewModernCacheScopeR0",
+      "taskId": "CR1",
+      "agent": "code-reviewer",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          "internal/service/initialize_wire_test.go",
+          "internal/service/prompts.go",
+          "internal/service/server.go",
+          "internal/service/session_exposure.go"
+        ]
+      },
+      "targetCandidateId": "modern-cache-scope-r0",
+      "targetRevision": "r0",
+      "readSet": {
+        "paths": [
+          "internal/service/initialize_wire_test.go",
+          "internal/service/prompts.go",
+          "internal/service/server.go",
+          "internal/service/session_exposure.go"
+        ]
+      }
+    }
+  ]
+}

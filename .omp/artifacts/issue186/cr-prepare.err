@@ -1,0 +1,1 @@
+{"timestamp":"2026-12-12T20:20:31.763Z","level":"warning","service":"workflow-policy","environment":"local","version":"2","event":"dispatch_denied","message":"workflow contract prerequisites are unsatisfied","operationId":"a6c21aa4-c1b8-496a-9933-829d14aefcb0","error":{"code":"E_REVIEW_TARGET"}}

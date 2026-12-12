@@ -1,0 +1,23 @@
+{
+  "candidateId": "modern-cache-scope-r0",
+  "revision": "r0",
+  "feature": "modern-cache-scope",
+  "authorIds": ["planner"],
+  "inputs": [
+    {"path": ".omp/artifacts/modern-cache-scope-spec-r2.md", "sha256": "6d81d90c6a4d220d87f59e5ca3b514a2dc7717e0ad175ee54fbe59090c0acd5a"},
+    {"path": ".scratch/modern-cache-scope/issues/01-modern-cache-scope.md", "sha256": "42cfbe1169bc0f8f4c1462b7ea29eb7e77e0520cc700ccb4ab14e5da38ef8dca"},
+    {"path": ".omp/artifacts/issue186/issue.json", "sha256": "8a7e972f0d8ca5b29ae39d14b993100653c05bb76ada31b3af06a119092c6d34"},
+    {"path": ".omp/artifacts/issue186/refiner-assessment.md", "sha256": "4c2642f582c9fcc377d69d13d4d15efd8b92d357f31688ebe908002321bac2a1"},
+    {"path": "internal/service/session_exposure.go", "sha256": "482b0f27c4354244477ba4b021aae38d776b7c9668625e0cf2293ee5e732177d"},
+    {"path": "internal/service/server.go", "sha256": "15d9b4f6d78bc13b1440a08bfd76eeee36814a840f86fbccdb78580e4b2be2f9"},
+    {"path": "internal/service/initialize_wire_test.go", "sha256": "97a2260c9d28c434900cb7f9200d4f6c9df395daeaca26183d80e6f818ac02f3"},
+    {"path": "internal/service/prompts.go", "sha256": "c4f350f86468365d4d4ff323468930a9f015e8feccdfb9db6ab048c67d04a0e5"},
+    {"path": "internal/service/inbound.go", "sha256": "d6efe1cbdd7b9c6ca60dd3dfbd00f1d806793a60d1a8bfeeef2634d59f6cef8a"},
+    {"path": "cmd/mcp-bridge/serve.go", "sha256": "518ce49bca90d9097bc6c10ab3da8f7b0b5239f4d6b435cd778713581ee653b0"},
+    {"path": "go.mod", "sha256": "da4e327b02dd0bbaa97330703c84e52c2150f4e3483460fb6cef69ace3f60c56"}
+  ],
+  "reviewers": [
+    {"name": "ReviewModernCacheScopeR0", "taskId": "CR1", "reviewerId": "code-reviewer", "payloadPath": ".omp/artifacts/issue186/cr-payload.json"},
+    {"name": "CriticModernCacheScopeR0", "taskId": "CT1", "reviewerId": "critic", "payloadPath": ".omp/artifacts/issue186/ct-payload.json"}
+  ]
+}

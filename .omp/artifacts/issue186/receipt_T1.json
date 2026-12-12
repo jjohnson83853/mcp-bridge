@@ -1,0 +1,8 @@
+{
+  "task_id": "T1",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/issue186/receipt_T1.json",
+  "telemetry_ref": ".omp/artifacts/issue186/t1-verification.log",
+  "summary": "GH #186: AD1 Cacheable private/0 at session_exposure.go:264; AD2 SetCacheable scoped to ListToolsParams in server.go; new cache_scope_wire_test.go authenticated modern wire regression + 401 + siblings + legacy + surface-less AD2 case. RED cacheScope=\"\" pre-fix; GREEN all spec commands exit 0 (full suite intermittent pre-existing flake, singles pass).",
+  "error_code": null
+}

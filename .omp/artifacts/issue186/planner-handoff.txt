@@ -1,0 +1,9 @@
+Status: bootstrap r1 DRAFT specification complete for GH #186 modern-cache-scope (all 11 whitelist regions in order; AC1-AC5 retained from ticket digest 42cfbe11…; ticket-correspondence bound to 01-modern-cache-scope.md#AC-1..5; tasks projection with CR1/CT1 read-only + T1 engineer).
+
+Root cause (verified by source inspection): bridge receiving middleware short-circuits tools/list (session_exposure.go:29-66) and constructs ListToolsResult with zero Cacheable (:264), bypassing SDK v1.8.0 resolveCacheable/normalize (protocol.go:1158-1194, server.go:1114-1119) -> cacheScope:"". Fix: AD1 explicit private/ttlMs0 at :264 (necessary), AD2 SetCacheable private for ListToolsParams in server.go NewMCPServer (same invariant, SDK path), AD3 audit of six cacheable types (discover/prompts SDK-normalized public stands; resources have no bridge producer), AD4 authenticated stateless wire test in new internal/service/cache_scope_wire_test.go (existing initialize_wire_test seam is unauthenticated/surface-free and cannot reproduce) + legacy 2025-11-25 subtest.
+
+Write set (T1 only): internal/service/session_exposure.go, internal/service/server.go, internal/service/cache_scope_wire_test.go. Observability: no new signals; justified exceptions with consequences in section 7, tied to AC4 + observe suite.
+
+Verification: none run (read-only planner); spec-lint not run. Planned: RED cacheScope="" -> GREEN TestCacheScope wire suite, go test ./internal/service/ ./internal/observe/, go vet, gofmt; coordinator full suite/coverage gate.
+
+Risks/blockers: none decisive. Watchpoints for reviewers: harness publisher-projection fidelity, prompts public-scope judgement, SetCacheable mutex-held callback constraint. No files written by planner.

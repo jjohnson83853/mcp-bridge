@@ -1,0 +1,12 @@
+{
+  "intent": "Fixing SDK citation form in delta r2",
+  "instructions": "Planner delta correction #2 for modern-cache-scope. Prior remains r1: .omp/artifacts/issue186/modern-cache-scope-spec-r1.md sha256 6ddf0044ecab49d8eb97f0e840464bca49a1408e9891a6b5aa890eedaf866b1a. Previous r2 delta used absolute module-cache citations, but spec-lint's citation regex stops at `@` in go-sdk@v1.8.0 and captures only the suffix (v1.8.0/mcp/protocol.go:1158), which still fails stale-citation. Assembled r2 was never adopted; this delta supersedes delta-r2b at the same revision r2.\n\nReturn revision-delta JSON (candidateId modern-cache-scope, revision r2, same priorRevision, finding LINT-STALE-CITATION-1) claiming design+status+evidence. In design/evidence, cite external SDK files in PROSE form with NO colon-line suffix: e.g. `go-sdk v1.8.0 mcp/protocol.go` lines 1158-1194; `go-sdk v1.8.0 mcp/server.go` lines 896, 1105-1120, 1114-1119 — verify those exact ranges by reading /home/opencode/go/pkg/mod/github.com/modelcontextprotocol/go-sdk@v1.8.0/mcp/protocol.go and server.go, and correct any range that is wrong. Repo-relative citations (internal/**:line) stay colon-form unchanged. Status claim: revision **r2** as before. Unchanged: requirements,tasks,envelope,acceptance,observability,release,critic,ledger. No semantic changes beyond citation form. Structured yield only.",
+  "tasks": [
+    {
+      "name": "RepairSpec186R2c",
+      "agent": "planner",
+      "task": "Re-emit delta r2 (design+status+evidence claims) against r1 prior sha256 6ddf0044ecab49d8eb97f0e840464bca49a1408e9891a6b5aa890eedaf866b1a, with SDK citations in prose form (file name + 'lines N-M', no colon-range) after verifying ranges in the go-sdk v1.8.0 module cache. Unchanged: requirements,tasks,envelope,acceptance,observability,release,critic,ledger.",
+      "solutionSpace": "one bounded delta: citation form only"
+    }
+  ]
+}

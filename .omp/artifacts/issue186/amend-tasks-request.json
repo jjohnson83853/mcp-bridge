@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "expectedStateSha256": "1ad08328eaeddf85ffcf48697683325580d86cb12a0b958789e4d720ed114c1d",
+  "sourceId": "src-owner-gh186-review-tasks",
+  "locator": ".omp/artifacts/issue186/owner-approval-step4.txt",
+  "artifact": {"path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue186/owner-approval-step4.txt", "sha256": "04f1de9448a1d573c64cfed999b2494e027c45429d63288da70db3be5d6313a5"},
+  "recordedAt": "2026-12-12T20:22:47Z",
+  "reason": "CR1/CT1 adopted effects differ from the unified managed review read-set, so check-dispatch refuses E_EFFECT_OUTSIDE_ENVELOPE. Append CR2/CT2 whose read effects exactly equal the unified read-set (ticket, refiner assessment, session_exposure.go, server.go, initialize_wire_test.go, prompts.go) so the registered descriptors and state tasks agree. Owner approved step 4 review dispatch for GH #186.",
+  "explicit": true,
+  "timedOut": false,
+  "automatic": false,
+  "tasks": [
+    {"id": "CR2", "stage": "research", "agentRoles": ["code-reviewer"], "effects": {"kind": "read", "paths": [".omp/artifacts/issue186/refiner-assessment.md", ".scratch/modern-cache-scope/issues/01-modern-cache-scope.md", "internal/service/initialize_wire_test.go", "internal/service/prompts.go", "internal/service/server.go", "internal/service/session_exposure.go"]}, "acceptanceIds": []},
+    {"id": "CT2", "stage": "research", "agentRoles": ["critic"], "effects": {"kind": "read", "paths": [".omp/artifacts/issue186/refiner-assessment.md", ".scratch/modern-cache-scope/issues/01-modern-cache-scope.md", "internal/service/initialize_wire_test.go", "internal/service/prompts.go", "internal/service/server.go", "internal/service/session_exposure.go"]}, "acceptanceIds": []}
+  ]
+}
