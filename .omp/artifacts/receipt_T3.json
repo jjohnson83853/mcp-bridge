@@ -1,35 +1,6 @@
 {
-  "task_id": "T3",
-  "status": "COMPLETED",
-  "artifact_receipt": ".omp/artifacts/receipt_T3.json",
-  "telemetry_ref": null,
-  "summary": "T3 (oauth-scopes r11): sessionRecord tokenExpiry+staticCredentialID set at all 3 writers (rehydration bind, bindingMatch renewal, issued create/update) via applyAuthBinding (OAuth: expiry+8h deadline+clear static; static-with-id: store id+bind-relative 8h; static-no-id/tokenless: preserve, CR24); CR20 gate both cross-kind directions + same-credential static rebind + guard-dropped presented bearer => 401 identityConflict with record unchanged (legacy pair-less static-static keeps 404); SessionAdmission static leg + tokenExpiry bound; authenticate tokenless static leg against per-request CredentialPair snapshot (InboundOptions.Credentials, loaded once in ServeHTTP, threaded authenticate->gate->writers->ctx static enrichment); sdkToClient reverse index in lockstep with sdkSessions writes/deletes incl. stale-entry deletion on rebind (setSDKSessionLocked/deleteSDKSessionLocked); InboundHandler.Resolve(ctx,sdkSessionID) branches (0) ctx-only / (1) reverse-then-identity-fallback record-first with expiry + binding-key defense, snapshot claims via principal from live record.",
-  "error_code": null,
-  "evidence": [
-    {
-      "command": "go test ./internal/service/ -run 'TestPrincipalResolver|TestInboundStaticBindingAndAdmission|TestInboundReverseIndexRehydration' -count=1",
-      "phase": "RED",
-      "exit_code": 1,
-      "output": "build failed: undefined service.CredentialPair, unknown field Credentials, inbound.Resolve undefined (expected RED before implementation)"
-    },
-    {
-      "command": "go test ./internal/service/ -run 'TestPrincipalResolver|TestInbound|TestSessionAdmission|TestAuthenticate' -count=1",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 0.907s"
-    },
-    {
-      "command": "go test ./internal/service/ -count=1",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 6.874s (full suite, no failures)"
-    }
-  ],
-  "decisions": [
-    "[AUTO-DECISION]: Pair seam named CredentialPair{Hashes, CredentialIDs map[[32]byte]string} dialed via InboundOptions.Credentials func() CredentialPair; nil falls back to Tokens/tokenHashes with no ids so existing wiring compiles unchanged. T7 dials the single-load accessor.",
-    "[AUTO-DECISION]: authenticate signature gained the pair parameter (unexported, single caller).",
-    "[AUTO-DECISION]: Existing inboundOAuthTestMiddleware token exp moved far-future: harnesses pin the 8h authDeadline, now correctly preempted by real token expiry (AC12 covered by TestPrincipalResolver).",
-    "[AUTO-DECISION]: Static-static gate conflicts only when the bound record carries a credential id; pair-less legacy records keep the pre-existing 404 fingerprint-mismatch path (pinned by TestInboundRehydratedSessionRemainsBearerBound)."
-  ],
-  "notes": "Resolver expiry: zero authDeadline (pair-less legacy) never expires in Resolve; SessionAdmission keeps prior zero-deadline-expired semantics for OAuth. Stale reverse-entry deletion implemented in setSDKSessionLocked and exercised indirectly; direct stale-rebind wire leg not constructed (no public path rebinds same client to a new sdk id in one handler lifetime)."
+  "task": "T3",
+  "command": "go test ./internal/search ./internal/service -count=1",
+  "exit_code": 0,
+  "summary": "GREEN: searchPayloadForCaller adds always-present sorted servers array copied from Response.Backends (server/status/availability/reason/tools); searchTools policy filtering intersects servers entries and upstream_unavailable degraded reasons with principal-visible set (AllowsServer OR allowed published binding; absent server visible only via server grant), global reasons/results filtering unchanged, no search.go/eligible/revision/descriptor changes. RED first: payload missing servers key, servers empty, upstream_unavailable:beta leaked under policy. Tests: extended payload-key test in tools_test.go and TestToolSurfaceSearchToolsServersBlock (policy-disabled mirror + Servers narrowing, hidden present/absent beta, per-tool present beta published count 2 vs allowed 1, absent beta per-tool hidden); updated discovery_paging_test.go search golden for additive servers block and tools_test.go byte-budget fixture sizing. Files changed: internal/service/tools.go, internal/service/tools_test.go, internal/service/discovery_paging_test.go, .omp/artifacts/receipt_T3.json."
 }

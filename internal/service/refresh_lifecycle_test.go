@@ -4,10 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	dto "github.com/prometheus/client_model/go"
+	"github.com/prometheus/common/expfmt"
+	"github.com/prometheus/common/model"
 
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 
@@ -280,6 +287,184 @@ func assertRefreshLifecyclePair(t *testing.T, start, outcome map[string]any, wan
 	if _, ok := start["next_attempt_ms"].(float64); !ok {
 		t.Errorf("start next_attempt_ms = %#v; want numeric delay", start["next_attempt_ms"])
 	}
+}
+
+func TestRefreshLifecycleCatalogServerEvents(t *testing.T) {
+	h := newReloadHarness(t)
+	cfg := refreshConfig(t, reloadTwoServers)
+	var stdout, stderr bytes.Buffer
+	logger := observe.NewLogger(&stdout, &stderr)
+	deps := h.deps()
+	deps.Logger = logger
+	first, err := h.runtime.Reload(cfg, deps)
+	if err != nil {
+		t.Fatalf("initial reload: %v", err)
+	}
+	if got := len(refreshLifecycleEvents(decodeRefreshLifecycleRecords(t, stdout.String(), stderr.String()), "catalog_server_removed")); got != 0 {
+		t.Fatalf("startup-without-previous removed events = %d; want 0", got)
+	}
+	stdout.Reset()
+	stderr.Reset()
+
+	h.setDefs("beta")
+	rdeps := refreshDeps(h)
+	rdeps.Logger = logger
+	refresher := service.NewRefresher(h.runtime, func() *config.Config { return cfg }, rdeps, service.RefresherOptions{
+		Interval: time.Minute,
+		Logger:   logger,
+	})
+	runRefreshLifecyclePass(t, refresher, 1)
+	records := decodeRefreshLifecycleRecords(t, stdout.String(), stderr.String())
+	if violations := refreshLifecycleEvents(records, "log_vocabulary_violation"); len(violations) != 0 {
+		t.Fatalf("vocabulary violations in capture: %#v", violations)
+	}
+	removed := refreshLifecycleEvents(records, "catalog_server_removed")
+	if len(removed) != 1 {
+		t.Fatalf("removed events = %d; want 1: %s", len(removed), stdout.String()+stderr.String())
+	}
+	assertCatalogServerRecord(t, removed[0], map[string]any{
+		"level": "warn", "event": "catalog_server_removed", "message": "catalog server removed",
+		"operation": "publish", "outcome": "degraded", "server": "beta", "schema_version": float64(1), "service": "mcp-bridge",
+		"generation": float64(first.Generation() + 1), "previous_generation": float64(first.Generation()),
+		"catalog_revision": h.runtime.Current().CatalogRevision(), "tools_before": float64(1), "tools_after": float64(0),
+	})
+	if _, ok := removed[0]["error"]; ok {
+		t.Errorf("removed record carries error object: %#v", removed[0])
+	}
+
+	// >0->>0 emits nothing.
+	runRefreshLifecyclePass(t, refresher, 2)
+	records = decodeRefreshLifecycleRecords(t, stdout.String(), stderr.String())
+	if got := len(refreshLifecycleEvents(records, "catalog_server_admitted")); got != 0 {
+		t.Fatalf("unchanged pass admitted events = %d; want 0", got)
+	}
+	if got := len(refreshLifecycleEvents(records, "catalog_server_removed")); got != 1 {
+		t.Fatalf("unchanged pass removed events = %d; want 1", got)
+	}
+
+	// 0->>0 admission.
+	h.setDefs("beta", core.ToolDefinition{RawName: "write", InputSchema: []byte(`{"type":"object"}`)})
+	runRefreshLifecyclePass(t, refresher, 3)
+	records = decodeRefreshLifecycleRecords(t, stdout.String(), stderr.String())
+	admitted := refreshLifecycleEvents(records, "catalog_server_admitted")
+	if len(admitted) != 1 {
+		t.Fatalf("admitted events = %d; want 1: %s", len(admitted), stdout.String()+stderr.String())
+	}
+	assertCatalogServerRecord(t, admitted[0], map[string]any{
+		"level": "info", "event": "catalog_server_admitted", "message": "catalog server admitted",
+		"operation": "publish", "outcome": "success", "server": "beta", "schema_version": float64(1), "service": "mcp-bridge",
+		"generation": float64(first.Generation() + 3), "previous_generation": float64(first.Generation() + 2),
+		"catalog_revision": h.runtime.Current().CatalogRevision(), "tools_before": float64(0), "tools_after": float64(1),
+	})
+
+	// Removal again, then 0->0 emits nothing new.
+	h.setDefs("beta")
+	runRefreshLifecyclePass(t, refresher, 4)
+	runRefreshLifecyclePass(t, refresher, 5)
+	records = decodeRefreshLifecycleRecords(t, stdout.String(), stderr.String())
+	if got := len(refreshLifecycleEvents(records, "catalog_server_removed")); got != 2 {
+		t.Errorf("removed events after 0->0 pass = %d; want 2 (no new event)", got)
+	}
+	if got := len(refreshLifecycleEvents(records, "catalog_server_admitted")); got != 1 {
+		t.Errorf("admitted events after 0->0 pass = %d; want 1", got)
+	}
+	if violations := refreshLifecycleEvents(records, "log_vocabulary_violation"); len(violations) != 0 {
+		t.Errorf("vocabulary violations in final capture: %#v", violations)
+	}
+}
+
+func assertCatalogServerRecord(t *testing.T, record map[string]any, want map[string]any) {
+	t.Helper()
+	for key, value := range want {
+		if record[key] != value {
+			t.Errorf("record %s = %v; want %v (record %#v)", key, record[key], value, record)
+		}
+	}
+	wantKeys := map[string]bool{}
+	for key := range want {
+		wantKeys[key] = true
+	}
+	for key := range record {
+		if !wantKeys[key] {
+			t.Errorf("record has unexpected key %q: %#v", key, record)
+		}
+	}
+}
+
+func TestRefreshLifecycleMetricsScrapeS1(t *testing.T) {
+	h := newReloadHarness(t)
+	cfg := refreshConfig(t, reloadTwoServers)
+	if _, err := h.runtime.Reload(cfg, h.deps()); err != nil {
+		t.Fatalf("initial reload: %v", err)
+	}
+	m := observe.NewMetrics([]string{"beta"})
+	var tuples [][3]string
+	forward := func(serverID, status, reason string) {
+		tuples = append(tuples, [3]string{serverID, status, reason})
+		m.RecordRefresh(serverID, status, reason)
+	}
+	rdeps := refreshDeps(h)
+	refresher := service.NewRefresher(h.runtime, func() *config.Config { return cfg }, rdeps, service.RefresherOptions{
+		Interval: time.Minute,
+		Metrics:  forward,
+	})
+	h.failDiscovery("beta", errors.New("upstream unavailable"))
+	runRefreshLifecyclePass(t, refresher, 1)
+	assertRefreshMetricSeries(t, m, map[string]string{"server": "beta", "outcome": "stale", "reason": "upstream_unavailable"})
+	foundTuple := false
+	for _, tuple := range tuples {
+		if tuple == [3]string{"beta", "stale", "upstream_unavailable"} {
+			foundTuple = true
+		}
+	}
+	if !foundTuple {
+		t.Fatalf("callback tuples = %v; want beta/stale/upstream_unavailable present", tuples)
+	}
+
+	h.mu.Lock()
+	delete(h.failDiscover, "beta")
+	h.mu.Unlock()
+	runRefreshLifecyclePass(t, refresher, 2)
+	assertRefreshMetricSeries(t, m, map[string]string{"server": "beta", "outcome": "fresh", "reason": ""})
+}
+
+func assertRefreshMetricSeries(t *testing.T, m *observe.Metrics, wantLabels map[string]string) {
+	t.Helper()
+	server := httptest.NewServer(m.Handler())
+	defer server.Close()
+	resp, err := http.Get(server.URL)
+	if err != nil {
+		t.Fatalf("scrape metrics handler: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("metrics handler status = %d; want 200", resp.StatusCode)
+	}
+	parser := expfmt.NewTextParser(model.LegacyValidation)
+	families, err := parser.TextToMetricFamilies(resp.Body)
+	if err != nil {
+		t.Fatalf("parse metrics exposition: %v", err)
+	}
+	family := families["bridge_catalog_refresh_total"]
+	if family == nil {
+		t.Fatalf("bridge_catalog_refresh_total family absent from exposition")
+	}
+	if family.GetType() != dto.MetricType_COUNTER {
+		t.Fatalf("bridge_catalog_refresh_total type = %v; want counter", family.GetType())
+	}
+	for _, metric := range family.GetMetric() {
+		labels := map[string]string{}
+		for _, pair := range metric.GetLabel() {
+			labels[pair.GetName()] = pair.GetValue()
+		}
+		if !reflect.DeepEqual(labels, wantLabels) {
+			continue
+		}
+		if metric.GetCounter() != nil && metric.GetCounter().GetValue() >= 1 {
+			return
+		}
+	}
+	t.Fatalf("no bridge_catalog_refresh_total series with exact labels %v and counter >=1", wantLabels)
 }
 
 func equalLifecycleMaps(left, right map[string]any) bool {

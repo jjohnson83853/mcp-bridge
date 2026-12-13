@@ -757,8 +757,20 @@ func TestPersistPromptsFailureEmitsWarningAndRestoresPreviousPrompts(t *testing.
 	if prompts := reloaded.Prompts(); len(prompts) != 1 || prompts[0].ServerID != previous.ServerID || prompts[0].RawName != previous.RawName || prompts[0].PublicName != previous.PublicName || prompts[0].Description != previous.Description {
 		t.Fatalf("prompts after failed persistence = %#v; want previous prompt %#v", prompts, previous)
 	}
-	if stdout.Len() != 0 {
-		t.Fatalf("warning was written to stdout: %s", stdout.String())
+	// The prompt warning is warn-level (stderr); the only stdout record the
+	// reload may produce is the info-level catalog_server_admitted for
+	// alpha's 0->>0 transition from the cold startup generation.
+	for _, line := range strings.Split(strings.TrimSpace(stdout.String()), "\n") {
+		if line == "" {
+			continue
+		}
+		var record map[string]any
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			t.Fatalf("decode stdout record %q: %v", line, err)
+		}
+		if record["event"] != "catalog_server_admitted" {
+			t.Fatalf("warning was written to stdout: %s", stdout.String())
+		}
 	}
 	assertPromptFailureWarning(t, &stderr, "prompt_persist")
 }

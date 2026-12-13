@@ -957,6 +957,52 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 	}
 	published = true
 	retirePrevious(previous, next, in.deps)
+	if previous != nil && in.deps.Logger != nil {
+		before := make(map[string]int)
+		for _, binding := range previous.catalog.Bindings() {
+			before[binding.ServerID]++
+		}
+		after := make(map[string]int)
+		for _, binding := range next.catalog.Bindings() {
+			after[binding.ServerID]++
+		}
+		serverIDs := make([]string, 0, len(before)+len(after))
+		for serverID := range before {
+			serverIDs = append(serverIDs, serverID)
+		}
+		for serverID := range after {
+			if _, ok := before[serverID]; !ok {
+				serverIDs = append(serverIDs, serverID)
+			}
+		}
+		sort.Strings(serverIDs)
+		for _, serverID := range serverIDs {
+			toolsBefore, toolsAfter := before[serverID], after[serverID]
+			var level, event, outcome string
+			switch {
+			case toolsBefore > 0 && toolsAfter == 0:
+				level, event, outcome = "warn", "catalog_server_removed", "degraded"
+			case toolsBefore == 0 && toolsAfter > 0:
+				level, event, outcome = "info", "catalog_server_admitted", "success"
+			default:
+				continue
+			}
+			in.deps.Logger.Log(observe.Entry{
+				Level:      level,
+				Event:      event,
+				Server:     serverID,
+				Generation: next.generation,
+				Operation:  "publish",
+				Outcome:    outcome,
+				Fields: map[string]any{
+					"previous_generation": previous.generation,
+					"catalog_revision":    next.revision,
+					"tools_before":        toolsBefore,
+					"tools_after":         toolsAfter,
+				},
+			})
+		}
+	}
 	// Restart-only authorization (R9): a digest-changing reload publishes
 	// its catalog/token rotation but keeps the frozen snapshot, and warns
 	// once; a token-value-only (digest-equal) reload never warns. Dormant

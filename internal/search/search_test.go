@@ -18,6 +18,7 @@ import (
 	// "no required module provides package .../internal/search" until the
 	// searcher lands GREEN.
 	"github.com/jjohnson83853/mcp-bridge/internal/search"
+	"github.com/jjohnson83853/mcp-bridge/internal/storage"
 )
 
 const dimensions = 1024
@@ -284,7 +285,6 @@ func TestDecodeRequestServerBounds(t *testing.T) {
 		t.Fatalf("33 servers error = %v; want invalid_arguments with maximum message", err)
 	}
 }
-
 
 // overlimit: bounds are rejected, never clamped, and an empty query can never
 // degrade into a full-catalog response (r8 §4.2/§4.8).
@@ -660,6 +660,141 @@ func TestServerFilterPanicWhenCorpusLargerThanEligible(t *testing.T) {
 			t.Errorf("expected result.Server = %q, got %q", "target", result.Server)
 		}
 	}
+}
+
+// upstreamunavailable: a configured server with zero published tools after
+// attempted admission (status != none) is named upstream_unavailable:<id>,
+// sorted, after embed/vector reasons, without changing mode; its Backend row
+// carries Tools==0 and (for fresh-empty) an empty row reason. A status-none
+// cold server and a stale-retained server (tools>0) emit nothing, and reasons
+// are scoped to the eligible() set for the request.
+func TestUpstreamUnavailableDegradedReasons(t *testing.T) {
+	if search.StatusNone != storage.StatusNone {
+		t.Fatalf("search.StatusNone = %q; want storage.StatusNone %q", search.StatusNone, storage.StatusNone)
+	}
+	alphaDoc := search.Document{ServerID: "alpha", RawName: "list_containers", PublicName: "t_" + strings.Repeat("a", 52), Description: "list running containers", Vector: vector(dimensions, 1)}
+	snapshotWith := func(backends []search.Backend, docs []search.Document) search.Snapshot {
+		return search.Snapshot{Revision: strings.Repeat("a", 64), Model: model(), Documents: docs, Backends: backends}
+	}
+	backendTools := func(t *testing.T, response search.Response, server string) search.Backend {
+		t.Helper()
+		for _, b := range response.Backends {
+			if b.Server == server {
+				return b
+			}
+		}
+		t.Fatalf("response backends %v missing %q", response.Backends, server)
+		return search.Backend{}
+	}
+	upstream := func(response search.Response) []string {
+		var out []string
+		for _, r := range response.DegradedReasons {
+			if strings.HasPrefix(r, "upstream_unavailable:") {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+
+	t.Run("stale and fresh absent sorted, counts populated, mode unchanged", func(t *testing.T) {
+		snap := snapshotWith([]search.Backend{
+			{Server: "gamma", Status: "fresh", Availability: "available"},
+			{Server: "beta", Status: "stale", Availability: "unavailable", Reason: "connect_failed"},
+			{Server: "alpha", Status: "fresh", Availability: "available"},
+		}, []search.Document{alphaDoc})
+		searcher := newSearcher(t, snap, &countingProvider{}, testConfig())
+		resp, err := searcher.Search(context.Background(), search.Request{Query: "list containers"})
+		if err != nil {
+			t.Fatalf("search: %v", err)
+		}
+		if resp.Mode != search.ModeHybrid {
+			t.Fatalf("mode = %q; want hybrid (upstream reasons must not change mode)", resp.Mode)
+		}
+		want := []string{"upstream_unavailable:beta", "upstream_unavailable:gamma"}
+		if got := upstream(resp); !slices.Equal(got, want) {
+			t.Fatalf("upstream reasons = %v; want sorted %v (all reasons %v)", got, want, resp.DegradedReasons)
+		}
+		if b := backendTools(t, resp, "alpha"); b.Tools != 1 {
+			t.Fatalf("alpha Tools = %d; want 1", b.Tools)
+		}
+		if b := backendTools(t, resp, "beta"); b.Tools != 0 {
+			t.Fatalf("beta Tools = %d; want 0", b.Tools)
+		}
+		// Fresh-empty: degraded token emitted while the Backend row reason stays empty.
+		if b := backendTools(t, resp, "gamma"); b.Tools != 0 || b.Reason != "" {
+			t.Fatalf("gamma Tools/Reason = %d/%q; want 0/empty", b.Tools, b.Reason)
+		}
+	})
+
+	t.Run("stale retained tools emits no upstream reason", func(t *testing.T) {
+		retained := alphaDoc
+		retained.ServerID = "beta"
+		snap := snapshotWith([]search.Backend{
+			{Server: "alpha", Status: "fresh", Availability: "available"},
+			{Server: "beta", Status: "stale", Availability: "unavailable", Reason: "upstream_unavailable"},
+		}, []search.Document{alphaDoc, retained})
+		resp, err := newSearcher(t, snap, &countingProvider{}, testConfig()).Search(context.Background(), search.Request{Query: "list containers"})
+		if err != nil {
+			t.Fatalf("search: %v", err)
+		}
+		if got := upstream(resp); len(got) != 0 {
+			t.Fatalf("upstream reasons = %v; want none for stale-retained tools>0", got)
+		}
+		if b := backendTools(t, resp, "beta"); b.Tools != 1 {
+			t.Fatalf("beta Tools = %d; want 1", b.Tools)
+		}
+	})
+
+	t.Run("none status zero tools emits no upstream reason", func(t *testing.T) {
+		snap := snapshotWith([]search.Backend{
+			{Server: "alpha", Status: "fresh", Availability: "available"},
+			{Server: "beta", Status: search.StatusNone},
+		}, []search.Document{alphaDoc})
+		resp, err := newSearcher(t, snap, &countingProvider{}, testConfig()).Search(context.Background(), search.Request{Query: "list containers"})
+		if err != nil {
+			t.Fatalf("search: %v", err)
+		}
+		if got := upstream(resp); len(got) != 0 {
+			t.Fatalf("upstream reasons = %v; want none for status-none cold server", got)
+		}
+		if b := backendTools(t, resp, "beta"); b.Tools != 0 {
+			t.Fatalf("beta Tools = %d; want 0", b.Tools)
+		}
+	})
+
+	t.Run("server filter scopes upstream reasons and backends", func(t *testing.T) {
+		snap := snapshotWith([]search.Backend{
+			{Server: "alpha", Status: "fresh", Availability: "available"},
+			{Server: "beta", Status: "stale", Availability: "unavailable", Reason: "connect_failed"},
+		}, []search.Document{alphaDoc})
+		searcher := newSearcher(t, snap, &countingProvider{}, testConfig())
+
+		resp, err := searcher.Search(context.Background(), search.Request{Query: "list containers", Servers: []string{"alpha"}})
+		if err != nil {
+			t.Fatalf("search alpha: %v", err)
+		}
+		if got := upstream(resp); len(got) != 0 {
+			t.Fatalf("alpha-filter upstream reasons = %v; want none (beta not eligible)", got)
+		}
+		for _, b := range resp.Backends {
+			if b.Server == "beta" {
+				t.Fatalf("alpha-filter backends include beta: %v", resp.Backends)
+			}
+		}
+
+		resp, err = searcher.Search(context.Background(), search.Request{Query: "list containers", Servers: []string{"beta"}})
+		if err != nil {
+			t.Fatalf("search beta: %v", err)
+		}
+		// vectors_absent may precede; upstream token must be present for beta.
+		want := []string{"upstream_unavailable:beta"}
+		if got := upstream(resp); !slices.Equal(got, want) {
+			t.Fatalf("beta-filter upstream reasons = %v; want %v (all %v)", got, want, resp.DegradedReasons)
+		}
+		if len(resp.Backends) != 1 || resp.Backends[0].Server != "beta" {
+			t.Fatalf("beta-filter backends = %v; want only beta", resp.Backends)
+		}
+	})
 }
 
 // formatter: the content identity is formatter-versioned and changes with the

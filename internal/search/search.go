@@ -258,7 +258,8 @@ type Document struct {
 
 func (d Document) text() string { return d.RawName + "\n" + d.Description }
 
-// Backend is one configured server's health and provenance.
+// Backend is one configured server's health and provenance. Tools is the
+// per-server published-document count, populated once in NewSearcher.
 type Backend struct {
 	Server        string
 	Status        string
@@ -266,6 +267,7 @@ type Backend struct {
 	Reason        string
 	Revision      string
 	LastSuccessAt time.Time
+	Tools         int
 }
 
 // Snapshot is the immutable aggregate a search reads: the current revision, the
@@ -307,14 +309,23 @@ type Response struct {
 	Backends        []Backend
 }
 
-// Search modes (plan §4.4). A degraded mode always carries a finite reason.
+// Search modes (plan §4.4). A degraded mode always carries a
+// finite-prefix-plus-bounded-server reason: the embed/vector reasons are
+// finite literals, and upstream entries are a finite prefix plus the bounded
+// (configured) serverID.
 const (
 	ModeHybrid        = "hybrid"
 	ModeHybridPartial = "hybrid_partial"
 	ModeKeyword       = "keyword"
 
-	reasonEmbedUnavailable = "embed_provider_unavailable"
-	reasonVectorsAbsent    = "vectors_absent"
+	// StatusNone is the cold local-admission backend status (never contacted
+	// in this process), tied to the storage snapshot status vocabulary by
+	// semantics; search production code compares only this named constant.
+	StatusNone = "none"
+
+	reasonEmbedUnavailable          = "embed_provider_unavailable"
+	reasonVectorsAbsent             = "vectors_absent"
+	reasonUpstreamUnavailablePrefix = "upstream_unavailable:"
 )
 
 // Option customises a Searcher.
@@ -361,6 +372,19 @@ func NewSearcher(snapshot Snapshot, provider Provider, cfg Config, opts ...Optio
 			return nil, errors.New("search: document vector does not match the model dimensions")
 		}
 	}
+	// Group per-server tool counts once over the full snapshot documents and
+	// carry them on the Backend rows (copy the slice so the caller's rows are
+	// not mutated).
+	toolCounts := make(map[string]int, len(snapshot.Backends))
+	for _, document := range snapshot.Documents {
+		toolCounts[document.ServerID]++
+	}
+	backends := make([]Backend, len(snapshot.Backends))
+	for i, backend := range snapshot.Backends {
+		backend.Tools = toolCounts[backend.Server]
+		backends[i] = backend
+	}
+	snapshot.Backends = backends
 	searcher := &Searcher{
 		snapshot: snapshot,
 		provider: provider,
@@ -436,6 +460,18 @@ func (s *Searcher) Search(ctx context.Context, request Request) (Response, error
 		if len(semantic) > 0 {
 			lists = append(lists, semantic)
 			weights = append(weights, s.cfg.VectorWeight)
+		}
+	}
+
+	// Upstream absence is evaluated over the eligible() backends returned for
+	// this request (never the full snapshot set): a configured server with
+	// zero published tools after attempted admission (status != StatusNone)
+	// is named, sorted by serverID (eligible rows are sorted), after the
+	// embed/vector reasons and without changing Mode. The token denotes zero
+	// published tools; it does not encode why.
+	for _, backend := range backends {
+		if backend.Tools == 0 && backend.Status != StatusNone {
+			response.DegradedReasons = append(response.DegradedReasons, reasonUpstreamUnavailablePrefix+backend.Server)
 		}
 	}
 

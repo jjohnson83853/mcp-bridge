@@ -439,6 +439,10 @@ func eventMessage(event string) string {
 		return "catalog refresh completed"
 	case "catalog_refresh_failed":
 		return "catalog refresh failed"
+	case "catalog_server_removed":
+		return "catalog server removed"
+	case "catalog_server_admitted":
+		return "catalog server admitted"
 	case "upstream_discovery_failed":
 		return "upstream discovery failed"
 	case "pin_blocker_detail":

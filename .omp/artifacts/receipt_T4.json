@@ -1,47 +1,7 @@
 {
-  "task_id": "T4",
-  "status": "COMPLETED",
-  "artifact_receipt": ".omp/artifacts/receipt_T4.json",
-  "telemetry_ref": null,
-  "summary": "T4 (oauth-scopes r11): sessionIDOf + Resolve at all seams pre-barrier; call_tool/describe/expose/pinned policy denials (structured insufficient_scope, recorder once, pinned supersedes warn); silent search/tools-list/prompts-list filtering, pinned omission when Enabled; PromptDefinitions/PromptDefinitionSource stub. Full service package passes.",
-  "error_code": null,
-  "evidence": [
-    {
-      "command": "go test ./internal/service/ -run 'TestAuthorization|TestSessionIDOf' -count=1",
-      "phase": "RED",
-      "exit_code": 1,
-      "output": "build failed: undefined PromptDefinitions/sessionIDOf/filterPromptList, unknown Policy/Resolver/PromptSource fields (expected RED before implementation)"
-    },
-    {
-      "command": "go test ./internal/service/ -run 'TestAuthorization|TestCallTool|TestSearchTools|TestDescribeTool|TestExposeTools|TestPinned|TestRetrieveResult' -count=1",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 0.137s"
-    },
-    {
-      "command": "go test ./internal/service/ -count=1",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 4.500s (one earlier full run flaked on TestToolSurfaceUsesOnlyCurrentDurableVectors/stale_vector_is_discarded invalid exposure; passes standalone and on rerun)"
-    },
-    {
-      "command": "go build ./...",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": ""
-    },
-    {
-      "command": "go test ./internal/service/ -run 'TestAuthorization|TestSessionIDOf' -race -count=1",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 1.190s"
-    }
-  ],
-  "decisions": [
-    "[AUTO-DECISION]: ToolSurfaceConfig gains Policy auth.Policy, Resolver auth.PrincipalResolver, DenialRecorder *observe.AuthorizationDenialRecorder, PromptSource PromptDefinitionSource; zero/nil values preserve legacy (!Enabled allows all, nil resolver resolves none, nil prompt source fails closed only when Enabled).",
-    "[AUTO-DECISION]: Policy wire refusals are payload-free errorResult(insufficient_scope, 'insufficient scope') with no server/tool fields (enumeration guard); recorder carries server/raw-tool/subject/operation.",
-    "[AUTO-DECISION]: renderBuiltinDescriptors and preparePinProjection take omitPinnedEnumeration as variadic bool to keep existing test call sites compiling; threaded with Policy.Enabled at Register and both pin-projection callers. ownerToolListPage principal likewise variadic for existing callers.",
-    "[AUTO-DECISION]: prompts/list filtering handled at the top of receivingMiddleware via filterPromptList (stub-source tested); T5's p.get enforcement unchanged (not T4 paths)."
-  ],
-  "unrun": []
+  "task": "T4",
+  "spec": ".scratch/upstream-catalog-absence/spec-r1.md r9 sha256 763476daea14d88d072926adf2fb46122540b6934eb48c723bfe2ce3478cc23f",
+  "command": "go test ./internal/observe ./internal/service ./cmd/mcp-bridge -count=1",
+  "exit_code": 0,
+  "summary": "RED first: new union/vocabulary rows failed (catalog_server_* rewritten to log_vocabulary_violation; envelope union missing 4 fields) and lifecycle capture found 0 catalog_server_removed. GREEN: build() accept tail in internal/service/reload.go emits catalog_server_removed (warn/publish/degraded) on >0->0 and catalog_server_admitted (info/publish/success) on 0->>0 with exactly previous_generation/catalog_revision/tools_before/tools_after, previous==nil and nil-logger no-ops; eventMessage cases and envelope whitelist (nonNegativeIntegerField x3, validHexDigest catalog_revision) registered; docs/logging-contract.md pin/classification rows + sorted envelope-field inserts; log_test.go independent union + vocabulary/rejection rows; logging_contract_test.go producer-pair rows expectedOperations publish; refresh_lifecycle_test.go capture rows (removal exact fields, admission, >0->>0 and 0->0 negatives, no violation records) plus AC5 S1 real observe.NewMetrics([]string{beta}) scrape via httptest Handler + expfmt (stale/upstream_unavailable then fresh/empty); new cmd/mcp-bridge/refresh_metrics_scrape_test.go AC5 S2 production /metrics scrape with status-tolerant probeBody/waitFor poll capturing the successful 200 body once (compatibilityMetrics never called in poll). reload_test.go usage: YES - no new harness seam; one existing assertion updated (TestPersistPromptsFailureEmitsWarningAndRestoresPreviousPrompts now permits the info catalog_server_admitted record on stdout instead of requiring empty stdout); Logger injection in lifecycle tests uses the existing deps.Logger field. Additional necessary pin outside the 10 granted paths: cmd/mcp-bridge/config_envelope_test.go field count 138->142 (direct consequence of the 4 new envelope fields; TestEnvelopeFieldNamesAreSortedAndUnique could not pass otherwise). Full validation exit 0 on final run (earlier runs showed unrelated flaky failures in other tests that pass in isolation, e.g. listener_bind/restart and OAuth timing tests)."
 }

@@ -17,6 +17,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jjohnson83853/mcp-bridge/internal/auth"
 	"github.com/jjohnson83853/mcp-bridge/internal/catalog"
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
@@ -880,10 +881,22 @@ func TestToolSurfaceSearchToolsReturnsRankedProvenance(t *testing.T) {
 	if match["tool_name"] != "alpha__read" {
 		t.Fatalf("first result tool_name = %v; want alpha__read first under its wire name", match["tool_name"])
 	}
-	for _, key := range []string{"catalog_revision", "mode", "degraded_reasons", "results"} {
+	for _, key := range []string{"catalog_revision", "mode", "degraded_reasons", "results", "servers"} {
 		if _, ok := payload[key]; !ok {
 			t.Fatalf("search payload is missing required field %q: %v", key, payload)
 		}
+	}
+	servers := searchPayloadServers(t, payload)
+	if len(servers) != 1 || servers[0]["server"] != "alpha" {
+		t.Fatalf("servers = %v; want the single alpha backend", servers)
+	}
+	for _, key := range []string{"server", "status", "availability", "reason", "tools"} {
+		if _, ok := servers[0][key]; !ok {
+			t.Fatalf("servers[0] is missing required field %q: %v", key, servers[0])
+		}
+	}
+	if servers[0]["tools"] != float64(2) {
+		t.Fatalf("servers[0].tools = %v; want published count 2", servers[0]["tools"])
 	}
 	if _, ok := payload["backends"]; ok {
 		t.Fatalf("search payload unexpectedly contains backends: %v", payload["backends"])
@@ -916,6 +929,189 @@ func TestToolSurfaceSearchToolsReturnsRankedProvenance(t *testing.T) {
 	if code := structured(t, filtered)["code"]; code != string(search.CodeInvalidFilter) {
 		t.Fatalf("filter rejection code = %v; want %q", code, search.CodeInvalidFilter)
 	}
+}
+
+type staticPrincipalResolver struct{ principal *auth.Principal }
+
+func (r staticPrincipalResolver) Resolve(context.Context, string) (*auth.Principal, bool) {
+	if r.principal == nil {
+		return nil, false
+	}
+	return r.principal, true
+}
+
+const toolSurfaceTwoServerConfig = `schema_version: 1
+servers:
+  - id: alpha
+    endpoint: https://alpha.invalid/mcp
+    credentials:
+      bearer: {env: TOOLS_ALPHA_SECRET}
+  - id: beta
+    endpoint: https://beta.invalid/mcp
+    credentials:
+      bearer: {env: TOOLS_BETA_SECRET}
+client_auth:
+  bearer_tokens:
+    - {env: TOOLS_CLIENT_TOKEN}
+pins: []
+`
+
+func newServersBlockHarness(t *testing.T, betaDefs []core.ToolDefinition, policy auth.Policy, principal *auth.Principal) *toolHarness {
+	t.Helper()
+	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("TOOLS_BETA_SECRET", "beta-secret")
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	upstream := &recordingClient{}
+	runtime := service.NewRuntime()
+	alphaDefs := []core.ToolDefinition{
+		{RawName: "read", Description: "read one row", InputSchema: json.RawMessage(toolReadSchema)},
+		{RawName: "write", Description: "write one row", InputSchema: json.RawMessage(toolReadSchema)},
+	}
+	assembly, err := runtime.Reload(parseReloadConfig(t, toolSurfaceTwoServerConfig), service.ReloadDeps{
+		Discover: func(server config.Server) ([]core.ToolDefinition, error) {
+			if server.ID == "beta" {
+				return betaDefs, nil
+			}
+			return alphaDefs, nil
+		},
+		NewClient:           func(config.Server) (core.Upstream, error) { return upstream, nil },
+		Now:                 func() time.Time { return time.Date(2026, 10, 9, 0, 0, 0, 0, time.UTC) },
+		ModelIdentityDigest: strings.Repeat("a", 64),
+		Persist:             func(*storage.Snapshot) error { return nil },
+	})
+	if err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	return startToolHarness(t, runtime, assembly, upstream, service.ToolSurfaceConfig{
+		Model:    search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+		Policy:   policy,
+		Resolver: staticPrincipalResolver{principal: principal},
+	})
+}
+
+func searchPayloadServers(t *testing.T, payload map[string]any) []map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(payload["servers"])
+	if err != nil {
+		t.Fatalf("marshal servers: %v", err)
+	}
+	var servers []map[string]any
+	if err := json.Unmarshal(raw, &servers); err != nil {
+		t.Fatalf("servers = %v; want an array of objects", payload["servers"])
+	}
+	return servers
+}
+
+func searchPayloadReasons(payload map[string]any) []string {
+	raw, _ := json.Marshal(payload["degraded_reasons"])
+	var reasons []string
+	_ = json.Unmarshal(raw, &reasons)
+	return reasons
+}
+
+func serverByName(servers []map[string]any, name string) (map[string]any, bool) {
+	for _, s := range servers {
+		if s["server"] == name {
+			return s, true
+		}
+	}
+	return nil, false
+}
+
+func TestToolSurfaceSearchToolsServersBlock(t *testing.T) {
+	betaPresent := []core.ToolDefinition{
+		{RawName: "write", Description: "beta write row", InputSchema: json.RawMessage(toolReadSchema)},
+		{RawName: "delete", Description: "beta delete row", InputSchema: json.RawMessage(toolReadSchema)},
+	}
+	alphaOnlyPolicy := auth.Policy{Enabled: true, Scopes: map[string]auth.Grant{
+		"alpha-tool": {Tools: []auth.ToolGrant{{Server: "alpha", Tool: "read"}}},
+	}}
+	alphaPrincipal := &auth.Principal{Kind: auth.PrincipalOAuth, Subject: "user-1", Scopes: []string{"alpha-tool"}}
+	betaToolPolicy := auth.Policy{Enabled: true, Scopes: map[string]auth.Grant{
+		"beta-tool": {Tools: []auth.ToolGrant{{Server: "beta", Tool: "write"}}},
+	}}
+	betaPrincipal := &auth.Principal{Kind: auth.PrincipalOAuth, Subject: "user-1", Scopes: []string{"beta-tool"}}
+
+	search := func(t *testing.T, h *toolHarness, args map[string]any) map[string]any {
+		t.Helper()
+		result := h.call(t, catalog.ToolSearchTools, args)
+		if result.IsError {
+			t.Fatalf("search_tools reported an error: %s", canonical(t, structured(t, result)))
+		}
+		return structured(t, result)
+	}
+
+	t.Run("policy disabled mirrors eligible backends and servers filter narrows together", func(t *testing.T) {
+		h := newServersBlockHarness(t, nil, auth.Policy{}, nil)
+		payload := search(t, h, map[string]any{"query": "row"})
+		servers := searchPayloadServers(t, payload)
+		if len(servers) != 2 || servers[0]["server"] != "alpha" || servers[1]["server"] != "beta" {
+			t.Fatalf("servers = %v; want sorted [alpha beta]", servers)
+		}
+		if servers[0]["tools"] != float64(2) || servers[1]["tools"] != float64(0) {
+			t.Fatalf("tools counts = %v/%v; want published 2/0", servers[0]["tools"], servers[1]["tools"])
+		}
+		if !strings.Contains(strings.Join(searchPayloadReasons(payload), ","), "upstream_unavailable:beta") {
+			t.Fatalf("degraded_reasons = %v; want upstream_unavailable:beta for absent beta", searchPayloadReasons(payload))
+		}
+		alphaOnly := search(t, h, map[string]any{"query": "row", "servers": []string{"alpha"}})
+		if got := searchPayloadServers(t, alphaOnly); len(got) != 1 || got[0]["server"] != "alpha" {
+			t.Fatalf("servers filter alpha: servers = %v; want [alpha]", got)
+		}
+		if strings.Contains(strings.Join(searchPayloadReasons(alphaOnly), ","), "upstream_unavailable:beta") {
+			t.Fatalf("servers filter alpha: degraded_reasons = %v; want no beta upstream entry", searchPayloadReasons(alphaOnly))
+		}
+		betaOnly := search(t, h, map[string]any{"query": "row", "servers": []string{"beta"}})
+		if got := searchPayloadServers(t, betaOnly); len(got) != 1 || got[0]["server"] != "beta" || got[0]["tools"] != float64(0) {
+			t.Fatalf("servers filter beta: servers = %v; want absent beta only", got)
+		}
+		if !strings.Contains(strings.Join(searchPayloadReasons(betaOnly), ","), "upstream_unavailable:beta") {
+			t.Fatalf("servers filter beta: degraded_reasons = %v; want upstream_unavailable:beta", searchPayloadReasons(betaOnly))
+		}
+	})
+
+	t.Run("policy enabled without beta grant hides absent beta everywhere", func(t *testing.T) {
+		h := newServersBlockHarness(t, nil, alphaOnlyPolicy, alphaPrincipal)
+		payload := search(t, h, map[string]any{"query": "row"})
+		servers := searchPayloadServers(t, payload)
+		if _, present := serverByName(servers, "beta"); present {
+			t.Fatalf("servers = %v; want beta hidden without server grant or allowed binding", servers)
+		}
+		if entry, present := serverByName(servers, "alpha"); !present || entry["tools"] != float64(2) {
+			t.Fatalf("alpha entry = %v (present %v); want visible with published count 2", entry, present)
+		}
+		if strings.Contains(strings.Join(searchPayloadReasons(payload), ","), "upstream_unavailable:beta") {
+			t.Fatalf("degraded_reasons = %v; want no upstream_unavailable:beta leak", searchPayloadReasons(payload))
+		}
+		if len(searchPayloadReasons(payload)) == 0 {
+			t.Fatalf("degraded_reasons = %v; want global reasons unchanged", searchPayloadReasons(payload))
+		}
+	})
+
+	t.Run("policy enabled per-tool grant on present beta shows published count", func(t *testing.T) {
+		h := newServersBlockHarness(t, betaPresent, betaToolPolicy, betaPrincipal)
+		payload := search(t, h, map[string]any{"query": "row"})
+		servers := searchPayloadServers(t, payload)
+		entry, present := serverByName(servers, "beta")
+		if !present {
+			t.Fatalf("servers = %v; want beta visible via per-tool grant on a published binding", servers)
+		}
+		if entry["tools"] != float64(2) {
+			t.Fatalf("beta tools = %v; want published count 2, not allowed-tool count 1", entry["tools"])
+		}
+	})
+
+	t.Run("policy enabled per-tool grant on absent beta hides it", func(t *testing.T) {
+		h := newServersBlockHarness(t, nil, betaToolPolicy, betaPrincipal)
+		payload := search(t, h, map[string]any{"query": "row"})
+		servers := searchPayloadServers(t, payload)
+		if _, present := serverByName(servers, "beta"); present {
+			t.Fatalf("servers = %v; want absent beta hidden (no published binding to grant)", servers)
+		}
+		if strings.Contains(strings.Join(searchPayloadReasons(payload), ","), "upstream_unavailable:beta") {
+			t.Fatalf("degraded_reasons = %v; want no upstream_unavailable:beta leak", searchPayloadReasons(payload))
+		}
+	})
 }
 
 func TestToolSurfaceSearchToolsUsesWireBoundaryAndFallbackNames(t *testing.T) {
@@ -1218,7 +1414,7 @@ func TestToolSurfaceSearchToolsByteBudget(t *testing.T) {
 			}
 			for index := range test.matchCount {
 				definitions = append(definitions, core.ToolDefinition{
-					RawName:     fmt.Sprintf("needle_%d_%s", index, strings.Repeat("x", 48)),
+					RawName:     fmt.Sprintf("needle_%d_%s", index, strings.Repeat("x", 34)),
 					Description: test.inputDescription,
 					InputSchema: json.RawMessage(toolReadSchema),
 				})
@@ -1259,8 +1455,8 @@ func TestToolSurfaceSearchToolsByteBudget(t *testing.T) {
 					t.Fatalf("search hit = %T; want an object", rawResult)
 				}
 				toolName, ok := row["tool_name"].(string)
-				if !ok || len(toolName) != 64 {
-					t.Fatalf("search hit tool_name = %v; want a 64-character wire name", row["tool_name"])
+				if !ok || len(toolName) != 50 {
+					t.Fatalf("search hit tool_name = %v; want a 50-character wire name", row["tool_name"])
 				}
 				description, ok := row["description"].(string)
 				if !ok || description != test.wantDescription {

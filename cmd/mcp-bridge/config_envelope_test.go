@@ -165,8 +165,8 @@ func TestPinCeilingBoundaryStillAccepts128Pins(t *testing.T) {
 
 func TestEnvelopeFieldNamesAreSortedAndUnique(t *testing.T) {
 	names := observe.EnvelopeFieldNames()
-	if len(names) != 138 {
-		t.Fatalf("field count = %d, want 138", len(names))
+	if len(names) != 142 {
+		t.Fatalf("field count = %d, want 142", len(names))
 	}
 	if !sort.StringsAreSorted(names) {
 		t.Fatal("field names are not sorted")

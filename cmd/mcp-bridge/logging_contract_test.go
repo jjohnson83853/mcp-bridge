@@ -579,6 +579,20 @@ func TestLoggingContractProducerOperationPairs(t *testing.T) {
 			"backend_call_id": id, "operation_id": id, "tool": "alpha__read",
 		},
 	})
+	logger.Log(observe.Entry{
+		Level: "warn", Event: "catalog_server_removed", Server: "beta", Generation: 3,
+		Operation: "publish", Outcome: "degraded", Fields: map[string]any{
+			"previous_generation": 2, "catalog_revision": strings.Repeat("a", 64),
+			"tools_before": 1, "tools_after": 0,
+		},
+	})
+	logger.Log(observe.Entry{
+		Level: "info", Event: "catalog_server_admitted", Server: "beta", Generation: 4,
+		Operation: "publish", Outcome: "success", Fields: map[string]any{
+			"previous_generation": 3, "catalog_revision": strings.Repeat("b", 64),
+			"tools_before": 0, "tools_after": 1,
+		},
+	})
 	appendRecords(shared.String())
 
 	var httpLogs bytes.Buffer
@@ -614,6 +628,8 @@ func TestLoggingContractProducerOperationPairs(t *testing.T) {
 		"upstream_ephemeral_handshake": "handshake",
 		"mcp_complete":                 "call_tool",
 		"backend_complete":             "call_tool",
+		"catalog_server_removed":       "publish",
+		"catalog_server_admitted":      "publish",
 	}
 	seen := make(map[string]bool, len(expectedOperations))
 	for _, record := range records {
@@ -754,7 +770,7 @@ func TestLoggingContractR8EventMessagesOperationsAndSchemaVersion(t *testing.T) 
 		"result_epoch_unresolved":            "result retention epoch unavailable",
 		"structured_content_substituted":     "bounded structured content substituted",
 		"log_vocabulary_violation":           "log vocabulary violation",
-}
+	}
 	eventOperations := map[string]string{
 		"http_complete":                      "request",
 		"mcp_complete":                       "call_tool",

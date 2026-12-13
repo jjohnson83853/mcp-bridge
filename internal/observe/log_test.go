@@ -70,7 +70,7 @@ func TestBindingReinstatedEntryRecordShape(t *testing.T) {
 func TestEnvelopeFieldNamesMatchesIndependentR8Union(t *testing.T) {
 	want := []string{
 		"auth_kind", "auth_mode", "backend_call_id", "backend_id", "binding_relation", "blocker_class", "build_state",
-		"candidate_servers", "candidate_tools", "catalog_state", "catalog_tools",
+		"candidate_servers", "candidate_tools", "catalog_revision", "catalog_state", "catalog_tools",
 		"challenge_kind", "challenge_target", "chunk_count", "chunk_index", "client_family", "clock_skew_seconds",
 		"config", "config.actual_count", "config.column", "config.diagnostics_incomplete",
 		"config.first_excess_index", "config.line", "config.max_count", "config.path",
@@ -88,19 +88,73 @@ func TestEnvelopeFieldNamesMatchesIndependentR8Union(t *testing.T) {
 		"http_status", "level", "mcp_message_kind", "mcp_method", "message",
 		"metadata_target_registered", "missing_properties", "mode", "next_attempt_ms", "oauth_enabled", "omission_reason", "operation",
 		"operation_id", "operation_id_state", "operation_relation", "outcome", "path_class",
-		"pins_resolved", "pins_total", "policy_source", "process_id", "process_state",
+		"pins_resolved", "pins_total", "policy_source", "previous_generation", "process_id", "process_state",
 		"projection_reason", "protocol_version", "publication_impact", "quarantine_path", "refresh_id", "request_id", "resource",
 		"resource.address", "resource.listener", "resource.path", "resource_path_mode",
 		"retained_age_ms", "retained_generation", "route", "route_outcome", "schema_version",
 		"scope_required", "scope_state", "server", "servers_discovered", "service",
 		"session_binding", "session_header", "session_ref", "session_ref_state", "session_state",
 		"slots", "stage", "startup_cause", "startup_stage", "static_configured", "status_state", "subject", "timing_scope",
-		"tool", "tools_discovered", "tools_published", "trigger", "upstream_content_count",
+		"tool", "tools_after", "tools_before", "tools_discovered", "tools_published", "trigger", "upstream_content_count",
 		"upstream_shape", "upstream_state", "upstream_structured_presence",
 		"upstream_text_presence",
 	}
 	if got := EnvelopeFieldNames(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("EnvelopeFieldNames() = %v; want the independent r8 vocabulary %v", got, want)
+	}
+}
+
+func TestCatalogServerPublicationEventsVocabulary(t *testing.T) {
+	revision := strings.Repeat("ab", 32)
+	cases := []struct {
+		entry Entry
+		want  map[string]any
+	}{
+		{
+			entry: Entry{Level: "warn", Event: "catalog_server_removed", Server: "beta", Generation: 3, Operation: "publish", Outcome: "degraded", Fields: map[string]any{
+				"previous_generation": 2, "catalog_revision": revision, "tools_before": 1, "tools_after": 0,
+			}},
+			want: map[string]any{
+				"schema_version": 1, "level": "warn", "service": "mcp-bridge", "event": "catalog_server_removed",
+				"message": "catalog server removed", "operation": "publish", "outcome": "degraded", "server": "beta",
+				"generation": uint64(3), "previous_generation": 2, "catalog_revision": revision, "tools_before": 1, "tools_after": 0,
+			},
+		},
+		{
+			entry: Entry{Level: "info", Event: "catalog_server_admitted", Server: "beta", Generation: 4, Operation: "publish", Outcome: "success", Fields: map[string]any{
+				"previous_generation": 3, "catalog_revision": revision, "tools_before": 0, "tools_after": 2,
+			}},
+			want: map[string]any{
+				"schema_version": 1, "level": "info", "service": "mcp-bridge", "event": "catalog_server_admitted",
+				"message": "catalog server admitted", "operation": "publish", "outcome": "success", "server": "beta",
+				"generation": uint64(4), "previous_generation": 3, "catalog_revision": revision, "tools_before": 0, "tools_after": 2,
+			},
+		},
+	}
+	for _, tc := range cases {
+		if logVocabularyViolation(tc.entry.Event, tc.entry.Operation) {
+			t.Errorf("%s rejected by vocabulary", tc.entry.Event)
+		}
+		record, ok := buildEnvelope(tc.entry)
+		if !ok {
+			t.Fatalf("%s rejected by envelope whitelist", tc.entry.Event)
+		}
+		if !reflect.DeepEqual(record, tc.want) {
+			t.Errorf("%s record = %#v; want %#v", tc.entry.Event, record, tc.want)
+		}
+	}
+	rejected := []Entry{
+		{Level: "warn", Event: "catalog_server_removed", Server: "beta", Generation: 3, Operation: "publish", Outcome: "degraded", Fields: map[string]any{
+			"previous_generation": 2, "catalog_revision": revision, "tools_before": -1, "tools_after": 0}},
+		{Level: "warn", Event: "catalog_server_removed", Server: "beta", Generation: 3, Operation: "publish", Outcome: "degraded", Fields: map[string]any{
+			"previous_generation": 2, "catalog_revision": "not-hex", "tools_before": 1, "tools_after": 0}},
+		{Level: "warn", Event: "catalog_server_removed", Server: "beta", Generation: 3, Operation: "publish", Outcome: "degraded", Fields: map[string]any{
+			"previous_generation": 2, "catalog_revision": revision, "tools_before": 1, "tools_after": 0, "bogus_field": 1}},
+	}
+	for i, entry := range rejected {
+		if _, ok := buildEnvelope(entry); ok {
+			t.Errorf("rejected case %d accepted by envelope whitelist", i)
+		}
 	}
 }
 

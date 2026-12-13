@@ -116,7 +116,7 @@ func newPagingTestObservation(t *testing.T, surfaceName string, logger *observe.
 				hits = append(hits, fmt.Sprintf(`{"description":%q,"score":%s,"tool_name":%q}`, searchDescription,
 					scores[index], "alpha__"+rawName))
 			}
-			payload := fmt.Sprintf(`{"catalog_revision":%q,"degraded_reasons":["embed_provider_unavailable"],"mode":"keyword","results":[%s]}`,
+			payload := fmt.Sprintf(`{"catalog_revision":%q,"degraded_reasons":["embed_provider_unavailable"],"mode":"keyword","results":[%s],"servers":[{"availability":"available","reason":"","server":"alpha","status":"fresh","tools":5}]}`,
 				assembly.CatalogRevision(), strings.Join(hits, ","))
 			golden := pagingTextResultGolden(payload)
 			if len(golden) <= 1024 {

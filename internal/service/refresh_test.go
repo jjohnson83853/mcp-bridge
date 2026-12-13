@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"strings"
@@ -8,8 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jjohnson83853/mcp-bridge/internal/catalog"
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
+	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 	"github.com/jjohnson83853/mcp-bridge/internal/search"
 	"github.com/jjohnson83853/mcp-bridge/internal/service"
 	"github.com/jjohnson83853/mcp-bridge/internal/storage"
@@ -434,7 +437,7 @@ func TestRefresherKeepsSuccessMetricsForStaleProjectionNoop(t *testing.T) {
 		InputSchema: []byte(`{"type":"object"}`),
 	})
 	type publicationResult struct {
-		newer   *service.Assembly
+		newer    *service.Assembly
 		staleErr error
 		err      error
 	}
@@ -505,4 +508,383 @@ func TestRefresherKeepsSuccessMetricsForStaleProjectionNoop(t *testing.T) {
 	default:
 	}
 
+}
+
+// --- T5: restart-free recovery (spec D-F, AC3/AC6) ---
+
+func clearDiscoveryFailure(h *reloadHarness, serverID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.failDiscover, serverID)
+}
+
+func clearNewClientFailure(h *reloadHarness, serverID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.failNewClient, serverID)
+}
+
+func serverToolCount(assembly *service.Assembly, serverID string) int {
+	n := 0
+	for _, b := range assembly.Catalog().Bindings() {
+		if b.ServerID == serverID {
+			n++
+		}
+	}
+	return n
+}
+
+// TestRefreshRecoveryBranchANeverAdmittedBetaStaleToFresh is T5 row (i):
+// Branch A baseline via AdmitStartup, peer-stable failing pass pins revision
+// R with stale beta (0 tools, no removed event), then clearing the failure
+// and refreshing re-admits beta in the same process.
+func TestRefreshRecoveryBranchANeverAdmittedBetaStaleToFresh(t *testing.T) {
+	h := newReloadHarness(t)
+	advancingClock(h)
+	cfg := refreshConfig(t, reloadTwoServers)
+	var stdout, stderr bytes.Buffer
+	logger := observe.NewLogger(&stdout, &stderr)
+
+	admitDeps := h.deps()
+	admitDeps.Logger = logger
+	admitted, err := h.runtime.AdmitStartup(cfg, admitDeps, nil)
+	if err != nil {
+		t.Fatalf("AdmitStartup: %v", err)
+	}
+	if got := serverToolCount(admitted, "beta"); got != 0 {
+		t.Fatalf("beta tools at startup admission = %d; want 0 (never admitted)", got)
+	}
+	th := startToolHarness(t, h.runtime, admitted, &recordingClient{}, service.ToolSurfaceConfig{
+		Model: search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+	})
+	searchPayload := func() map[string]any {
+		t.Helper()
+		result := th.call(t, catalog.ToolSearchTools, map[string]any{"query": "alpha read"})
+		if result.IsError {
+			t.Fatalf("search_tools error: %s", canonical(t, structured(t, result)))
+		}
+		return structured(t, result)
+	}
+
+	rdeps := refreshDeps(h)
+	rdeps.Logger = logger
+
+	// First failing pass stamps beta stale with zero tools.
+	h.failDiscovery("beta", errors.New("beta refused the session"))
+	stale, err := h.runtime.Refresh(cfg, rdeps)
+	if err != nil {
+		t.Fatalf("first failing refresh: %v", err)
+	}
+	betaHealth, ok := stale.Health("beta")
+	if !ok || betaHealth.Status != storage.StatusStale {
+		t.Fatalf("beta health after first failing pass = %+v (ok=%v); want stale", betaHealth, ok)
+	}
+	if got := serverToolCount(stale, "beta"); got != 0 {
+		t.Fatalf("beta tools after first failing pass = %d; want 0", got)
+	}
+	if _, ok := stale.Catalog().Binding(core.PublicName("alpha", "read")); !ok {
+		t.Fatal("alpha binding not held after first failing pass")
+	}
+	revisionR := stale.CatalogRevision()
+	genR := stale.Generation()
+	if err := th.surface.Published(stale); err != nil {
+		t.Fatalf("publish stale generation: %v", err)
+	}
+
+	// Peer-stable failed pass: revision must equal R, signals present, and
+	// no catalog_server_removed for beta anywhere in the capture.
+	stale2, err := h.runtime.Refresh(cfg, rdeps)
+	if err != nil {
+		t.Fatalf("peer-stable failing refresh: %v", err)
+	}
+	if stale2.CatalogRevision() != revisionR {
+		t.Fatalf("peer-stable failing pass revision = %s; want pinned baseline %s", stale2.CatalogRevision(), revisionR)
+	}
+	if err := th.surface.Published(stale2); err != nil {
+		t.Fatalf("publish peer-stable stale generation: %v", err)
+	}
+	payload := searchPayload()
+	if !strings.Contains(strings.Join(searchPayloadReasons(payload), ","), "upstream_unavailable:beta") {
+		t.Fatalf("pre-recovery degraded_reasons = %v; want upstream_unavailable:beta", searchPayloadReasons(payload))
+	}
+	servers := searchPayloadServers(t, payload)
+	betaEntry, present := serverByName(servers, "beta")
+	if !present {
+		t.Fatalf("pre-recovery servers = %v; want beta entry", servers)
+	}
+	if betaEntry["tools"] != float64(0) || betaEntry["status"] != string(storage.StatusStale) || betaEntry["reason"] != "upstream_unavailable" {
+		t.Fatalf("pre-recovery beta servers entry = %v; want tools=0 stale upstream_unavailable", betaEntry)
+	}
+	miss := th.call(t, catalog.ToolCallTool, map[string]any{
+		"tool_name": "beta__write", "catalog_revision": stale2.CatalogRevision(), "arguments": map[string]any{},
+	})
+	if !miss.IsError {
+		t.Fatalf("pre-recovery call_tool beta__write succeeded; want lookup miss")
+	}
+	if got := structured(t, miss)["lookup_miss"]; got != "upstream_unavailable" {
+		t.Fatalf("pre-recovery lookup_miss = %v; want upstream_unavailable", got)
+	}
+	records := decodeRefreshLifecycleRecords(t, stdout.String(), stderr.String())
+	for _, rec := range refreshLifecycleEvents(records, "catalog_server_removed") {
+		if rec["server"] == "beta" {
+			t.Fatalf("catalog_server_removed fired for never-admitted beta (0->0): %#v", rec)
+		}
+	}
+
+	// Clear the failure and refresh: stale->fresh, generation+revision
+	// advance beyond the pinned baseline, admitted event fires.
+	clearDiscoveryFailure(h, "beta")
+	recovered, err := h.runtime.Refresh(cfg, rdeps)
+	if err != nil {
+		t.Fatalf("recovery refresh: %v", err)
+	}
+	if recovered.Generation() <= stale2.Generation() || recovered.Generation() <= genR {
+		t.Fatalf("recovery generation = %d; want > pinned %d/%d", recovered.Generation(), stale2.Generation(), genR)
+	}
+	if recovered.CatalogRevision() == revisionR {
+		t.Fatal("recovery revision did not advance beyond pinned baseline R")
+	}
+	betaHealth, ok = recovered.Health("beta")
+	if !ok || betaHealth.Status != storage.StatusFresh || betaHealth.Reason != "" {
+		t.Fatalf("beta health after recovery = %+v (ok=%v); want fresh with cleared reason", betaHealth, ok)
+	}
+	if got := serverToolCount(recovered, "beta"); got == 0 {
+		t.Fatal("beta tools after recovery = 0; want published bindings")
+	}
+	if err := th.surface.Published(recovered); err != nil {
+		t.Fatalf("publish recovered generation: %v", err)
+	}
+	payload = searchPayload()
+	if strings.Contains(strings.Join(searchPayloadReasons(payload), ","), "upstream_unavailable:beta") {
+		t.Fatalf("post-recovery degraded_reasons = %v; want no upstream_unavailable:beta", searchPayloadReasons(payload))
+	}
+	servers = searchPayloadServers(t, payload)
+	if betaEntry, present = serverByName(servers, "beta"); !present || betaEntry["tools"] == float64(0) || betaEntry["status"] != string(storage.StatusFresh) {
+		t.Fatalf("post-recovery beta servers entry = %v (present %v); want tools>0 fresh", betaEntry, present)
+	}
+	described := th.call(t, catalog.ToolDescribeTool, map[string]any{
+		"tool_name": core.PublicName("beta", "write"), "catalog_revision": recovered.CatalogRevision(),
+	})
+	if described.IsError {
+		t.Fatalf("post-recovery describe beta__write errored: %s", canonical(t, structured(t, described)))
+	}
+	if _, present := structured(t, described)["lookup_miss"]; present {
+		t.Fatalf("post-recovery describe carries lookup_miss: %#v", structured(t, described))
+	}
+	records = decodeRefreshLifecycleRecords(t, stdout.String(), stderr.String())
+	admittedEvents := 0
+	for _, rec := range refreshLifecycleEvents(records, "catalog_server_admitted") {
+		if rec["server"] != "beta" {
+			continue
+		}
+		admittedEvents++
+		if rec["tools_before"] != float64(0) {
+			t.Fatalf("beta admitted tools_before = %v; want 0", rec["tools_before"])
+		}
+		if after, _ := rec["tools_after"].(float64); after < 1 {
+			t.Fatalf("beta admitted tools_after = %v; want >=1", rec["tools_after"])
+		}
+	}
+	if admittedEvents != 1 {
+		t.Fatalf("beta catalog_server_admitted events = %d; want exactly 1", admittedEvents)
+	}
+	for _, rec := range refreshLifecycleEvents(records, "catalog_server_removed") {
+		if rec["server"] == "beta" {
+			t.Fatalf("catalog_server_removed fired for beta during recovery schedule: %#v", rec)
+		}
+	}
+}
+
+// TestRefreshRecoveryRunLoopBranchBStaleToFresh is T5 row (ii): the interval
+// Run loop alone (no manual Refresh) carries an admitted-then-failing beta
+// from stale back to fresh with generation advancement.
+func TestRefreshRecoveryRunLoopBranchBStaleToFresh(t *testing.T) {
+	h := newReloadHarness(t)
+	advancingClock(h)
+	cfg := refreshConfig(t, reloadTwoServers)
+	if _, err := h.runtime.Reload(cfg, h.deps()); err != nil {
+		t.Fatalf("initial reload: %v", err)
+	}
+	h.failDiscovery("beta", errors.New("beta refused the session"))
+	stale, err := h.runtime.Refresh(cfg, refreshDeps(h))
+	if err != nil {
+		t.Fatalf("failing refresh pinning stale: %v", err)
+	}
+	if betaHealth, _ := stale.Health("beta"); betaHealth.Status != storage.StatusStale {
+		t.Fatalf("beta health = %+v; want stale start", betaHealth)
+	}
+	if got := serverToolCount(stale, "beta"); got == 0 {
+		t.Fatal("Branch B LKG bindings lost; want retained tools>0")
+	}
+	g0 := stale.Generation()
+	passesBefore := int64(0)
+
+	refresher := service.NewRefresher(h.runtime, func() *config.Config { return cfg }, refreshDeps(h),
+		service.RefresherOptions{Interval: 5 * time.Millisecond})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		refresher.Run(ctx)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+
+	clearDiscoveryFailure(h, "beta")
+	// Contains-beta alone never passes: require the stale->fresh transition
+	// plus generation advancement after a successful pass.
+	waitFor(t, "run loop stale->fresh recovery", func() bool {
+		current := h.runtime.Current()
+		if current == nil || current.Generation() <= g0 || refresher.Passes() <= passesBefore {
+			return false
+		}
+		betaHealth, ok := current.Health("beta")
+		return ok && betaHealth.Status == storage.StatusFresh && serverToolCount(current, "beta") > 0
+	})
+	if current := h.runtime.Current(); current.Generation() <= g0 {
+		t.Fatalf("generation = %d; want > pinned stale generation %d", current.Generation(), g0)
+	}
+}
+
+// TestRefreshRecoveryTriggerCoalescingBranchA is T5 row (iii): a trigger
+// storm during a failing Branch A pass collapses to one pending pass, and
+// that pending pass (after the failure clears) recovers beta.
+func TestRefreshRecoveryTriggerCoalescingBranchA(t *testing.T) {
+	h := newReloadHarness(t)
+	advancingClock(h)
+	cfg := refreshConfig(t, reloadTwoServers)
+	admitted, err := h.runtime.AdmitStartup(cfg, h.deps(), nil)
+	if err != nil {
+		t.Fatalf("AdmitStartup: %v", err)
+	}
+	if got := serverToolCount(admitted, "beta"); got != 0 {
+		t.Fatalf("beta tools at startup admission = %d; want 0", got)
+	}
+	h.failDiscovery("beta", errors.New("beta refused the session"))
+	stale, err := h.runtime.Refresh(cfg, refreshDeps(h))
+	if err != nil {
+		t.Fatalf("failing refresh pinning stale: %v", err)
+	}
+	if betaHealth, _ := stale.Health("beta"); betaHealth.Status != storage.StatusStale {
+		t.Fatalf("beta health = %+v; want stale", betaHealth)
+	}
+	if got := serverToolCount(stale, "beta"); got != 0 {
+		t.Fatalf("beta tools = %d; want 0", got)
+	}
+	gPre := stale.Generation()
+
+	base := refreshDeps(h)
+	alphaGateEntered := make(chan struct{}, 1)
+	alphaRelease := make(chan struct{})
+	var alphaGated atomic.Bool
+	alphaGated.Store(true)
+	betaPendingEntered := make(chan struct{}, 1)
+	betaPendingRelease := make(chan struct{})
+	var betaCalls atomic.Int32
+	deps := refreshDeps(h)
+	inner := base.Discover
+	deps.Discover = func(server config.Server) ([]core.ToolDefinition, error) {
+		if server.ID == "alpha" && alphaGated.CompareAndSwap(true, false) {
+			select {
+			case alphaGateEntered <- struct{}{}:
+			default:
+			}
+			<-alphaRelease
+		}
+		if server.ID == "beta" && betaCalls.Add(1) == 2 {
+			select {
+			case betaPendingEntered <- struct{}{}:
+			default:
+			}
+			<-betaPendingRelease
+		}
+		return inner(server)
+	}
+
+	refresher := service.NewRefresher(h.runtime, func() *config.Config { return cfg }, deps,
+		service.RefresherOptions{Interval: time.Hour})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		refresher.Run(ctx)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+
+	refresher.Trigger()
+	select {
+	case <-alphaGateEntered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first (failing) pass did not enter discovery")
+	}
+	waitFor(t, "active failing pass", func() bool { return refresher.Running() })
+	for range 3 {
+		refresher.Trigger()
+	}
+	close(alphaRelease)
+	// Active pass fails (beta still failing, its 1st gated call); the single
+	// coalesced pending pass blocks at beta's 2nd call.
+	select {
+	case <-betaPendingEntered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("coalesced pending pass did not reach gated beta discovery")
+	}
+	clearDiscoveryFailure(h, "beta")
+	close(betaPendingRelease)
+	waitFor(t, "pending pass recovery", func() bool {
+		current := h.runtime.Current()
+		if current == nil || refresher.Passes() < 2 {
+			return false
+		}
+		betaHealth, ok := current.Health("beta")
+		return ok && betaHealth.Status == storage.StatusFresh
+	})
+	current := h.runtime.Current()
+	if current.Generation() <= gPre {
+		t.Fatalf("generation = %d; want > G_pre %d", current.Generation(), gPre)
+	}
+	if got := serverToolCount(current, "beta"); got == 0 {
+		t.Fatal("beta tools after pending-pass recovery = 0; want published")
+	}
+	if passes := refresher.Passes(); passes != 2 {
+		t.Fatalf("passes = %d; want exactly 2 (one active + one coalesced pending)", passes)
+	}
+}
+
+// TestRecoverySameConfigReloadAfterNewClientFailure is T5 row (iv):
+// client-missing recovery is via same-config Reload (Refresh rejection
+// remains pinned by TestRefreshPublishesNothingWhenAConfiguredClientIsMissing).
+func TestRecoverySameConfigReloadAfterNewClientFailure(t *testing.T) {
+	h := newReloadHarness(t)
+	cfg := refreshConfig(t, reloadAlphaOnly)
+	first, err := h.runtime.Reload(cfg, h.deps())
+	if err != nil {
+		t.Fatalf("initial reload: %v", err)
+	}
+	h.mu.Lock()
+	h.failNewClient["beta"] = errors.New("beta client refused")
+	h.mu.Unlock()
+	two := refreshConfig(t, reloadTwoServers)
+	if _, err := h.runtime.Reload(two, h.deps()); err == nil {
+		t.Fatal("reload with failing beta NewClient succeeded; want error")
+	}
+	if h.runtime.Current() != first {
+		t.Fatal("published generation changed after failed reload")
+	}
+	clearNewClientFailure(h, "beta")
+	recovered, err := h.runtime.Reload(two, h.deps())
+	if err != nil {
+		t.Fatalf("same-config reload after clearing NewClient failure: %v", err)
+	}
+	if recovered.Generation() <= first.Generation() {
+		t.Fatalf("recovery generation = %d; want > %d", recovered.Generation(), first.Generation())
+	}
+	if _, ok := recovered.Catalog().Binding(core.PublicName("beta", "write")); !ok {
+		t.Fatal("beta binding not published by same-config reload recovery")
+	}
 }

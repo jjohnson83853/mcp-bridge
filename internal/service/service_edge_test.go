@@ -20,6 +20,7 @@ import (
 
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
+	"github.com/jjohnson83853/mcp-bridge/internal/storage"
 )
 
 func TestLoopValidatesRequiredCollaborators(t *testing.T) {
@@ -1050,6 +1051,41 @@ func TestLookupMissClassification(t *testing.T) {
 			}
 			if _, exists := payload["server"]; exists {
 				t.Fatalf("lookup miss claimed an owning server: %#v", payload)
+			}
+		})
+	}
+
+	// Configured-server awareness (D-B): a configured server with zero
+	// published tools whose catalog status is not none is absent-configured.
+	classifyCases := []struct {
+		name, status, toolName, wantKind, wantSegment string
+		configured, withBinding                       bool
+	}{
+		{name: "configured stale zero tools", status: storage.StatusStale, toolName: "gamma__read", wantKind: "upstream_unavailable", wantSegment: "gamma", configured: true},
+		{name: "configured fresh zero tools", status: storage.StatusFresh, toolName: "gamma__read", wantKind: "upstream_unavailable", wantSegment: "gamma", configured: true},
+		{name: "configured none zero tools", status: storage.StatusNone, toolName: "gamma__read", wantKind: "unknown_server", wantSegment: "gamma", configured: true},
+		{name: "unconfigured zero tools", toolName: "gamma__read", wantKind: "unknown_server", wantSegment: "gamma"},
+		{name: "configured with bindings", status: storage.StatusStale, toolName: "gamma__missing", wantKind: "unknown_tool", configured: true, withBinding: true},
+	}
+	for _, tc := range classifyCases {
+		t.Run(tc.name, func(t *testing.T) {
+			bridge := core.NewBridge()
+			if tc.withBinding {
+				if err := bridge.Register("gamma", "https://gamma.invalid/mcp", []core.ToolDefinition{{RawName: "read", InputSchema: json.RawMessage(`{"type":"object"}`)}}); err != nil {
+					t.Fatalf("Register: %v", err)
+				}
+			}
+			fabricated := &Assembly{catalog: bridge}
+			if tc.configured {
+				fabricated.servers = map[string]ServerRuntime{"gamma": {ID: "gamma"}}
+				fabricated.snapshot = &storage.Snapshot{Servers: []storage.Server{{ServerID: "gamma", CatalogStatus: tc.status}}}
+			}
+			kind, segment := classifyLookupMiss(fabricated, tc.toolName)
+			if kind != tc.wantKind || segment != tc.wantSegment {
+				t.Fatalf("classifyLookupMiss(%q) = %q/%q, want %q/%q", tc.toolName, kind, segment, tc.wantKind, tc.wantSegment)
+			}
+			if tc.wantKind == "upstream_unavailable" && len(kind) != 20 {
+				t.Fatalf("upstream_unavailable kind = %q (%d bytes), want 20 bytes", kind, len(kind))
 			}
 		})
 	}

@@ -1,24 +1,11 @@
 {
-  "task_id": "T6",
-  "status": "COMPLETED",
-  "artifact_receipt": ".omp/artifacts/receipt_T6.json",
-  "telemetry_ref": null,
-  "summary": "T6 (oauth-scopes r11): insufficient_scope reason+RuntimeErrorInfo, subject/auth_kind envelope fields+docs union, authorization_reload_ignored/grant_dormant events, bridge_authorization_denials_total{operation,auth_kind} closed enums, AuthorizationDenialRecorder (one record+metric per target refusal, prompts_get no tool) for T4/T5.",
-  "error_code": null,
-  "evidence": [
-    {
-      "command": "go test ./internal/observe/ -run 'TestAuthorization' -count=1",
-      "phase": "RED",
-      "exit_code": 1,
-      "output": "build failed: undefined NewAuthorizationDenialRecorder/AuthorizationDenial, Metrics.RecordAuthorizationDenial undefined (insufficient_scope also dropped by reasonVocabulary/RuntimeErrorInfo)"
-    },
-    {
-      "command": "go test ./internal/observe/ -count=1",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/observe 0.191s"
-    }
+  "task": "T6",
+  "spec": ".scratch/upstream-catalog-absence/spec-r1.md r9 sha256 763476daea14d88d072926adf2fb46122540b6934eb48c723bfe2ce3478cc23f",
+  "filesChanged": ["internal/service/catalog_absence_lifecycle_test.go"],
+  "commands": [
+    {"command": "go test ./internal/service -run 'CatalogAbsence|Lifecycle' -count=1", "exit": 0, "summary": "ok 0.416s; TestCatalogAbsenceLifecycle BranchA/BranchB/BranchC pass"},
+    {"command": "go test ./internal/service -count=1", "exit": 0, "summary": "ok 4.915s; full package pass, no rerun needed"}
   ],
-  "decisions": [],
-  "unrun": []
+  "exit": 0,
+  "summary": "New catalog_absence_lifecycle_test.go composes reloadHarness/refreshDeps with startToolHarness ToolSurface glue only (no harness edits). Branch A: AdmitStartup beta-only baseline (never admitted, tools==0 none), first failing pass stamps stale pinning R_A, asserted peer-stable failed pass has degraded upstream_unavailable:beta + lookup upstream_unavailable/miss_segment beta + servers tools==0 stale/upstream_unavailable + revision==R_A + no catalog_server_removed + metrics (beta,stale,upstream_unavailable); recovery re-admits fresh with catalog_server_admitted and metrics (beta,fresh,\"\"). Branch B: LKG retained tools>0 stale, revision==S0, no upstream degraded entry, no removed/admitted, metrics stale tuple, conjunction all-false-for-absence. Branch C: empty-list success drops beta fresh tools==0 degraded+lookup+servers, revision change, catalog_server_removed 1->0 exact identity, metrics (beta,fresh,\"\"); restore re-admits. Full conjunction asserted per branch incl Branch B. AC5 JSON-log identity (exact 13 keys for publication records, D-D pins, no vocabulary violations, no secret keys) and callback tuples asserted; scrape exposition remain T4-owned, no operations polling added. Known #171 flakes: none observed."
 }

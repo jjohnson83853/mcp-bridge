@@ -80,6 +80,8 @@ object.
 | `catalog_refresh_started` | `refresh` | `info` / `unknown` |
 | `catalog_refresh_completed` | `refresh` | `info` / `success` |
 | `catalog_refresh_failed` | `refresh` | `warn` or `error` / `failure` |
+| `catalog_server_removed` | `publish` | `warn` / `degraded` |
+| `catalog_server_admitted` | `publish` | `info` / `success` |
 | `upstream_discovery_failed` | `refresh` | `warn` / `failure` |
 | `pin_blocker_detail` | `refresh` | `warn` / `failure` |
 | `logging_write_failed` | `logging` | `warn` / `failure` |
@@ -140,6 +142,7 @@ auth_mode
  build_state
  candidate_servers
  candidate_tools
+ catalog_revision
  catalog_state
  catalog_tools
  challenge_kind
@@ -224,6 +227,7 @@ omission_reason
  pins_resolved
  pins_total
  policy_source
+ previous_generation
  process_id
  process_state
 projection_reason
@@ -261,6 +265,8 @@ status_state
 subject
 timing_scope
  tool
+ tools_after
+ tools_before
  tools_discovered
  tools_published
  trigger
@@ -572,6 +578,8 @@ invented source positions.
 | `internal_warning` | `warn` | `reload` | `failure` | `internal_error` | `internal` | `false` | `inspect the bridge logs and configuration` | `bridge encountered an internal warning` |
 | `internal_warning` | `warn` | `prompt_load` or `prompt_persist` | `degraded` | `internal_error` | `internal` | `false` | `inspect the bridge logs and configuration` | `bridge encountered an internal warning` |
 | `binding_reinstated` | `warn` | `startup`, `reload` | `degraded` | — | — | — | — | `configured server binding reinstated` |
+| `catalog_server_removed` | `warn` | `publish` | `degraded` | — | — | — | — | `catalog server removed` |
+| `catalog_server_admitted` | `info` | `publish` | `success` | — | — | — | — | `catalog server admitted` |
 
 For `startup_snapshot_rejected`, `failure_reason` is the finite union of the
 existing upstream-discovery reasons and `corrupt_json`, `checksum_mismatch`,
@@ -588,7 +596,11 @@ record and is emitted once. No legacy fallback record is emitted. An
 Its `prompt_load` and `prompt_persist` variants are classified above; any other
 producer is a defect to report against this table, not a normal operator action.
 `binding_reinstated` has no error object; its `server` field identifies the
-reinstated binding.
+reinstated binding. `catalog_server_removed` and `catalog_server_admitted`
+have no error object; they are emitted at publication when a server's
+published binding count crosses to or from zero, carrying `server`,
+`generation` (the new generation), `previous_generation`,
+`catalog_revision` (the new revision), `tools_before`, and `tools_after`.
 
 ### AD7 validation-success record
 

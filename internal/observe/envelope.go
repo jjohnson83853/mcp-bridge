@@ -292,7 +292,7 @@ func addEnvelopeFields(record map[string]any, fields map[string]any) bool {
 			record[key] = value
 		case "next_attempt_ms", "retained_age_ms", "retained_generation", "candidate_servers",
 			"candidate_tools", "servers_discovered", "tools_discovered", "tools_published",
-			"pins_resolved", "pins_total":
+			"pins_resolved", "pins_total", "previous_generation", "tools_before", "tools_after":
 			if !nonNegativeIntegerField(value) {
 				return false
 			}
@@ -370,7 +370,7 @@ func addEnvelopeFields(record map[string]any, fields map[string]any) bool {
 				return false
 			}
 			record[key] = id
-		case "config_revision":
+		case "config_revision", "catalog_revision":
 			revision, ok := value.(string)
 			if !ok || !validHexDigest(revision) {
 				return false
@@ -735,6 +735,7 @@ var envelopeFieldNames = [...]string{
 	"build_state",
 	"candidate_servers",
 	"candidate_tools",
+	"catalog_revision",
 	"catalog_state",
 	"catalog_tools",
 	"challenge_kind",
@@ -819,6 +820,7 @@ var envelopeFieldNames = [...]string{
 	"pins_resolved",
 	"pins_total",
 	"policy_source",
+	"previous_generation",
 	"process_id",
 	"process_state",
 	"projection_reason",
@@ -856,6 +858,8 @@ var envelopeFieldNames = [...]string{
 	"subject",
 	"timing_scope",
 	"tool",
+	"tools_after",
+	"tools_before",
 	"tools_discovered",
 	"tools_published",
 	"trigger",

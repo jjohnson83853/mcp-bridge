@@ -743,6 +743,37 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 				filtered.Results = append(filtered.Results, result)
 			}
 		}
+		// Intersect the servers block and upstream degraded entries with
+		// the principal-visible set: a server grant, or an allowed
+		// published binding (absent servers have none, so they are visible
+		// only via a server grant). Global reasons are unchanged.
+		allowedBinding := map[string]bool{}
+		if catalogBridge := assembly.Catalog(); catalogBridge != nil {
+			for _, binding := range catalogBridge.Bindings() {
+				if t.allowsTool(principal, binding.ServerID, binding.RawName) {
+					allowedBinding[binding.ServerID] = true
+				}
+			}
+		}
+		visible := func(serverID string) bool {
+			return t.allowsServer(principal, serverID) || allowedBinding[serverID]
+		}
+		filtered.Backends = make([]search.Backend, 0, len(response.Backends))
+		for _, backend := range response.Backends {
+			if visible(backend.Server) {
+				filtered.Backends = append(filtered.Backends, backend)
+			}
+		}
+		filtered.DegradedReasons = make([]string, 0, len(response.DegradedReasons))
+		for _, reason := range response.DegradedReasons {
+			if serverID, ok := strings.CutPrefix(reason, "upstream_unavailable:"); ok {
+				if visible(serverID) {
+					filtered.DegradedReasons = append(filtered.DegradedReasons, reason)
+				}
+				continue
+			}
+			filtered.DegradedReasons = append(filtered.DegradedReasons, reason)
+		}
 	}
 	payload := searchPayloadForCaller(filtered, response, t.cfg.Policy.Enabled)
 	raw, err := json.Marshal(payload)
@@ -783,16 +814,28 @@ func resolveBinding(catalog *core.Bridge, toolName string) (*core.Binding, strin
 }
 
 // classifyLookupMiss derives the miss class from the published catalog.
-func classifyLookupMiss(catalog *core.Bridge, toolName string) (kind, segment string) {
+func classifyLookupMiss(assembly *Assembly, toolName string) (kind, segment string) {
 	serverID, _, ok := config.ParseWireToolName(toolName)
 	if !ok {
 		return "unparseable_name", ""
+	}
+	var catalog *core.Bridge
+	if assembly != nil {
+		catalog = assembly.catalog
 	}
 	if catalog != nil {
 		for _, binding := range catalog.Bindings() {
 			if binding.ServerID == serverID {
 				return "unknown_tool", ""
 			}
+		}
+	}
+	// Absent-configured (D-B/D-A): no binding above means zero published
+	// tools; a configured server whose status is not none was contacted
+	// but published nothing.
+	if assembly != nil {
+		if health, ok := assembly.Health(serverID); ok && health.Status != storage.StatusNone {
+			return "upstream_unavailable", serverID
 		}
 	}
 	return "unknown_server", serverID
@@ -874,7 +917,7 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 	}
 	binding, pub, ok := resolveBinding(assembly.catalog, wire.ToolName)
 	if !ok {
-		attribution.lookupMiss, attribution.missSegment = classifyLookupMiss(assembly.catalog, wire.ToolName)
+		attribution.lookupMiss, attribution.missSegment = classifyLookupMiss(assembly, wire.ToolName)
 		return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, attribution), nil
 	}
 	attribution.server = binding.ServerID
@@ -1032,7 +1075,7 @@ func (t *ToolSurface) exposeTools(ctx context.Context, req *mcp.CallToolRequest)
 	for _, name := range wire.ToolNames {
 		binding, publicName, found := resolveBinding(assembly.catalog, name)
 		if !found {
-			lookupMiss, missSegment := classifyLookupMiss(assembly.catalog, name)
+			lookupMiss, missSegment := classifyLookupMiss(assembly, name)
 			attribution := errorAttribution{toolName: name, lookupMiss: lookupMiss, missSegment: missSegment}
 			t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, catalog.ToolExposeTools, "unknown_tool", attribution)
 			return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, attribution), nil
@@ -1219,7 +1262,7 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 	}
 	binding, pub, ok := resolveBinding(assembly.catalog, wire.ToolName)
 	if !ok {
-		attribution.lookupMiss, attribution.missSegment = classifyLookupMiss(assembly.catalog, wire.ToolName)
+		attribution.lookupMiss, attribution.missSegment = classifyLookupMiss(assembly, wire.ToolName)
 		t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "unknown_tool", attribution)
 		return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, attribution), nil
 	}
@@ -1592,11 +1635,25 @@ func searchPayloadForCaller(response, preFilter search.Response, enabled bool) m
 	}
 	reasons := make([]string, 0, len(response.DegradedReasons))
 	reasons = append(reasons, response.DegradedReasons...)
+	backends := make([]search.Backend, len(response.Backends))
+	copy(backends, response.Backends)
+	sort.Slice(backends, func(i, j int) bool { return backends[i].Server < backends[j].Server })
+	servers := make([]map[string]any, 0, len(backends))
+	for _, backend := range backends {
+		servers = append(servers, map[string]any{
+			"server":       backend.Server,
+			"status":       backend.Status,
+			"availability": backend.Availability,
+			"reason":       backend.Reason,
+			"tools":        backend.Tools,
+		})
+	}
 	payload := map[string]any{
 		"catalog_revision": response.CatalogRevision,
 		"mode":             response.Mode,
 		"degraded_reasons": reasons,
 		"results":          results,
+		"servers":          servers,
 	}
 	if enabled {
 		if preFilter.MatchCount > len(preFilter.Results) {
