@@ -26,7 +26,7 @@ and an issue disagree, the issue wins.
 
 ## Wayfinding
 
-- Map: `.scratch/<effort>/map.md` remains a working note, not the tracker.
+- Map: `.scratch/<effort>/map.md` is part of the closed archive, not a working tracker note.
 - Record ticket kind in the issue body: `Type:` research, prototype, grilling,
   or task.
 - Record dependencies as `Blocked by: #N, #N`; the migration rewrote legacy

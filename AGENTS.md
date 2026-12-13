@@ -6,8 +6,8 @@ A01 MUST follow .omp/RULES.md for implementation ownership, stalls, bounded disp
 ### Issue tracker
 
 GitHub issues are the tracker: one `type:spec` parent issue per feature and one
-`type:ticket` issue per ticket, with a `status:*` triage label; `.scratch/` is the
-retired migration source. See `docs/agents/issue-tracker.md`.
+`type:ticket` issue per ticket, with a `status:*` triage label; `.scratch/` is a
+closed archive (frozen migration source). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
