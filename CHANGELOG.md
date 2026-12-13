@@ -5,6 +5,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Per-server/per-tool OAuth authorization.** Optional `authorization` block in config: OAuth scopes and static credentials (`id` + `servers`/`tools`) grant additive server/tool access, deny-by-default when enabled; Docker-configurable system scope (`MCP_SYSTEM_SCOPE`, default `mcp-system`) grants everything. Unauthorized tools are hidden from listings/search and refused pre-dispatch with `insufficient_scope`; grant changes are restart-only. See README "Per-server / per-tool authorization (scopes)".
+
 ### Fixed
 - **Published tool names and failure attribution.** Published names now conform to the advertised grammar, and failure responses carry bounded optional tool, server, and single-owner argument-path attribution without changing the existing error fields.
 - **Failure text rendering.** Bridge-constructed failures now serialize the same error object into `content[0].text`; successful upstream text remains unchanged.

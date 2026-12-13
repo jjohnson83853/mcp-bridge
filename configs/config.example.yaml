@@ -16,6 +16,7 @@
 #   * POCKET_ID_ISSUER: Pocket ID issuer URL (e.g. "https://id.bullprog.com").
 #   * POCKET_ID_JWKS_URL: JWKS endpoint for validating Bearer JWTs (e.g. "https://id.bullprog.com/.well-known/jwks.json").
 #   * MCP_REQUIRED_SCOPE: Optional required OAuth scope (e.g. "mcp:connect").
+#   * MCP_SYSTEM_SCOPE: OAuth scope granted every server/tool (default "mcp-system"); also satisfies MCP_REQUIRED_SCOPE.
 
 schema_version: 1
 http:
@@ -65,6 +66,25 @@ embedding:
 client_auth:
   bearer_tokens:
     - {env: BRIDGE_CLIENT_TOKEN}
+
+# Optional per-server/per-tool authorization (deny-by-default when the
+# authorization block is present, even empty, or any credential has grants).
+# Restart-only: SIGHUP reloads ignore grant changes (token-value rotation for
+# an existing credential id still applies). Uncomment and adapt server ids:
+#authorization:
+#  scopes:
+#    notes:read:                 # OAuth scope-claim value
+#      servers: [developer-api]  # whole server
+#      tools:
+#        - {server: portainer-api, tool: container_list}
+#    notes:write:
+#      servers: [portainer-api]
+#client_auth:
+#  bearer_tokens:
+#    - {env: BRIDGE_CLIENT_TOKEN}          # legacy entry: no grants, allow-all
+#    - env: BRIDGE_TABLET_TOKEN            # grant-bearing entry (id required)
+#      id: tablet-static
+#      servers: [developer-api]
 upstream_defaults:
   connect_timeout: "5s"
   call_timeout: "30s"

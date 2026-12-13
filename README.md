@@ -139,6 +139,86 @@ services:
 - **Dual-Mode Fallback**: Non-JWT opaque tokens continue to be verified against the static tokens configured in `client_auth.bearer_tokens` (YAML document), preserving compatibility for legacy scripts and integration tests.
 - **Bypassed Endpoints**: `/.well-known/oauth-protected-resource`, `/livez`, `/readyz`, and `/healthz` bypass authentication without credentials.
 
+### Per-server / per-tool authorization (scopes)
+
+Authentication proves *who* is calling; the optional `authorization` block in
+`config.yaml` additionally controls *which servers and tools* each caller may
+reach. It keys on the OAuth token's `scope` claim values and on static
+credential IDs — no per-user lists.
+
+**Enabling.** Authorization is active when the `authorization` block key is
+present (even empty) or when any static credential carries grants. When it is
+not active, behavior is unchanged (every authenticated caller reaches every
+tool). When it is active, access is **deny by default**: a caller may use a
+server/tool only if a grant below allows it.
+
+```yaml
+authorization:
+  scopes:
+    notes:read:                 # an OAuth scope-claim value
+      servers: [alpha]          # whole server
+      tools:
+        - {server: beta, tool: wiki_search_notes}   # one tool on another server
+    notes:write:
+      servers: [beta]
+
+client_auth:
+  bearer_tokens:
+    - env: STATIC_TOKEN_A       # legacy plain entry: no grants, works everywhere
+    - env: STATIC_TOKEN_B       # grant-bearing entry: restricted to its grants
+      id: laptop-static         # required when servers/tools are present
+      servers: [alpha]
+      tools: [{server: beta, tool: wiki_read_note}]
+```
+
+Rules:
+
+- **System scope.** A token whose scopes include the system scope — env
+  `MCP_SYSTEM_SCOPE`, default `mcp-system` — may use every server and tool.
+  Set it in Docker/Compose `environment:` to rename it, e.g.
+  `MCP_SYSTEM_SCOPE: "ops-admin"`. The system scope also satisfies
+  `MCP_REQUIRED_SCOPE`.
+- **Additive grants.** OAuth scope grants and credential grants union: a
+  server grant covers its tools, a tool grant covers just that tool. Grants
+  for multiple scopes on one token combine.
+- **Static credentials.** A `bearer_tokens` entry with `id:` plus
+  `servers:`/`tools:` is restricted to those grants. Entries without grants
+  keep the legacy allow-all behavior (but cannot be distinguished in logs —
+  give entries IDs when you segment access). Duplicate IDs, and the same
+  token value bound to different IDs/grants, are rejected at startup when
+  authorization is enabled.
+- **Unknown names.** A grant naming a server that is not in `servers:` is a
+  startup/config error. A grant naming a tool that is not (yet) in the
+  catalog is accepted and simply dormant — it starts matching if the tool
+  appears, and the bridge logs `authorization_grant_dormant` when it notices.
+- **Restart-only.** Authorization settings take effect at startup only. A
+  SIGHUP reload that changes grants is ignored (logged as
+  `authorization_reload_ignored`); restart to apply grant changes. Rotating a
+  static token *value* (same credential ID) via reload still works, and the
+  old value stops being accepted.
+- **Session behavior.** With session admission enabled, a session keeps the
+  identity it was admitted with; a token renewal with reduced scopes takes
+  effect on that same session — newly unauthorized tools disappear from
+  listings and are refused on direct calls. Retained result handles from
+  before the reduction remain retrievable.
+
+**What callers see.** Unauthorized tools are silently hidden from
+`tools/list`, `search_tools` results (including counts), and `prompts/list`.
+Direct operations on an unauthorized target — `call_tool`, a pinned/direct
+call, `describe_tool`, `expose_tools`, `prompts/get` — are refused *before*
+dispatch (the upstream tool is never invoked) with an `insufficient_scope`
+error; the refusal never names other unauthorized tools. Denials emit one
+structured log record (`error.code=insufficient_scope`, `stage=authorization`,
+`subject`, `auth_kind` = `oauth|static`) and increment
+`bridge_authorization_denials_total{operation,auth_kind}` where operation is
+one of `call_tool`, `describe_tool`, `expose_tools`, `prompts_get`. Session
+*admission* failures (401/403 at `initialize`) emit neither.
+
+**Empty block.** `authorization: {}` enables deny-by-default with no grants:
+only the system scope (or a grantless legacy static token presented at
+admission) gets anywhere. Useful as a lock-down posture while grants are
+being assigned in your IdP.
+
 ## Logging
 
 The bridge writes application logs and CLI failures as versioned JSON lines,
