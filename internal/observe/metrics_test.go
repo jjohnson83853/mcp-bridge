@@ -369,3 +369,27 @@ func TestSubstitutionCounterHarness(t *testing.T) {
 		t.Fatalf("substitution counter has an unbounded or extra label: %s", exp)
 	}
 }
+
+func TestAuthorizationDenialsMetricEnum(t *testing.T) {
+	m := NewMetrics(nil)
+	for _, op := range []string{"call_tool", "describe_tool", "expose_tools", "prompts_get"} {
+		if !m.RecordAuthorizationDenial(op, "static") {
+			t.Errorf("operation %q refused", op)
+		}
+	}
+	for _, bad := range [][2]string{{"tools_list", "oauth"}, {"call_tool", "bearer"}, {"", "oauth"}, {"call_tool", ""}} {
+		if m.RecordAuthorizationDenial(bad[0], bad[1]) {
+			t.Errorf("bad labels %v accepted", bad)
+		}
+	}
+	exp := exposition(t, m)
+	for _, op := range []string{"call_tool", "describe_tool", "expose_tools", "prompts_get"} {
+		want := `bridge_authorization_denials_total{auth_kind="static",operation="` + op + `"} 1`
+		if !strings.Contains(exp, want) {
+			t.Errorf("missing %q:\n%s", want, exp)
+		}
+	}
+	if strings.Contains(exp, "tools_list") && strings.Contains(exp, "bridge_authorization_denials_total") && strings.Contains(exp, `operation="tools_list"`) {
+		t.Fatal("unbounded operation label created")
+	}
+}

@@ -243,13 +243,98 @@ func (l *Logger) writeFailureFallback(level string) {
 	}
 }
 
+// AuthorizationDenial is one target-policy refusal to be recorded exactly
+// once (AC10/AC16). Subject is the OAuth sub or static credential id (empty
+// or AuthKind none => "unattributed"); Tool is omitted for prompts_get.
+// Callers map their principal onto AuthKind/Subject plain strings so this
+// package never imports auth (which imports observe). Admission denials
+// must never use this type: they emit no authorization record/metric.
+type AuthorizationDenial struct {
+	Operation        string // call_tool|describe_tool|expose_tools|prompts_get
+	AuthKind         string // oauth|static|none (empty => none)
+	Subject          string
+	Server           string
+	Tool             string
+	RequestID        string
+	OperationID      string
+	CorrelationState string // valid|unavailable; other values omitted
+	Duration         time.Duration
+}
+
+// AuthorizationDenialRecorder emits the single AC16 log record + metric
+// increment per target-policy refusal. For the pinned policy leg T4 calls
+// it inside/shared with rejectPinnedCall (superseding that leg's warn);
+// every other refusing caller calls it itself before returning.
+type AuthorizationDenialRecorder struct {
+	logger  *Logger
+	metrics *Metrics
+}
+
+func NewAuthorizationDenialRecorder(logger *Logger, metrics *Metrics) *AuthorizationDenialRecorder {
+	return &AuthorizationDenialRecorder{logger: logger, metrics: metrics}
+}
+
+func (r *AuthorizationDenialRecorder) RecordAuthorizationDenial(denial AuthorizationDenial) bool {
+	if r == nil {
+		return false
+	}
+	kind := denial.AuthKind
+	if kind == "" {
+		kind = AuthorizationAuthKindNone
+	}
+	subject := denial.Subject
+	if kind == AuthorizationAuthKindNone {
+		subject = "unattributed"
+	}
+	if !validAuthorizationDenialLabels(denial.Operation, kind) || !validAuthorizationSubject(subject) || denial.Duration < 0 {
+		return false
+	}
+	for _, v := range []string{denial.Tool} {
+		for _, ch := range v {
+			if ch < 0x20 || ch == 0x7f {
+				return false
+			}
+		}
+	}
+	fields := map[string]any{
+		"stage":     "authorization",
+		"subject":   subject,
+		"auth_kind": kind,
+	}
+	if denial.Operation == AuthorizationOperationPromptsGet {
+		fields["mcp_method"] = "prompts_get"
+	} else {
+		fields["mcp_method"] = "tools_call"
+		if denial.Tool != "" {
+			fields["tool"] = denial.Tool
+		}
+	}
+	if validHexID(denial.OperationID) {
+		fields["operation_id"] = denial.OperationID
+	}
+	if denial.CorrelationState == "valid" || denial.CorrelationState == "unavailable" {
+		fields["correlation_state"] = denial.CorrelationState
+	}
+	if r.metrics != nil {
+		r.metrics.RecordAuthorizationDenial(denial.Operation, kind)
+	}
+	if r.logger != nil {
+		r.logger.Log(Entry{
+			Level: "warn", Event: "mcp_complete", RequestID: denial.RequestID,
+			Server: denial.Server, Operation: denial.Operation, Duration: denial.Duration,
+			Outcome: "error", Error: RuntimeErrorInfo("insufficient_scope"), Fields: fields,
+		})
+	}
+	return true
+}
+
 // outcomeVocabulary is the closed set of terminal outcomes a record may
 // carry; anything else collapses to the leading fallback.
 var outcomeVocabulary = []string{"unknown", "success", "failure", "error", "denied", "busy", "timeout", "fallback", "degraded"}
 
 // reasonVocabulary is the closed set of terminal reasons, including the
 // tool-admission and tool-reported failure families.
-var reasonVocabulary = []string{"none", "unknown", "host_rejected", "origin_rejected", "client_auth_failed", "session_auth_failed", "session_capacity", "request_too_large", "route_not_found", "backend_unavailable", "backend_auth_failed", "backend_busy", "deadline_exceeded", "upstream_protocol_error", "unsupported_capability", "invalid_config", "parameter_header_unsupported", "client_disconnected", "tool_reported_error", "unknown_tool", "invalid_arguments", "catalog_changed", "unsupported_schema", "malformed_request", "invalid_request", "method_not_found", "request_cancelled", "internal_error", "correlation_unavailable"}
+var reasonVocabulary = []string{"none", "unknown", "host_rejected", "origin_rejected", "client_auth_failed", "session_auth_failed", "session_capacity", "request_too_large", "route_not_found", "backend_unavailable", "backend_auth_failed", "backend_busy", "deadline_exceeded", "upstream_protocol_error", "unsupported_capability", "invalid_config", "parameter_header_unsupported", "client_disconnected", "tool_reported_error", "unknown_tool", "invalid_arguments", "catalog_changed", "unsupported_schema", "malformed_request", "invalid_request", "method_not_found", "request_cancelled", "internal_error", "correlation_unavailable", "insufficient_scope"}
 
 func finiteOutcome(value string) string {
 	return finite(value, "unknown", outcomeVocabulary...)
@@ -399,6 +484,10 @@ func eventMessage(event string) string {
 		return "tool result projection rejected"
 	case "log_vocabulary_violation":
 		return "log vocabulary violation"
+	case "authorization_reload_ignored":
+		return "authorization reload ignored"
+	case "authorization_grant_dormant":
+		return "authorization grant dormant"
 	default:
 		return ""
 	}

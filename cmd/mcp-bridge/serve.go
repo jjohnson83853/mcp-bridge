@@ -122,6 +122,12 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 	}
 	settings := holder.settings()
 	authCfg := auth.NewConfigFromEnv()
+	// Restart-only authorization snapshot, built once from the initial
+	// candidate with the single-source startup SystemScope.
+	authPolicy, err := startupAuthorization(candidate, authCfg.SystemScope)
+	if err != nil {
+		return err
+	}
 	diagnostics := observe.NewHTTPDiagnostics(logger, observe.HTTPDiagnosticsOptions{
 		Now:   diagnosticNowFromContext(ctx),
 		NewID: diagnosticNewIDFromContext(ctx),
@@ -170,6 +176,12 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 	if err != nil {
 		return embeddingProviderFailure()
 	}
+	operatorLogf := operatorLog(stderr)
+	// PromptSurface is created BEFORE NewToolSurface and injected as the
+	// prompt-definition source; its SetMetrics/Register order is unchanged.
+	promptSurface := service.NewPromptSurface(runtime, func(message string) { operatorLogf("prompt publication rejected: %s", message) })
+	resolverCell := &principalResolverCell{}
+	denialRecorder := observe.NewAuthorizationDenialRecorder(logger, metrics)
 	surface, err := service.NewToolSurface(runtime, service.ToolSurfaceConfig{
 		Search:          searchSettings(settings.Search),
 		Provider:        provider,
@@ -178,6 +190,10 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 		RetainedResults: func() config.RetainedResultBounds { return liveRetainedResultBounds(holder) },
 		Metrics:         metrics,
 		Logger:          logger,
+		Policy:          authPolicy,
+		Resolver:        resolverCell,
+		DenialRecorder:  denialRecorder,
+		PromptSource:    promptSurface,
 	})
 	if err != nil {
 		return toolSurfaceFailure()
@@ -186,8 +202,6 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 	if err := surface.Register(server); err != nil {
 		return toolSurfaceFailure()
 	}
-	operatorLogf := operatorLog(stderr)
-	promptSurface := service.NewPromptSurface(runtime, func(message string) { operatorLogf("prompt publication rejected: %s", message) })
 	promptSurface.SetMetrics(metrics)
 	promptSurface.Register(server)
 
@@ -229,7 +243,12 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 			}
 			return assembly.ClientTokenHashes()
 		},
+		// One accepted-generation pair per request snapshot (single
+		// runtime.Current() load inside CredentialPair).
+		Credentials: runtime.CredentialPair,
 	})
+	resolverCell.handler = inbound
+	promptSurface.SetAuthorization(authPolicy, inbound, denialRecorder)
 
 	inboundMux := http.NewServeMux()
 	prHandler := auth.NewProtectedResourceHandler(authCfg)
@@ -289,6 +308,7 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 				Close:               registry.close,
 				Now:                 time.Now,
 				ModelIdentityDigest: model.Digest(),
+				SystemScope:         authCfg.SystemScope,
 				Logger:              logger,
 			}},
 		Interval:      settings.RefreshInterval,

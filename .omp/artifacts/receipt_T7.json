@@ -3,73 +3,32 @@
   "status": "COMPLETED",
   "artifact_receipt": ".omp/artifacts/receipt_T7.json",
   "telemetry_ref": null,
-  "summary": "Added the structured logging contract, replaced stale README logging documentation, added the changelog entry and AC07 tests; full tests, vet, and changed-file formatting passed.",
+  "summary": "T7 (oauth-scopes r11): serve builds restart-only Policy once from initial candidate with validated single-source SystemScope; threads Policy+InboundHandler resolver (via pre-surface cell assigned before serving)+T6 recorder+PromptSurface (created before NewToolSurface, PromptSource, SetAuthorization; SetMetrics/Register unchanged); InboundOptions.Credentials=runtime.CredentialPair (one Current() load, startup pair pre-publication). Reload generation pair: Assembly authCredentialIDs atomic with hashes, retained boundValues staged per build (rejected discards; value never rebinds to another id, same-id return re-resolves), frozen policy+digest (digest-change warns authorization_reload_ignored, token-only digest-equal silent), DormantGrants warns authorization_grant_dormant per newly-dormant grant.",
   "error_code": null,
   "evidence": [
     {
-      "command": "go test ./cmd/mcp-bridge -run TestLoggingContract",
-      "exitCode": 1,
-      "note": "Expected RED: the initial documentation assertions found the contract, README section, and changelog entry missing."
+      "command": "go test ./internal/service/ -run 'TestReloadAuthorization' -count=1; go test ./cmd/mcp-bridge/ -run 'TestServeAuthorization|TestPrincipalResolverCell' -count=1",
+      "phase": "RED",
+      "exit_code": 1,
+      "output": "build failed: undefined Runtime.CredentialPair/startupAuthorization/principalResolverCell (expected RED)"
     },
     {
-      "command": "go test ./cmd/mcp-bridge -run TestLoggingContract",
-      "exitCode": 0,
-      "note": "GREEN: documentation, JSON-lines, stream routing, field-union, classification, producer-operation, and 65-pin assertions passed."
+      "command": "go test ./cmd/mcp-bridge/ ./internal/service/ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok cmd/mcp-bridge 9.261s; ok internal/service 4.328s"
     },
     {
-      "command": "go test ./...",
-      "exitCode": 0
-    },
-    {
-      "command": "go vet ./...",
-      "exitCode": 0
-    },
-    {
-      "command": "gofmt -l cmd/mcp-bridge/logging_contract_test.go",
-      "exitCode": 0,
-      "note": "No output; changed Go test file is formatted."
+      "command": "go build ./...; go test -race ./internal/service/ -run TestReloadAuthorization -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "build exit 0; race ok 1.075s"
     }
   ],
-  "grep_checklist": [
-    {
-      "file": "README.md",
-      "patterns": [
-        "UTC RFC3339Nano",
-        "environment.*unspecified",
-        "version.*unspecified",
-        "typed manifest",
-        "18-field diagnostic logger manifest",
-        "mcp-bridge: configuration:",
-        "source_revision",
-        "diag_environment",
-        "error.class",
-        "configuration valid: <summary>",
-        "event: reload",
-        "diagnostic_index",
-        "related_location"
-      ],
-      "result": "No matches from the bounded stale-logging search."
-    },
-    {
-      "file": "docs/logging-contract.md",
-      "patterns": [
-        "\"time\"",
-        "error.class",
-        "config_path",
-        "related_location",
-        "diagnostic_index",
-        "diag_environment",
-        "source_revision",
-        "mcp-bridge: configuration:",
-        "configuration valid: <summary>",
-        "typed manifest",
-        "18-field diagnostic logger manifest"
-      ],
-      "result": "No matches; collector-owned timestamp, environment, and version are separately documented as not emitted application fields."
-    },
-    {
-      "scope": "T7 changes",
-      "result": "Documentation and tests only; no panic recovery, raw-cause diagnostic mode, or Compose workaround was added."
-    }
-  ]
+  "decisions": [
+    "[AUTO-DECISION]: principalResolverCell (wiring.go) breaks surface-before-inbound construction cycle; forwards to the exact InboundHandler once assigned before serving.",
+    "[AUTO-DECISION]: Frozen policy/digest on Assembly seeded by first build from candidate policy under ReloadDeps.SystemScope (serve single source); later builds clone previous and digest-compare under frozen scope.",
+    "[AUTO-DECISION]: Forced deviations outside listed paths: config.ClientTokenCredentialIDs() added (pair unbuildable from *config.Config otherwise); config_envelope_test.go count 136->138 for T6 subject/auth_kind fields (pre-existing failure blocking T7 GREEN gate)."
+  ],
+  "unrun": []
 }

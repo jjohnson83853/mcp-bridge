@@ -824,6 +824,119 @@ func TestMiddlewareValidTokenInjectsClaims(t *testing.T) {
 	}
 }
 
+func authCfgSystemScope() Config {
+	cfg := testConfig
+	cfg.MCPRequiredScope = "absent:required"
+	cfg.SystemScope = "mcp-system"
+	return cfg
+}
+
+func newAuthTestCfg(t *testing.T, cfg Config, opts ...Option) (func(http.Handler) http.Handler, *rsaKeyPair) {
+	t.Helper()
+	priv, _, set := mustTestKey(t)
+	mw := NewAuthMiddleware(cfg, StaticKeySet{Set: set}, opts...)
+	return mw, &rsaKeyPair{priv: mustPrivKeyJWK(t, priv)}
+}
+
+func tokenlessRequest(mw func(http.Handler) http.Handler, next http.Handler) (int, bool) {
+	called := false
+	req := httptest.NewRequest(http.MethodGet, "/mcp", nil)
+	req.Header.Set("Mcp-Session-Id", "sess-1")
+	rec := httptest.NewRecorder()
+	h := mw(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		next.ServeHTTP(w, r)
+	}))
+	h.ServeHTTP(rec, req)
+	return rec.Code, called
+}
+
+func TestTokenlessSystemScopeSatisfiesRequired(t *testing.T) {
+	claims := &Claims{Subject: "sys-user", Scopes: []string{"mcp-system"}}
+	mw, _ := newAuthTestCfg(t, authCfgSystemScope(), WithSessionAdmission(func(string) SessionAdmissionOutcome {
+		return SessionAdmissionOutcome{Claims: claims, Reason: AdmissionAdmitted}
+	}))
+	code, called := tokenlessRequest(mw, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	if code != http.StatusOK || !called {
+		t.Fatalf("tokenless system: code=%d called=%v want 200/true", code, called)
+	}
+}
+
+func TestTokenlessStaticCredentialAdmittedWithoutRequired(t *testing.T) {
+	mw, _ := newAuthTestCfg(t, authCfgSystemScope(), WithSessionAdmission(func(string) SessionAdmissionOutcome {
+		return SessionAdmissionOutcome{CredentialID: "laptop-static", Reason: AdmissionAdmitted}
+	}))
+	code, called := tokenlessRequest(mw, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	if code != http.StatusOK || !called {
+		t.Fatalf("tokenless static: code=%d called=%v want 200/true", code, called)
+	}
+}
+
+func TestTokenlessAdmittedNeitherFailsClosed401(t *testing.T) {
+	mw, _ := newAuthTestCfg(t, authCfgSystemScope(), WithSessionAdmission(func(string) SessionAdmissionOutcome {
+		return SessionAdmissionOutcome{Reason: AdmissionAdmitted}
+	}))
+	code, called := tokenlessRequest(mw, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	if code != http.StatusUnauthorized || called {
+		t.Fatalf("tokenless neither: code=%d called=%v want 401/false", code, called)
+	}
+}
+
+func TestTokenlessOrdinaryLackingRequired403(t *testing.T) {
+	claims := &Claims{Subject: "u", Scopes: []string{"other"}}
+	mw, _ := newAuthTestCfg(t, authCfgSystemScope(), WithSessionAdmission(func(string) SessionAdmissionOutcome {
+		return SessionAdmissionOutcome{Claims: claims, Reason: AdmissionAdmitted}
+	}))
+	code, called := tokenlessRequest(mw, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	if code != http.StatusForbidden || called {
+		t.Fatalf("tokenless lacking required: code=%d called=%v want 403/false", code, called)
+	}
+}
+
+func TestFreshSystemScopeSatisfiesRequiredAndSetsExpiry(t *testing.T) {
+	now := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	exp := now.Add(2 * time.Hour)
+	cfg := authCfgSystemScope()
+	mw, keys := newAuthTestCfg(t, cfg, WithNow(func() time.Time { return now }))
+	tok := mustBuildToken(t, func(b *jwt.Builder) {
+		_ = b.Issuer(cfg.PocketIDIssuer)
+		_ = b.Subject("sys-user")
+		_ = b.Audience([]string{cfg.MCPResourceURL})
+		_ = b.Expiration(exp)
+		_ = b.Claim("scope", "mcp-system")
+	})
+	token := mustSignToken(t, keys.priv, tok)
+	var gotClaims *Claims
+	next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { gotClaims = ClaimsFromContext(r.Context()) })
+	rec := requestWithAuth(t, mw, next, "Bearer "+token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("fresh system scope: code=%d want 200 body=%s", rec.Code, rec.Body.String())
+	}
+	if gotClaims == nil {
+		t.Fatal("no claims in ctx")
+	}
+	if !gotClaims.ExpiresAt.Equal(exp) {
+		t.Errorf("Claims.ExpiresAt=%v want %v", gotClaims.ExpiresAt, exp)
+	}
+}
+
+func TestFreshOrdinaryLackingRequired403(t *testing.T) {
+	now := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	cfg := authCfgSystemScope()
+	mw, keys := newAuthTestCfg(t, cfg, WithNow(func() time.Time { return now }))
+	tok := mustBuildToken(t, func(b *jwt.Builder) {
+		_ = b.Issuer(cfg.PocketIDIssuer)
+		_ = b.Subject("u")
+		_ = b.Audience([]string{cfg.MCPResourceURL})
+		_ = b.Expiration(now.Add(time.Hour))
+		_ = b.Claim("scope", "other")
+	})
+	rec := requestWithAuth(t, mw, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), "Bearer "+mustSignToken(t, keys.priv, tok))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("fresh lacking required: code=%d want 403", rec.Code)
+	}
+}
+
 func TestMiddlewareKeySetProviderError(t *testing.T) {
 	// Arrange
 	mw := NewAuthMiddleware(testConfig, StaticKeySet{})

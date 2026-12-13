@@ -10,7 +10,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
+	"github.com/jjohnson83853/mcp-bridge/internal/auth"
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
 	"github.com/jjohnson83853/mcp-bridge/internal/observe"
@@ -124,6 +126,47 @@ func restartOnlyField(published, candidate config.Command) string {
 		return "embedding"
 	}
 	return ""
+}
+
+// startupAuthorization builds the restart-only authorization snapshot once
+// from the initial candidate. systemScope comes from the single startup
+// source (auth.NewConfigFromEnv at serve.go) and is injected into both the
+// Policy and its digest; config Parse never re-reads the env. An invalid
+// scope (whitespace/control/>128 chars, or empty) is a startup failure
+// naming only the setting, never a value-bearing diagnostic beyond it.
+func startupAuthorization(candidate *config.Config, systemScope string) (auth.Policy, error) {
+	if !validSystemScope(systemScope) {
+		return auth.Policy{}, errors.New("configuration: MCP_SYSTEM_SCOPE is invalid")
+	}
+	return candidate.AuthorizationPolicy(systemScope), nil
+}
+
+func validSystemScope(scope string) bool {
+	if scope == "" || len(scope) > 128 {
+		return false
+	}
+	for _, r := range scope {
+		if unicode.IsSpace(r) || unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
+}
+
+// principalResolverCell breaks the construction cycle between the tool
+// surface (which needs the resolver in its config literal) and the inbound
+// handler (which is that resolver but is constructed after the surface).
+// The cell forwards to the handler once serve wiring assigns it, before
+// any listener serves; an unset cell resolves no principal.
+type principalResolverCell struct {
+	handler *service.InboundHandler
+}
+
+func (c *principalResolverCell) Resolve(ctx context.Context, sdkSessionID string) (*auth.Principal, bool) {
+	if c == nil || c.handler == nil {
+		return nil, false
+	}
+	return c.handler.Resolve(ctx, sdkSessionID)
 }
 
 // upstreamRegistry owns the dedicated upstream clients of the published

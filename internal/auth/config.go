@@ -10,6 +10,7 @@ type Config struct {
 	PocketIDJWKSURL  string
 	MCPResourceURL   string
 	MCPRequiredScope string
+	SystemScope      string
 }
 
 // Default values applied when the corresponding environment variables are unset.
@@ -18,6 +19,7 @@ const (
 	DefaultPocketIDJWKSURL  = "https://id.bullprog.com/.well-known/jwks.json"
 	DefaultMCPResourceURL   = "https://mcp.bullprog.com/mcp"
 	DefaultMCPRequiredScope = ""
+	DefaultSystemScope      = "mcp-system"
 )
 
 // NewConfigFromEnv builds a Config from environment variables, falling back
@@ -28,6 +30,7 @@ func NewConfigFromEnv() Config {
 		PocketIDJWKSURL:  envOr("POCKET_ID_JWKS_URL", DefaultPocketIDJWKSURL),
 		MCPResourceURL:   envOr("MCP_RESOURCE_URL", DefaultMCPResourceURL),
 		MCPRequiredScope: envOr("MCP_REQUIRED_SCOPE", DefaultMCPRequiredScope),
+		SystemScope:      envOr("MCP_SYSTEM_SCOPE", DefaultSystemScope),
 	}
 }
 

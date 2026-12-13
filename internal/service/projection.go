@@ -300,7 +300,7 @@ func cloneInterests(source map[logicalToolTarget]struct{}) map[logicalToolTarget
 	return interests
 }
 
-func preparePinProjection(owner projectionOwner, previous *toolProjection, assembly *Assembly, catalogBindings map[logicalToolTarget]*core.Binding, topKDefault, topKMax int) (*toolProjection, error) {
+func preparePinProjection(owner projectionOwner, previous *toolProjection, assembly *Assembly, catalogBindings map[logicalToolTarget]*core.Binding, topKDefault, topKMax int, omitPinnedEnumeration ...bool) (*toolProjection, error) {
 	if assembly == nil {
 		return nil, errors.New("service: progressive publication needs an assembly")
 	}
@@ -349,7 +349,8 @@ func preparePinProjection(owner projectionOwner, previous *toolProjection, assem
 			}
 		}
 	}
-	return prepareProjectionWithBuiltinTools(owner, previous, assembly.Generation(), specs, interests, renderBuiltinDescriptors(resolvedPins, topKDefault, topKMax))
+	omitPinned := len(omitPinnedEnumeration) > 0 && omitPinnedEnumeration[0]
+	return prepareProjectionWithBuiltinTools(owner, previous, assembly.Generation(), specs, interests, renderBuiltinDescriptors(resolvedPins, topKDefault, topKMax, omitPinned))
 }
 
 func (t *ToolSurface) discoveryOwnerValid(owner projectionOwner, assembly *Assembly) bool {
@@ -421,7 +422,7 @@ func (t *ToolSurface) commitDiscovery(owner projectionOwner, assembly *Assembly,
 	base := *previous
 	base.interests = interests
 	topKDefault, topKMax := t.searchBounds()
-	next, err := preparePinProjection(owner, &base, assembly, catalogBindings, topKDefault, topKMax)
+	next, err := preparePinProjection(owner, &base, assembly, catalogBindings, topKDefault, topKMax, t.cfg.Policy.Enabled)
 	if err != nil {
 		return err
 	}
@@ -947,7 +948,7 @@ func (t *ToolSurface) publishProjection(owner projectionOwner, assembly *Assembl
 	changedDescriptors := make(map[string]*mcp.Tool)
 	needsReconcile := false
 	for _, liveOwner := range owners {
-		projection, err := preparePinProjection(liveOwner, previous[liveOwner], assembly, catalogBindings, topKDefault, topKMax)
+		projection, err := preparePinProjection(liveOwner, previous[liveOwner], assembly, catalogBindings, topKDefault, topKMax, t.cfg.Policy.Enabled)
 		if err != nil {
 			return err
 		}

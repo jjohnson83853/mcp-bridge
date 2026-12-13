@@ -3,38 +3,32 @@
   "status": "COMPLETED",
   "artifact_receipt": ".omp/artifacts/receipt_T8.json",
   "telemetry_ref": null,
-  "summary": "Added refresh lifecycle records and AD20 envelope support; AC08 tests, vet, and changed-file formatting checks passed.",
+  "summary": "T8 (oauth-scopes r11, spec line 88): new TEST-ONLY cmd/mcp-bridge/serve_oauth_authorization_test.go (3 tests, composed runContext wire over HTTP/JSON-RPC, counting fake alpha upstream with read/write/pinned/big tools + prompt, MCP_SESSION_ADMISSION_ENABLED=true, JWKS fixtures reused, no production edits, no defects found). TestServeOAuthAuthorizationWire: scoped init -> pre-renewal controls (authorized write dispatch, retained paging handle from _meta mcp-bridge/paging, prompt discovery+get under server grant) -> ordinary-session leg (fresh session tokenless authorized read succeeds, unauthorized write denied dispatch0/+1 emission/+1 metric; tokenless list+search hide pinned/write) -> renewal reduced scopes on SAME session -> silent hiding in search/tools-list/prompts-list (0 emissions) -> describe_tool/call_tool/direct-pinned denied (dispatch 0, exactly-one authorization record + one bridge_authorization_denials_total increment each) and prompts/get exact {code:-32600,message:insufficient_scope} -> retained handle retrievable post-renewal -> grant-change SIGHUP emits authorization_reload_ignored and old snapshot still denies -> token-only SIGHUP rotation (new static executes listed tokenless, denied unlisted with static-kind metric, old value 401) -> cross-kind bearers rejected 401 both directions -> second SIGHUP dropped-value-to-cred-b resolves no credential (401 after cred-b second value accepted). TestServeOAuthAuthorizationAdmissionZero: dedicated instance, fresh initialize lacking MCP_REQUIRED_SCOPE => 403 insufficient_scope+challenge, zero authorization metric series and zero stage=authorization records, then same-instance positive control target denial increments call_tool/oauth to 1. TestServeOAuthAuthorizationStateless: MCP_STATELESS=true, authorized call succeeds, unauthorized denied dispatch0/+1, no-bearer request 401.",
   "error_code": null,
   "evidence": [
     {
-      "command": "go test ./internal/service -run Refresh (RED before implementation)",
-      "exitCode": 1,
-      "result": "Expected compile failure: RefresherOptions.Logger was not implemented yet."
+      "command": "go test ./cmd/mcp-bridge/ -run 'TestServeOAuthAuthorization' -count=1 (first run)",
+      "phase": "RED",
+      "exit_code": 1,
+      "output": "compile errors in new test file only (prompt message shape, metricValue t param) — fixed test-side; then big_note handle located in _meta paging (test-side), pre-renewal pinned-hiding assertion corrected (tokenFull server grant legitimately covers pinned pre-renewal; hiding controlled on read-only ordinary session). No production defect."
     },
     {
-      "command": "go test ./internal/service -run Refresh (initial GREEN attempt)",
-      "exitCode": 1,
-      "result": "Test fixtures had no prior runtime clients; corrected with startup admission."
+      "command": "go test ./cmd/mcp-bridge/ -run 'TestOAuth.*Authoriz|TestProtectedResource|TestServeOAuth' -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok github.com/jjohnson83853/mcp-bridge/cmd/mcp-bridge 1.535s"
     },
     {
-      "command": "go test ./internal/service -run Refresh",
-      "exitCode": 0
-    },
-    {
-      "command": "go test ./internal/observe -run TestEnvelopeFieldNamesMatchesIndependentR8Union",
-      "exitCode": 0
-    },
-    {
-      "command": "go vet ./...",
-      "exitCode": 0
-    },
-    {
-      "command": "gofmt -l internal/service/refresh.go internal/observe/log.go internal/observe/envelope.go internal/service/refresh_lifecycle_test.go internal/observe/log_test.go",
-      "exitCode": 0
+      "command": "go test ./cmd/mcp-bridge/ -count=1; go vet ./cmd/mcp-bridge/; gofmt -l cmd/mcp-bridge/serve_oauth_authorization_test.go",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok cmd/mcp-bridge 9.597s; vet clean; gofmt list empty"
     }
   ],
-  "notes": [
-    "[AUTO-DECISION] Classified pin-resolution failures as pin_rejected (configuration, retryable=false) and other pass failures as refresh_failed (dependency, retryable=true); Run sources the trigger as interval or trigger, and reports a zero start delay when polling is disabled.",
-    "gofmt -l over the T8 changed-file set was empty. internal/service/refresh_test.go appeared only when checking all named target paths and was not modified by T8; this is pre-existing formatting debt, the same class as the T1 gate decision."
-  ]
+  "decisions": [
+    "[AUTO-DECISION]: dedicated harness in the new file (startOAuthHarness cannot inject authorization config/counting upstream/configPath); reuses oauthTestHarness/oauthToken/writeBridgeConfig/fakeEmbeddings/waitFor/getBody from serve_oauth_test.go+serve_test.go unchanged.",
+    "[AUTO-DECISION]: dropped-value CRX-2 leg completion proven by a follow-up cred-b rotation acceptance (B2 initialize 200) before asserting the dropped value still 401s, since the intermediate rejected binding has no direct observable.",
+    "[AUTO-DECISION]: retained handle read from result _meta[\"mcp-bridge/paging\"].handle (observed wire shape), falling back to structuredContent.handle."
+  ],
+  "unrun": []
 }

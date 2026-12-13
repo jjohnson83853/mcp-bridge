@@ -69,7 +69,7 @@ func TestBindingReinstatedEntryRecordShape(t *testing.T) {
 }
 func TestEnvelopeFieldNamesMatchesIndependentR8Union(t *testing.T) {
 	want := []string{
-		"auth_mode", "backend_call_id", "backend_id", "binding_relation", "blocker_class", "build_state",
+		"auth_kind", "auth_mode", "backend_call_id", "backend_id", "binding_relation", "blocker_class", "build_state",
 		"candidate_servers", "candidate_tools", "catalog_state", "catalog_tools",
 		"challenge_kind", "challenge_target", "chunk_count", "chunk_index", "client_family", "clock_skew_seconds",
 		"config", "config.actual_count", "config.column", "config.diagnostics_incomplete",
@@ -94,7 +94,7 @@ func TestEnvelopeFieldNamesMatchesIndependentR8Union(t *testing.T) {
 		"retained_age_ms", "retained_generation", "route", "route_outcome", "schema_version",
 		"scope_required", "scope_state", "server", "servers_discovered", "service",
 		"session_binding", "session_header", "session_ref", "session_ref_state", "session_state",
-		"slots", "stage", "startup_cause", "startup_stage", "static_configured", "status_state", "timing_scope",
+		"slots", "stage", "startup_cause", "startup_stage", "static_configured", "status_state", "subject", "timing_scope",
 		"tool", "tools_discovered", "tools_published", "trigger", "upstream_content_count",
 		"upstream_shape", "upstream_state", "upstream_structured_presence",
 		"upstream_text_presence",
@@ -154,8 +154,8 @@ func TestSubstitutionFieldValidationBoundsAndRejectsInvalidValues(t *testing.T) 
 	}
 
 	for name, fields := range map[string]map[string]any{
-		"non-string property": {"missing_properties": []any{"valid", 7}},
-		"invalid frame kind": {"frame_kind": "page"},
+		"non-string property":     {"missing_properties": []any{"valid", 7}},
+		"invalid frame kind":      {"frame_kind": "page"},
 		"invalid omission reason": {"omission_reason": "payload"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -165,7 +165,6 @@ func TestSubstitutionFieldValidationBoundsAndRejectsInvalidValues(t *testing.T) 
 		})
 	}
 }
-
 
 func TestDiscoveryFailureEnvelopeSanitizesEndpointAndRecoveryFields(t *testing.T) {
 	tests := []struct {
@@ -521,12 +520,12 @@ func TestLogLabelEnumeration(t *testing.T) {
 	}
 
 	newEvents := []string{
-	"result_reused", "result_paged", "result_page_served", "result_expired", "result_evicted",
-	"invalid_handle", "invalid_arguments", "result_capacity_exceeded",
-	"result_aggregate_capacity_exceeded", "result_namespace_retired",
-	"result_entropy_unavailable", "result_epoch_unresolved", "log_vocabulary_violation",
-	"projection_skipped", "projection_rejected",
-}
+		"result_reused", "result_paged", "result_page_served", "result_expired", "result_evicted",
+		"invalid_handle", "invalid_arguments", "result_capacity_exceeded",
+		"result_aggregate_capacity_exceeded", "result_namespace_retired",
+		"result_entropy_unavailable", "result_epoch_unresolved", "log_vocabulary_violation",
+		"projection_skipped", "projection_rejected",
+	}
 	for _, event := range newEvents {
 		if eventMessage(event) == "" {
 			t.Errorf("new event %q has no registered message", event)
@@ -619,5 +618,121 @@ func TestProjectionEventsRenderEnumeratedReasons(t *testing.T) {
 		Fields: map[string]any{"projection_reason": "unbounded-payload"},
 	}); ok {
 		t.Fatal("unlisted projection reason was accepted")
+	}
+}
+
+func TestAuthorizationDenialRecorderEmitsOneRecordAndMetric(t *testing.T) {
+	var out, errOut bytes.Buffer
+	metrics := NewMetrics([]string{"second-brain"})
+	recorder := NewAuthorizationDenialRecorder(NewLogger(&out, &errOut), metrics)
+	reqID := strings.Repeat("a", 32)
+	opID := strings.Repeat("b", 32)
+	if !recorder.RecordAuthorizationDenial(AuthorizationDenial{
+		Operation: "call_tool", AuthKind: "oauth", Subject: "user-1",
+		Server: "second-brain", Tool: "wiki_write", RequestID: reqID,
+		OperationID: opID, CorrelationState: "valid", Duration: time.Millisecond,
+	}) {
+		t.Fatal("valid denial was refused")
+	}
+	line := errOut.String()
+	if out.Len() != 0 || strings.Count(line, "\n") != 1 {
+		t.Fatalf("streams stdout=%q stderr=%q; want one warn record", out.String(), line)
+	}
+	var record map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(errOut.Bytes()), &record); err != nil {
+		t.Fatalf("invalid JSON: %v: %q", err, line)
+	}
+	errObj, _ := record["error"].(map[string]any)
+	for field, want := range map[string]any{
+		"level": "warn", "event": "mcp_complete", "operation": "call_tool",
+		"outcome": "error", "stage": "authorization", "subject": "user-1",
+		"auth_kind": "oauth", "server": "second-brain", "tool": "wiki_write",
+	} {
+		if record[field] != want {
+			t.Errorf("record[%q]=%v want %v (%s)", field, record[field], want, line)
+		}
+	}
+	if errObj["code"] != "insufficient_scope" {
+		t.Fatalf("error.code=%v want insufficient_scope (%s)", errObj["code"], line)
+	}
+	for _, secret := range []string{"Authorization", "Bearer ", "secret-token-value"} {
+		if strings.Contains(line, secret) {
+			t.Fatalf("record leaks %q: %s", secret, line)
+		}
+	}
+	exp := exposition(t, metrics)
+	want := `bridge_authorization_denials_total{auth_kind="oauth",operation="call_tool"} 1`
+	if !strings.Contains(exp, want) {
+		t.Fatalf("missing %q in exposition:\n%s", want, exp)
+	}
+}
+
+func TestAuthorizationDenialRecorderPromptAndUnattributed(t *testing.T) {
+	var out, errOut bytes.Buffer
+	metrics := NewMetrics(nil)
+	recorder := NewAuthorizationDenialRecorder(NewLogger(&out, &errOut), metrics)
+	if !recorder.RecordAuthorizationDenial(AuthorizationDenial{
+		Operation: "prompts_get", AuthKind: "none", Server: "alpha", Tool: "must-not-appear",
+	}) {
+		t.Fatal("prompts_get denial refused")
+	}
+	var record map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(errOut.Bytes()), &record); err != nil {
+		t.Fatalf("invalid JSON: %v: %q", err, errOut.String())
+	}
+	if _, ok := record["tool"]; ok {
+		t.Fatalf("prompts_get record carries tool field: %s", errOut.String())
+	}
+	if record["subject"] != "unattributed" || record["auth_kind"] != "none" || record["operation"] != "prompts_get" {
+		t.Fatalf("bad unattributed record: %s", errOut.String())
+	}
+	if !strings.Contains(exposition(t, metrics), `bridge_authorization_denials_total{auth_kind="none",operation="prompts_get"} 1`) {
+		t.Fatalf("missing prompts_get metric:\n%s", exposition(t, metrics))
+	}
+}
+
+func TestAuthorizationDenialRecorderRejectsOutOfEnum(t *testing.T) {
+	var out, errOut bytes.Buffer
+	metrics := NewMetrics(nil)
+	recorder := NewAuthorizationDenialRecorder(NewLogger(&out, &errOut), metrics)
+	for _, d := range []AuthorizationDenial{
+		{Operation: "tools_list", AuthKind: "oauth", Subject: "u"},
+		{Operation: "search_tools", AuthKind: "oauth", Subject: "u"},
+		{Operation: "call_tool", AuthKind: "bearer", Subject: "u"},
+		{Operation: "call_tool", AuthKind: "oauth", Subject: "has space"},
+	} {
+		if recorder.RecordAuthorizationDenial(d) {
+			t.Errorf("out-of-enum denial %+v was recorded", d)
+		}
+	}
+	if errOut.Len() != 0 || out.Len() != 0 {
+		t.Fatalf("refused denials emitted records: stdout=%q stderr=%q", out.String(), errOut.String())
+	}
+	if strings.Contains(exposition(t, metrics), "bridge_authorization_denials_total{") {
+		t.Fatalf("refused denials created metric series:\n%s", exposition(t, metrics))
+	}
+}
+
+func TestAuthorizationReloadAndDormantEventsRegistered(t *testing.T) {
+	for _, tc := range []struct{ event, op, msg string }{
+		{"authorization_reload_ignored", "reload", "authorization reload ignored"},
+		{"authorization_grant_dormant", "publish", "authorization grant dormant"},
+	} {
+		var out, errOut bytes.Buffer
+		NewLogger(&out, &errOut).Log(Entry{Level: "warn", Event: tc.event, Operation: tc.op, Outcome: "failure"})
+		var record map[string]any
+		if err := json.Unmarshal(bytes.TrimSpace(errOut.Bytes()), &record); err != nil {
+			t.Fatalf("%s invalid JSON: %v %q", tc.event, err, errOut.String())
+		}
+		if record["event"] != tc.event || record["message"] != tc.msg {
+			t.Fatalf("record=%#v want event/msg %q/%q (%s)", record, tc.event, tc.msg, errOut.String())
+		}
+	}
+	info := RuntimeErrorInfo("insufficient_scope")
+	if info == nil || info.Code != "insufficient_scope" || !validErrorInfo(info) {
+		t.Fatalf("RuntimeErrorInfo(insufficient_scope)=%+v", info)
+	}
+	if finiteReason("insufficient_scope") != "insufficient_scope" {
+		t.Fatal("insufficient_scope dropped from reason vocabulary")
 	}
 }

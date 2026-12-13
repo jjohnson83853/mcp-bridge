@@ -7,6 +7,7 @@ func TestNewConfigFromEnvDefaults(t *testing.T) {
 	t.Setenv("POCKET_ID_JWKS_URL", "")
 	t.Setenv("MCP_RESOURCE_URL", "")
 	t.Setenv("MCP_REQUIRED_SCOPE", "")
+	t.Setenv("MCP_SYSTEM_SCOPE", "")
 
 	config := NewConfigFromEnv()
 
@@ -22,20 +23,24 @@ func TestNewConfigFromEnvDefaults(t *testing.T) {
 	if config.MCPRequiredScope != DefaultMCPRequiredScope {
 		t.Errorf("MCPRequiredScope = %q, want default %q", config.MCPRequiredScope, DefaultMCPRequiredScope)
 	}
+	if config.SystemScope != DefaultSystemScope {
+		t.Errorf("SystemScope = %q, want default %q", config.SystemScope, DefaultSystemScope)
+	}
 }
 
 func TestNewConfigFromEnvOverrides(t *testing.T) {
 	const (
-		issuer  = "https://issuer.example.com"
-		jwks    = "https://issuer.example.com/jwks.json"
+		issuer       = "https://issuer.example.com"
+		jwks         = "https://issuer.example.com/jwks.json"
 		wantResource = "https://mcp.example.com"
-		scope   = "mcp:tools"
+		scope        = "mcp:tools"
 	)
 
 	t.Setenv("POCKET_ID_ISSUER", issuer)
 	t.Setenv("POCKET_ID_JWKS_URL", jwks)
 	t.Setenv("MCP_RESOURCE_URL", wantResource)
 	t.Setenv("MCP_REQUIRED_SCOPE", scope)
+	t.Setenv("MCP_SYSTEM_SCOPE", "sys-scope")
 
 	config := NewConfigFromEnv()
 
@@ -50,6 +55,9 @@ func TestNewConfigFromEnvOverrides(t *testing.T) {
 	}
 	if config.MCPRequiredScope != scope {
 		t.Errorf("MCPRequiredScope = %q, want %q", config.MCPRequiredScope, scope)
+	}
+	if config.SystemScope != "sys-scope" {
+		t.Errorf("SystemScope = %q, want %q", config.SystemScope, "sys-scope")
 	}
 }
 

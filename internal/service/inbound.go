@@ -34,6 +34,7 @@ type InboundHandler struct {
 	mu          sync.Mutex
 	sessions    map[string]sessionRecord
 	sdkSessions map[string]string
+	sdkToClient map[string]string
 	sdkFlights  map[string]chan struct{}
 	lastSweep   time.Time
 	logger      *observe.Logger
@@ -55,6 +56,12 @@ type sessionRecord struct {
 	epoch        uint64
 	authDeadline time.Time
 	claims       *auth.Claims
+	// tokenExpiry bounds tokenless OAuth admission (claims exp); zero when
+	// the token carried no exp claim.
+	tokenExpiry time.Time
+	// staticCredentialID is the credential a static bearer bound this
+	// session to; empty for OAuth-bound records.
+	staticCredentialID string
 	// ref is the 32 lowercase hexadecimal diagnostic reference drawn once
 	// when the live session was admitted; empty means the reference is
 	// explicitly unavailable. It is retained only with the session.
@@ -62,7 +69,8 @@ type sessionRecord struct {
 }
 
 // SessionAdmission reports why a retained session can or cannot supply OAuth
-// claims to a tokenless request.
+// claims to a tokenless request. Static-bound records admit via their stored
+// credential id inside the bind-relative authDeadline only.
 func (h *InboundHandler) SessionAdmission(sessionID string) auth.SessionAdmissionOutcome {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -70,13 +78,171 @@ func (h *InboundHandler) SessionAdmission(sessionID string) auth.SessionAdmissio
 	if !exists {
 		return auth.SessionAdmissionOutcome{Reason: auth.AdmissionNotFound}
 	}
-	if rec.claims == nil {
-		return auth.SessionAdmissionOutcome{Reason: auth.AdmissionUnauthenticated}
+	now := h.now()
+	if rec.claims != nil {
+		if !now.Before(rec.authDeadline) || (!rec.tokenExpiry.IsZero() && !now.Before(rec.tokenExpiry)) {
+			return auth.SessionAdmissionOutcome{Reason: auth.AdmissionExpired}
+		}
+		return auth.SessionAdmissionOutcome{Claims: rec.claims, Reason: auth.AdmissionAdmitted}
 	}
-	if !h.now().Before(rec.authDeadline) {
-		return auth.SessionAdmissionOutcome{Reason: auth.AdmissionExpired}
+	if rec.staticCredentialID != "" {
+		if !now.Before(rec.authDeadline) {
+			return auth.SessionAdmissionOutcome{Reason: auth.AdmissionExpired}
+		}
+		return auth.SessionAdmissionOutcome{Reason: auth.AdmissionAdmitted, CredentialID: rec.staticCredentialID}
 	}
-	return auth.SessionAdmissionOutcome{Claims: rec.claims, Reason: auth.AdmissionAdmitted}
+	return auth.SessionAdmissionOutcome{Reason: auth.AdmissionUnauthenticated}
+}
+
+// CredentialPair is one accepted generation of static-token fingerprints
+// plus the hash->credential-id map bound to the same generation. Loads are
+// single and per-request: the inbound edge loads the pair once and threads
+// that snapshot through authenticate, the binding gate, the session
+// writers, and ctx static enrichment.
+type CredentialPair struct {
+	Hashes        [][32]byte
+	CredentialIDs map[[32]byte]string
+}
+
+// loadCredentialPair returns the request's generation snapshot. When no
+// Credentials accessor is dialed it falls back to the static Tokens option.
+func (h *InboundHandler) loadCredentialPair() CredentialPair {
+	if h.options.Credentials != nil {
+		return h.options.Credentials()
+	}
+	return CredentialPair{Hashes: h.acceptedTokens()}
+}
+
+// presentedStaticID resolves the credential id for a presented static
+// bearer (no claims) against the request pair snapshot; "" when the bearer
+// resolves no id or is not a static bearer.
+func presentedStaticID(pair CredentialPair, tokenHash [32]byte, claims *auth.Claims, hasBearer bool) string {
+	if !hasBearer || claims != nil {
+		return ""
+	}
+	return pair.CredentialIDs[tokenHash]
+}
+
+// applyAuthBinding folds an authenticating request's binding into rec. An
+// OAuth bearer replaces claims/expiry and clears any static id; a static
+// bearer resolving an id stores it and re-bases the deadline. A static
+// bearer resolving no id supplies nothing, and a tokenless request
+// preserves the stored binding (deadline included) untouched.
+func applyAuthBinding(rec *sessionRecord, now time.Time, claims *auth.Claims, staticID string, hasBearer bool) {
+	if !hasBearer {
+		return
+	}
+	if claims != nil {
+		rec.claims = claims
+		rec.tokenExpiry = claims.ExpiresAt
+		rec.staticCredentialID = ""
+		rec.authDeadline = now.Add(8 * time.Hour)
+		return
+	}
+	if staticID != "" {
+		rec.claims = nil
+		rec.tokenExpiry = time.Time{}
+		rec.staticCredentialID = staticID
+		rec.authDeadline = now.Add(8 * time.Hour)
+	}
+}
+
+// setSDKSessionLocked records client->sdk and its exact inverse, deleting
+// a stale reverse entry when the sdk id is replaced. Caller holds h.mu.
+func (h *InboundHandler) setSDKSessionLocked(clientID, sdkSessionID string) {
+	if h.sdkToClient == nil {
+		h.sdkToClient = make(map[string]string)
+	}
+	if old := h.sdkSessions[clientID]; old != "" && old != sdkSessionID && h.sdkToClient[old] == clientID {
+		delete(h.sdkToClient, old)
+	}
+	h.sdkSessions[clientID] = sdkSessionID
+	h.sdkToClient[sdkSessionID] = clientID
+}
+
+// deleteSDKSessionLocked drops client->sdk and its inverse entry. Caller
+// holds h.mu.
+func (h *InboundHandler) deleteSDKSessionLocked(clientID string) {
+	if old := h.sdkSessions[clientID]; old != "" && h.sdkToClient[old] == clientID {
+		delete(h.sdkToClient, old)
+	}
+	delete(h.sdkSessions, clientID)
+}
+
+// Resolve implements auth.PrincipalResolver against the live session
+// records. An empty sdkSessionID is the only ctx-identity branch; a
+// non-empty id resolves record-first (reverse index, then identity
+// fallback mirroring reapExpiredLocked) and never falls back to ctx when
+// the record is missing, expired, or binding-mismatched.
+func (h *InboundHandler) Resolve(ctx context.Context, sdkSessionID string) (*auth.Principal, bool) {
+	if sdkSessionID == "" {
+		if p := auth.PrincipalFromContext(ctx); p != nil {
+			return p, true
+		}
+		return nil, false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	clientID, stored := h.sdkToClient[sdkSessionID]
+	if !stored {
+		clientID = sdkSessionID
+	}
+	rec, exists := h.sessions[clientID]
+	if !exists {
+		return nil, false
+	}
+	now := h.now()
+	if !rec.authDeadline.IsZero() && !now.Before(rec.authDeadline) {
+		return nil, false
+	}
+	var record *auth.Principal
+	switch {
+	case rec.claims != nil:
+		if !rec.tokenExpiry.IsZero() && !now.Before(rec.tokenExpiry) {
+			return nil, false
+		}
+		record = auth.PrincipalFromClaims(rec.claims)
+	case rec.staticCredentialID != "":
+		record = auth.StaticPrincipal(rec.staticCredentialID)
+	default:
+		return nil, false
+	}
+	// Binding defense: a presented ctx principal whose binding key differs
+	// from the record's never borrows the record principal.
+	if presented := presentedBindingKey(ctx); presented != "" {
+		if bindingKeyOf(rec) != presented {
+			return nil, false
+		}
+	}
+	return record, true
+}
+
+// PrincipalResolver returns the handler as the auth.PrincipalResolver seam.
+func (h *InboundHandler) PrincipalResolver() auth.PrincipalResolver { return h }
+
+// presentedBindingKey is the ctx principal's binding key (OAuth iss/sub or
+// static credential id), or "" when ctx carries no principal.
+func presentedBindingKey(ctx context.Context) string {
+	if claims := auth.ClaimsFromContext(ctx); claims != nil {
+		return "oauth\x00" + claims.Issuer + "\x00" + claims.Subject
+	}
+	if p := auth.PrincipalFromContext(ctx); p != nil {
+		if p.Kind == auth.PrincipalStatic {
+			return "static\x00" + p.CredentialID
+		}
+		return "oauth\x00\x00" + p.Subject
+	}
+	return ""
+}
+
+func bindingKeyOf(rec sessionRecord) string {
+	if rec.claims != nil {
+		return "oauth\x00" + rec.claims.Issuer + "\x00" + rec.claims.Subject
+	}
+	if rec.staticCredentialID != "" {
+		return "static\x00" + rec.staticCredentialID
+	}
+	return ""
 }
 
 // SessionClaims returns the OAuth claims retained for an admitted session.
@@ -124,6 +290,10 @@ type InboundOptions struct {
 	// Tokens returns the accepted token fingerprints of the current
 	// generation. nil means the static slice passed to NewInboundHandler.
 	Tokens func() [][32]byte
+	// Credentials returns the accepted (hashes, hash->credential-id) pair
+	// of the current generation from a single load. nil means the pair is
+	// built from Tokens above with no credential ids.
+	Credentials func() CredentialPair
 	// Now is the reaping/expiry clock; nil means time.Now.
 	Now func() time.Time
 
@@ -151,6 +321,7 @@ func NewInboundHandler(next http.Handler, tokenHashes [][32]byte, options ...Inb
 		options:     opts,
 		sessions:    make(map[string]sessionRecord),
 		sdkSessions: make(map[string]string),
+		sdkToClient: make(map[string]string),
 		sdkFlights:  make(map[string]chan struct{}),
 		logger:      opts.Logger,
 		metrics:     opts.Metrics,
@@ -463,7 +634,10 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Body = bounded
 	}
 
-	tokenHash, ok := h.authenticate(r)
+	// One generation load per request, threaded through authenticate, the
+	// binding gate, the session writers, and ctx static enrichment below.
+	pair := h.loadCredentialPair()
+	tokenHash, ok := h.authenticate(r, pair)
 	if !ok {
 		writer.Header().Set("WWW-Authenticate", "Bearer")
 		rejection = legacyRejection{"client_auth", "client_auth_failed"}
@@ -476,6 +650,12 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		})
 		http.Error(writer, "unauthorized", http.StatusUnauthorized)
 		return
+	}
+
+	hasBearer := r.Header.Get("Authorization") != ""
+	presentedID := presentedStaticID(pair, tokenHash, auth.ClaimsFromContext(r.Context()), hasBearer)
+	if presentedID != "" {
+		r = r.WithContext(auth.ContextWithPrincipal(r.Context(), auth.StaticPrincipal(presentedID)))
 	}
 
 	sessionID := r.Header.Get(sessionIDHeader)
@@ -534,11 +714,30 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				bindingMatch = true
 			}
 		}
+		if exists && !bindingMatch && !identityConflict && hasBearer {
+			// Cross-kind / cross-credential gate: an OAuth bearer never
+			// claims a static-bound record and vice versa; a static bearer
+			// rebinds only to its own credential, and a bearer resolving
+			// no credential id conflicts fail-closed (record unchanged).
+			switch {
+			case incomingClaims != nil && bound.claims == nil:
+				identityConflict = true
+			case incomingClaims == nil && bound.claims != nil:
+				identityConflict = true
+			case incomingClaims == nil && bound.claims == nil && bound.staticCredentialID != "":
+				if presentedID != "" && presentedID == bound.staticCredentialID {
+					bound.token = tokenHash
+					bindingMatch = true
+				} else {
+					identityConflict = true
+				}
+			}
+		}
 		if !exists {
 			switch {
 			case r.Method == http.MethodDelete:
 				delete(h.sessions, sessionID)
-				delete(h.sdkSessions, sessionID)
+				h.deleteSDKSessionLocked(sessionID)
 				delete(h.sdkFlights, sessionID)
 				deleteUnknown = true
 			case r.Header.Get("Authorization") == "" && auth.ClaimsFromContext(r.Context()) == nil:
@@ -552,13 +751,10 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				ref, drawn := h.newSessionRef()
 				setupRef = ref
 				claims := auth.ClaimsFromContext(r.Context())
-				authDeadline := time.Time{}
-				if r.Header.Get("Authorization") != "" && claims != nil {
-					authDeadline = now.Add(8 * time.Hour)
-				}
 				bound = sessionRecord{
-					token: tokenHash, lastSeen: now, claims: claims, authDeadline: authDeadline, ref: ref,
+					token: tokenHash, lastSeen: now, claims: claims, ref: ref,
 				}
+				applyAuthBinding(&bound, now, claims, presentedID, hasBearer)
 				h.sessions[sessionID] = bound
 				exists = true
 				bindingMatch = true
@@ -579,24 +775,20 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if bindingMatch && !needsBootstrap && waitFlight == nil {
-			sessionEpoch := bound.epoch
-			claims := bound.claims
-			authDeadline := bound.authDeadline
-			if r.Header.Get("Authorization") != "" && incomingClaims != nil {
-				claims = incomingClaims
-				authDeadline = now.Add(8 * time.Hour)
-			}
-			h.sessions[sessionID] = sessionRecord{
-				token: bound.token, lastSeen: now, epoch: sessionEpoch,
-				claims: claims, authDeadline: authDeadline, ref: bound.ref,
-			}
+			// Renewal writer: an authenticating bearer replaces the binding
+			// (OAuth clears the static id, static stores its id); a
+			// tokenless request preserves claims, expiry, static id, and
+			// deadline, updating only lastSeen.
+			bound.lastSeen = now
+			applyAuthBinding(&bound, now, incomingClaims, presentedID, hasBearer)
+			h.sessions[sessionID] = bound
 			if initializeRehydration && rehydrated {
 				rClone.Header.Del(sessionIDHeader)
 			} else {
 				rClone.Header.Set(sessionIDHeader, sdkSessionID)
 			}
-			if sessionEpoch != 0 {
-				rClone.Header.Set(exposureEpochHeaderName, strconv.FormatUint(sessionEpoch, 10))
+			if bound.epoch != 0 {
+				rClone.Header.Set(exposureEpochHeaderName, strconv.FormatUint(bound.epoch, 10))
 			}
 		}
 		h.mu.Unlock()
@@ -620,7 +812,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if err != nil || !setupOwned {
 				if setupOwned {
 					delete(h.sessions, sessionID)
-					delete(h.sdkSessions, sessionID)
+					h.deleteSDKSessionLocked(sessionID)
 				} else if err == nil {
 					cleanupSDKID = sdkSessionID
 				}
@@ -629,7 +821,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			} else {
 				bound.lastSeen = h.now()
 				h.sessions[sessionID] = bound
-				h.sdkSessions[sessionID] = sdkSessionID
+				h.setSDKSessionLocked(sessionID, sdkSessionID)
 				rClone.Header.Set(sessionIDHeader, sdkSessionID)
 				if bound.epoch != 0 {
 					rClone.Header.Set(exposureEpochHeaderName, strconv.FormatUint(bound.epoch, 10))
@@ -811,7 +1003,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var retiredOwner projectionOwner
 		if exists && h.sdkSessions[sessionID] == sdkSessionID {
 			delete(h.sessions, sessionID)
-			delete(h.sdkSessions, sessionID)
+			h.deleteSDKSessionLocked(sessionID)
 			if record.epoch != 0 && h.options.ToolSurface != nil {
 				retiredOwner = projectionOwner{kind: projectionSession, sessionID: sdkSessionID, epoch: record.epoch}
 				h.options.ToolSurface.retireLiveOwnerAtInboundLock(retiredOwner)
@@ -866,15 +1058,15 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if cleanupSDKID == "" {
 				h.sessions[sessionID] = record
-				h.sdkSessions[sessionID] = issuedID
+				h.setSDKSessionLocked(sessionID, issuedID)
 			} else {
 				delete(h.sessions, sessionID)
-				delete(h.sdkSessions, sessionID)
+				h.deleteSDKSessionLocked(sessionID)
 			}
 		} else {
 			if setupOwned {
 				delete(h.sessions, sessionID)
-				delete(h.sdkSessions, sessionID)
+				h.deleteSDKSessionLocked(sessionID)
 			}
 			if issuedID != "" {
 				cleanupSDKID = issuedID
@@ -905,16 +1097,14 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refAvailable := true
 		now := h.now()
 		claims := auth.ClaimsFromContext(r.Context())
-		authenticated := r.Header.Get("Authorization") != "" && claims != nil
 		if exists {
 			// A response-issued identifier for an already tracked session
 			// replaces the record without redrawing its reference or epoch.
+			// CR24: an authenticating bearer replaces the binding; a
+			// tokenless request preserves claims/expiry/static id/deadline.
 			record.token = tokenHash
 			record.lastSeen = now
-			if authenticated {
-				record.claims = claims
-				record.authDeadline = now.Add(8 * time.Hour)
-			}
+			applyAuthBinding(&record, now, claims, presentedID, hasBearer)
 			ref = record.ref
 		} else {
 			// An admitted live session was created: draw its one independent
@@ -923,9 +1113,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			record = sessionRecord{
 				token: tokenHash, lastSeen: now, claims: claims, ref: ref,
 			}
-			if authenticated {
-				record.authDeadline = now.Add(8 * time.Hour)
-			}
+			applyAuthBinding(&record, now, claims, presentedID, hasBearer)
 		}
 		if record.epoch == 0 && h.options.ToolSurface != nil {
 			owner, err := h.options.ToolSurface.newLiveOwner(issuedID)
@@ -944,7 +1132,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			})
 			observe.ContributeSessionEvidence(r.Context(), observe.HTTPSessionEvidence{
 				RefState: refEvidenceState(ref, refAvailable), Ref: ref,
-			State: "created", Binding: "not_evaluated",
+				State: "created", Binding: "not_evaluated",
 			})
 		}
 	} else if sessionID == "" {
@@ -965,7 +1153,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			sdkSessionID = sessionID
 		}
 		delete(h.sessions, sessionID)
-		delete(h.sdkSessions, sessionID)
+		h.deleteSDKSessionLocked(sessionID)
 		var retiredOwner projectionOwner
 		if exists && record.epoch != 0 && h.options.ToolSurface != nil {
 			retiredOwner = projectionOwner{kind: projectionSession, sessionID: sdkSessionID, epoch: record.epoch}
@@ -1142,7 +1330,7 @@ func (h *InboundHandler) reapExpiredLocked(now time.Time) []projectionOwner {
 		if now.Sub(record.lastSeen) > idle {
 			delete(h.sessions, id)
 			sdkSessionID := h.sdkSessions[id]
-			delete(h.sdkSessions, id)
+			h.deleteSDKSessionLocked(id)
 			if sdkSessionID == "" {
 				sdkSessionID = id
 			}
@@ -1317,18 +1505,29 @@ func originAllowed(allowed []string, origin string) bool {
 	return false
 }
 
-func (h *InboundHandler) authenticate(r *http.Request) ([32]byte, bool) {
+func (h *InboundHandler) authenticate(r *http.Request, pair CredentialPair) ([32]byte, bool) {
 	values := r.Header.Values("Authorization")
 	if len(values) == 0 {
+		// Tokenless leg: the retained record itself authenticates — OAuth
+		// by claims-pointer equality, static by a stored credential id.
 		claims := auth.ClaimsFromContext(r.Context())
 		sessionID := r.Header.Get(sessionIDHeader)
-		if claims == nil || sessionID == "" {
+		if sessionID == "" {
 			return [32]byte{}, false
 		}
 		h.mu.Lock()
 		bound, exists := h.sessions[sessionID]
 		h.mu.Unlock()
-		if !exists || bound.claims != claims {
+		if !exists {
+			return [32]byte{}, false
+		}
+		if bound.claims != nil {
+			if claims == nil || bound.claims != claims {
+				return [32]byte{}, false
+			}
+			return bound.token, true
+		}
+		if bound.staticCredentialID == "" {
 			return [32]byte{}, false
 		}
 		return bound.token, true
@@ -1345,7 +1544,7 @@ func (h *InboundHandler) authenticate(r *http.Request) ([32]byte, bool) {
 		return candidate, true
 	}
 	match := 0
-	for _, allowed := range h.acceptedTokens() {
+	for _, allowed := range pair.Hashes {
 		match |= subtle.ConstantTimeCompare(candidate[:], allowed[:])
 	}
 	return candidate, match == 1

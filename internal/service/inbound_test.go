@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -330,10 +331,10 @@ func TestInboundHandlerLogsAndCountsWithoutLoggingCredentials(t *testing.T) {
 }
 func TestInboundInitializeHandshakeSessionEvidence(t *testing.T) {
 	tests := []struct {
-		name            string
-		sessionID       string
-		newSessionRef   func() (string, error)
-		expectedFields  []string
+		name           string
+		sessionID      string
+		newSessionRef  func() (string, error)
+		expectedFields []string
 	}{
 		{
 			name:      "stateful session created",
@@ -412,7 +413,6 @@ func TestInboundInitializeHandshakeSessionEvidence(t *testing.T) {
 		})
 	}
 }
-
 
 func TestInboundResponseWriterPreservesStreamingFlush(t *testing.T) {
 	handler := service.NewInboundHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -1153,7 +1153,9 @@ func inboundOAuthTestMiddleware(t *testing.T) (func(http.Handler) http.Handler, 
 		jwt.IssuerKey:     "https://issuer.test",
 		jwt.AudienceKey:   []string{"https://resource.test"},
 		jwt.IssuedAtKey:   now,
-		jwt.ExpirationKey: now.Add(time.Hour),
+		// Far-future exp: these harnesses pin the 8h authDeadline bound, not
+		// token expiry (covered by TestPrincipalResolver).
+		jwt.ExpirationKey: now.AddDate(10, 0, 0),
 		"scope":           "mcp:connect",
 	} {
 		if err := token.Set(name, value); err != nil {
@@ -1214,5 +1216,216 @@ func TestInboundOperationClassification(t *testing.T) {
 				t.Errorf("metrics did not record operation %q:\n%s", test.wantOperation, scrape.Body.String())
 			}
 		})
+	}
+}
+
+func hashOfToken(token string) [32]byte { return sha256.Sum256([]byte(token)) }
+
+// newPrincipalTestHandler builds an inbound handler whose dummy downstream
+// issues issueID as the SDK session id, plus a middleware mapping bearer
+// tokens to OAuth claims and admitting tokenless static/OAuth sessions via
+// SessionAdmission (mirroring the serve wiring the resolver relies on).
+func newPrincipalTestHandler(t *testing.T, now *time.Time, issueID string, claimsByToken map[string]*auth.Claims, pair service.CredentialPair) (*service.InboundHandler, http.Handler) {
+	t.Helper()
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Mcp-Session-Id", issueID)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"rehydrate","result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"dummy","version":"1"}}}`))
+	})
+	var inbound *service.InboundHandler
+	inbound = service.NewInboundHandler(next, pair.Hashes, service.InboundOptions{
+		Now:         func() time.Time { return *now },
+		Credentials: func() service.CredentialPair { return pair },
+	})
+	middleware := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if authorization := r.Header.Get("Authorization"); authorization != "" {
+			token := strings.TrimPrefix(authorization, "Bearer ")
+			if claims := claimsByToken[token]; claims != nil {
+				r = r.WithContext(auth.ContextWithClaims(r.Context(), claims))
+			}
+			inbound.ServeHTTP(w, r)
+			return
+		}
+		outcome := inbound.SessionAdmission(r.Header.Get("Mcp-Session-Id"))
+		if outcome.Reason != auth.AdmissionAdmitted {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if outcome.Claims != nil {
+			r = r.WithContext(auth.ContextWithClaims(r.Context(), outcome.Claims))
+		}
+		inbound.ServeHTTP(w, r)
+	})
+	return inbound, middleware
+}
+
+func principalTestRequest(handler http.Handler, token, sessionID, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if sessionID != "" {
+		req.Header.Set("Mcp-Session-Id", sessionID)
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
+const principalNotifyBody = `{"jsonrpc":"2.0","method":"notifications/initialized"}`
+const principalInitBody = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`
+
+func TestPrincipalResolver(t *testing.T) {
+	base := time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
+	now := base
+	oauthClaims := &auth.Claims{Subject: "user-1", Issuer: "https://issuer.example", Scopes: []string{"read", "write"}, ExpiresAt: base.Add(time.Hour)}
+	reducedClaims := &auth.Claims{Subject: "user-1", Issuer: "https://issuer.example", Scopes: []string{"read"}, ExpiresAt: base.Add(2 * time.Hour)}
+	pair := service.CredentialPair{
+		Hashes: tokenHash("oauth-one", "oauth-two", "static-a", "static-a2", "static-b", "static-noid"),
+		CredentialIDs: map[[32]byte]string{
+			hashOfToken("static-a"):  "cred-a",
+			hashOfToken("static-a2"): "cred-a",
+			hashOfToken("static-b"):  "cred-b",
+		},
+	}
+	claimsByToken := map[string]*auth.Claims{"oauth-one": oauthClaims, "oauth-two": reducedClaims}
+	inbound, handler := newPrincipalTestHandler(t, &now, "issued-1", claimsByToken, pair)
+
+	// Ordinary issued OAuth session: record keyed by the issued id only.
+	if rec := principalTestRequest(handler, "oauth-one", "", principalNotifyBody); rec.Code != http.StatusOK {
+		t.Fatalf("oauth bind status=%d", rec.Code)
+	}
+	p, ok := inbound.Resolve(contextBackground(), "issued-1")
+	if !ok || p == nil || p.Kind != auth.PrincipalOAuth || p.Subject != "user-1" || len(p.Scopes) != 2 {
+		t.Fatalf("identity-fallback Resolve = %+v ok=%v, want oauth user-1 with 2 scopes", p, ok)
+	}
+	// Renewal with reduced scopes: live record must win over creation ctx.
+	now = base.Add(10 * time.Minute)
+	if rec := principalTestRequest(handler, "oauth-two", "issued-1", principalNotifyBody); rec.Code != http.StatusOK {
+		t.Fatalf("oauth renewal status=%d", rec.Code)
+	}
+	p, ok = inbound.Resolve(contextBackground(), "issued-1")
+	if !ok || len(p.Scopes) != 1 || p.Scopes[0] != "read" {
+		t.Fatalf("post-renewal Resolve scopes=%v ok=%v, want [read]", p, ok)
+	}
+	// No ctx fallback when an explicit id has no record.
+	ctxOAuth := auth.ContextWithClaims(contextBackground(), oauthClaims)
+	if p, ok := inbound.Resolve(ctxOAuth, "missing-session"); ok || p != nil {
+		t.Fatalf("Resolve(missing id) = %+v ok=%v, want none (no ctx fallback)", p, ok)
+	}
+	// Branch (0): empty id uses this request's ctx only.
+	if p, ok := inbound.Resolve(ctxOAuth, ""); !ok || p.Subject != "user-1" {
+		t.Fatalf("branch0 claims Resolve = %+v ok=%v", p, ok)
+	}
+	ctxStatic := auth.ContextWithPrincipal(contextBackground(), auth.StaticPrincipal("cred-a"))
+	if p, ok := inbound.Resolve(ctxStatic, ""); !ok || p.Kind != auth.PrincipalStatic || p.CredentialID != "cred-a" {
+		t.Fatalf("branch0 static Resolve = %+v ok=%v", p, ok)
+	}
+	if p, ok := inbound.Resolve(contextBackground(), ""); ok || p != nil {
+		t.Fatalf("branch0 empty Resolve = %+v ok=%v, want none", p, ok)
+	}
+	// Binding defense: a ctx principal mismatched with the record lends nothing.
+	otherClaims := &auth.Claims{Subject: "other-user", Issuer: "https://issuer.example"}
+	ctxOther := auth.ContextWithClaims(contextBackground(), otherClaims)
+	if p, ok := inbound.Resolve(ctxOther, "issued-1"); ok || p != nil {
+		t.Fatalf("binding-mismatch Resolve = %+v ok=%v, want none", p, ok)
+	}
+	// Token-expiry bound: the renewal replaced tokenExpiry with base+2h, so
+	// admission expires at/after that exp even inside the 8h deadline.
+	now = base.Add(2*time.Hour + time.Minute)
+	if outcome := inbound.SessionAdmission("issued-1"); outcome.Reason != auth.AdmissionExpired {
+		t.Fatalf("SessionAdmission past token exp = %q, want expired", outcome.Reason)
+	}
+	now = base.Add(90 * time.Minute)
+	if outcome := inbound.SessionAdmission("issued-1"); outcome.Reason != auth.AdmissionAdmitted {
+		t.Fatalf("SessionAdmission before token exp = %q, want admitted", outcome.Reason)
+	}
+}
+
+func contextBackground() context.Context { return context.Background() }
+
+func TestInboundStaticBindingAndAdmission(t *testing.T) {
+	base := time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
+	now := base
+	oauthClaims := &auth.Claims{Subject: "user-1", Issuer: "https://issuer.example", Scopes: []string{"read"}}
+	pair := service.CredentialPair{
+		Hashes: tokenHash("oauth-one", "static-a", "static-a2", "static-b", "static-noid"),
+		CredentialIDs: map[[32]byte]string{
+			hashOfToken("static-a"):  "cred-a",
+			hashOfToken("static-a2"): "cred-a",
+			hashOfToken("static-b"):  "cred-b",
+		},
+	}
+	inbound, handler := newPrincipalTestHandler(t, &now, "static-sess", map[string]*auth.Claims{"oauth-one": oauthClaims}, pair)
+
+	if rec := principalTestRequest(handler, "static-a", "", principalNotifyBody); rec.Code != http.StatusOK {
+		t.Fatalf("static bind status=%d", rec.Code)
+	}
+	outcome := inbound.SessionAdmission("static-sess")
+	if outcome.Reason != auth.AdmissionAdmitted || outcome.CredentialID != "cred-a" || outcome.Claims != nil {
+		t.Fatalf("static SessionAdmission = %+v, want admitted cred-a without claims", outcome)
+	}
+	p, ok := inbound.Resolve(contextBackground(), "static-sess")
+	if !ok || p.Kind != auth.PrincipalStatic || p.CredentialID != "cred-a" {
+		t.Fatalf("static Resolve = %+v ok=%v, want cred-a", p, ok)
+	}
+	// Tokenless visit reaches downstream and preserves the stored id (CR24).
+	if rec := principalTestRequest(handler, "", "static-sess", principalNotifyBody); rec.Code != http.StatusOK {
+		t.Fatalf("tokenless static status=%d", rec.Code)
+	}
+	if outcome := inbound.SessionAdmission("static-sess"); outcome.CredentialID != "cred-a" {
+		t.Fatalf("tokenless visit dropped credential id: %+v", outcome)
+	}
+	// Same-credential rotated value rebinds.
+	if rec := principalTestRequest(handler, "static-a2", "static-sess", principalNotifyBody); rec.Code != http.StatusOK {
+		t.Fatalf("same-credential rebind status=%d, want 200", rec.Code)
+	}
+	// Cross-credential static bearer: 401 identityConflict, record unchanged.
+	if rec := principalTestRequest(handler, "static-b", "static-sess", principalNotifyBody); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("cross-credential status=%d, want 401", rec.Code)
+	}
+	// Guard-dropped presented bearer (accepted hash, no credential id): 401, record unchanged.
+	if rec := principalTestRequest(handler, "static-noid", "static-sess", principalNotifyBody); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("guard-dropped bearer status=%d, want 401", rec.Code)
+	}
+	// OAuth bearer on a static-bound record: 401, record unchanged.
+	if rec := principalTestRequest(handler, "oauth-one", "static-sess", principalNotifyBody); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("oauth-on-static status=%d, want 401", rec.Code)
+	}
+	if p, ok := inbound.Resolve(contextBackground(), "static-sess"); !ok || p.CredentialID != "cred-a" {
+		t.Fatalf("record changed after conflicts: %+v ok=%v, want cred-a", p, ok)
+	}
+	// Static bearer on an OAuth-bound record: 401, record unchanged.
+	_, handler2 := newPrincipalTestHandler(t, &now, "oauth-sess", map[string]*auth.Claims{"oauth-one": oauthClaims}, pair)
+	if rec := principalTestRequest(handler2, "oauth-one", "", principalNotifyBody); rec.Code != http.StatusOK {
+		t.Fatalf("oauth bind status=%d", rec.Code)
+	}
+	if rec := principalTestRequest(handler2, "static-a", "oauth-sess", principalNotifyBody); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("static-on-oauth status=%d, want 401", rec.Code)
+	}
+	// Bind-relative 8h deadline for the static session.
+	now = base.Add(8*time.Hour + time.Second)
+	if outcome := inbound.SessionAdmission("static-sess"); outcome.Reason != auth.AdmissionExpired {
+		t.Fatalf("static past deadline = %q, want expired", outcome.Reason)
+	}
+}
+
+func TestInboundReverseIndexRehydration(t *testing.T) {
+	base := time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
+	now := base
+	pair := service.CredentialPair{
+		Hashes:        tokenHash("static-a"),
+		CredentialIDs: map[[32]byte]string{hashOfToken("static-a"): "cred-a"},
+	}
+	inbound, handler := newPrincipalTestHandler(t, &now, "sdk-issued-9", nil, pair)
+	// Unknown client session id + initialize: rehydration bind, downstream
+	// issues sdk-issued-9 which lands in sdkSessions/sdkToClient.
+	if rec := principalTestRequest(handler, "static-a", "client-9", principalInitBody); rec.Code != http.StatusOK {
+		t.Fatalf("rehydration initialize status=%d", rec.Code)
+	}
+	p, ok := inbound.Resolve(contextBackground(), "sdk-issued-9")
+	if !ok || p.CredentialID != "cred-a" {
+		t.Fatalf("reverse Resolve(sdk-issued-9) = %+v ok=%v, want cred-a", p, ok)
 	}
 }

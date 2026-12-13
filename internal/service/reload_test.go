@@ -776,3 +776,193 @@ func assertPromptFailureWarning(t *testing.T, output *bytes.Buffer, operation st
 		t.Fatalf("warning event/operation = %v/%v; want internal_warning/%s", record["event"], record["operation"], operation)
 	}
 }
+
+// --- T7 authorization generation pair (oauth-scopes) ---
+
+const reloadAuthConfig = `schema_version: 1
+servers:
+  - id: alpha
+    endpoint: https://alpha.invalid/mcp
+    credentials:
+      bearer: {env: RELOAD_ALPHA_SECRET}
+client_auth:
+  bearer_tokens:
+    - {env: RELOAD_TOK_A, id: cred-a, servers: [alpha]}
+    - {env: RELOAD_TOK_B, id: cred-b, tools: [{server: alpha, tool: missing_tool}]}
+authorization:
+  scopes:
+    notes:read: {servers: [alpha]}
+pins: []
+`
+
+func reloadAuthEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("RELOAD_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("RELOAD_TOK_A", "token-a")
+	t.Setenv("RELOAD_TOK_A2", "token-a2")
+	t.Setenv("RELOAD_TOK_B", "token-b")
+}
+
+func reloadTokenHash(value string) [32]byte { return sha256.Sum256([]byte(value)) }
+
+func authDeps(h *reloadHarness, logBuf *bytes.Buffer) service.ReloadDeps {
+	deps := h.deps()
+	if logBuf != nil {
+		deps.Logger = observe.NewLogger(logBuf, logBuf)
+	}
+	return deps
+}
+
+func TestReloadAuthorizationPairRotationAndIgnore(t *testing.T) {
+	reloadAuthEnv(t)
+	h := newReloadHarness(t)
+	var logs bytes.Buffer
+	deps := authDeps(h, &logs)
+
+	cfg := parseReloadConfig(t, reloadAuthConfig)
+	first, err := h.runtime.Reload(cfg, deps)
+	if err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	pair := h.runtime.CredentialPair()
+	if pair.CredentialIDs[reloadTokenHash("token-a")] != "cred-a" || pair.CredentialIDs[reloadTokenHash("token-b")] != "cred-b" {
+		t.Fatalf("startup pair ids = %v; want token-a->cred-a token-b->cred-b", pair.CredentialIDs)
+	}
+	if !first.AuthorizationPolicy().Enabled {
+		t.Fatal("frozen policy not Enabled")
+	}
+	// Dormant exact-tool grant noticed at first publication.
+	if !strings.Contains(logs.String(), "authorization_grant_dormant") {
+		t.Fatalf("logs missing dormant warn: %s", logs.String())
+	}
+	logs.Reset()
+
+	// Token-value-only rotation: digest-equal, no reload-ignored warn.
+	rotated := parseReloadConfig(t, strings.Replace(reloadAuthConfig, "RELOAD_TOK_A", "RELOAD_TOK_A2", 1))
+	if _, err := h.runtime.Reload(rotated, deps); err != nil {
+		t.Fatalf("rotation Reload: %v", err)
+	}
+	pair = h.runtime.CredentialPair()
+	if pair.CredentialIDs[reloadTokenHash("token-a2")] != "cred-a" {
+		t.Fatalf("rotated pair ids = %v; want token-a2->cred-a", pair.CredentialIDs)
+	}
+	if _, ok := pair.CredentialIDs[reloadTokenHash("token-a")]; ok {
+		t.Fatal("old token value still resolves a credential after rotation")
+	}
+	if strings.Contains(logs.String(), "authorization_reload_ignored") {
+		t.Fatalf("token-only reload warned: %s", logs.String())
+	}
+	if strings.Contains(logs.String(), "authorization_grant_dormant") {
+		t.Fatalf("unchanged dormant set re-warned: %s", logs.String())
+	}
+
+	// Grant change: digest differs -> ignored (frozen policy kept) + warn.
+	changed := parseReloadConfig(t, strings.Replace(reloadAuthConfig,
+		"RELOAD_TOK_A, id: cred-a, servers: [alpha]",
+		"RELOAD_TOK_A2, id: cred-a, tools: [{server: alpha, tool: read}]", 1))
+	second, err := h.runtime.Reload(changed, deps)
+	if err != nil {
+		t.Fatalf("grant-change Reload: %v", err)
+	}
+	if !strings.Contains(logs.String(), "authorization_reload_ignored") {
+		t.Fatalf("grant-change reload did not warn: %s", logs.String())
+	}
+	grant := second.AuthorizationPolicy().Credentials["cred-a"]
+	if len(grant.Servers) != 1 || grant.Servers[0] != "alpha" || len(grant.Tools) != 0 {
+		t.Fatalf("frozen cred-a grant = %+v; want startup server grant", grant)
+	}
+}
+
+func TestReloadAuthorizationValueBindingLifetime(t *testing.T) {
+	reloadAuthEnv(t)
+	h := newReloadHarness(t)
+	var logs bytes.Buffer
+	deps := authDeps(h, &logs)
+
+	mk := func(aEnv, bEnv string) *config.Config {
+		s := reloadAuthConfig
+		s = strings.Replace(s, "RELOAD_TOK_A", aEnv, 1)
+		s = strings.Replace(s, "RELOAD_TOK_B", bEnv, 1)
+		return parseReloadConfig(t, s)
+	}
+	// startup A=token-a cred-a, B=token-b cred-b
+	if _, err := h.runtime.Reload(mk("RELOAD_TOK_A", "RELOAD_TOK_B"), deps); err != nil {
+		t.Fatalf("startup Reload: %v", err)
+	}
+	// reload1: A moves to token-a2 (token-a dropped, binding retained)
+	if _, err := h.runtime.Reload(mk("RELOAD_TOK_A2", "RELOAD_TOK_B"), deps); err != nil {
+		t.Fatalf("reload1: %v", err)
+	}
+	// rejected candidate between: exchanged values, discovery fails.
+	h.mu.Lock()
+	h.failDiscover["alpha"] = errors.New("discovery boom")
+	h.mu.Unlock()
+	exchanged := reloadAuthConfig
+	exchanged = strings.Replace(exchanged, "{env: RELOAD_TOK_A, id: cred-a, servers: [alpha]}",
+		"{env: RELOAD_TOK_B, id: cred-a, servers: [alpha]}", 1)
+	exchanged = strings.Replace(exchanged, "{env: RELOAD_TOK_B, id: cred-b, tools: [{server: alpha, tool: missing_tool}]}",
+		"{env: RELOAD_TOK_A2, id: cred-b, tools: [{server: alpha, tool: missing_tool}]}", 1)
+	if _, err := h.runtime.Reload(parseReloadConfig(t, exchanged), deps); err == nil {
+		t.Fatal("exchanged candidate unexpectedly accepted")
+	}
+	h.mu.Lock()
+	delete(h.failDiscover, "alpha")
+	h.mu.Unlock()
+	pair := h.runtime.CredentialPair()
+	if pair.CredentialIDs[reloadTokenHash("token-a2")] != "cred-a" || pair.CredentialIDs[reloadTokenHash("token-b")] != "cred-b" {
+		t.Fatalf("rejected reload changed serving pair: %v", pair.CredentialIDs)
+	}
+	// reload2: token-a (value) now assigned to cred-b -> resolves NO credential.
+	t.Setenv("RELOAD_TOK_B2", "token-b")
+	s2 := reloadAuthConfig
+	s2 = strings.Replace(s2, "{env: RELOAD_TOK_A, id: cred-a, servers: [alpha]}",
+		"{env: RELOAD_TOK_A2, id: cred-a, servers: [alpha]}", 1)
+	s2 = strings.Replace(s2, "{env: RELOAD_TOK_B, id: cred-b, tools: [{server: alpha, tool: missing_tool}]}",
+		"{env: RELOAD_TOK_B2, id: cred-b, tools: [{server: alpha, tool: missing_tool}]}", 1)
+	if _, err := h.runtime.Reload(parseReloadConfig(t, s2), deps); err != nil {
+		t.Fatalf("reload2: %v", err)
+	}
+	pair = h.runtime.CredentialPair()
+	if id, ok := pair.CredentialIDs[reloadTokenHash("token-a")]; ok {
+		t.Fatalf("reassigned value resolves %q; want no credential (lifetime binding)", id)
+	}
+	if pair.CredentialIDs[reloadTokenHash("token-b")] != "cred-b" {
+		t.Fatalf("cred-b other value broken: %v", pair.CredentialIDs)
+	}
+}
+
+func TestReloadAuthorizationSameIDReturnAndStartupPair(t *testing.T) {
+	reloadAuthEnv(t)
+	h := newReloadHarness(t)
+	deps := authDeps(h, nil)
+	cfg := parseReloadConfig(t, reloadAuthConfig)
+	if _, err := h.runtime.Reload(cfg, deps); err != nil {
+		t.Fatalf("startup Reload: %v", err)
+	}
+	mk := func(aEnv string) *config.Config {
+		return parseReloadConfig(t, strings.Replace(reloadAuthConfig, "RELOAD_TOK_A", aEnv, 1))
+	}
+	if _, err := h.runtime.Reload(mk("RELOAD_TOK_A2"), deps); err != nil {
+		t.Fatalf("reload1: %v", err)
+	}
+	// token-a returns to cred-a: resolves cred-a again.
+	if _, err := h.runtime.Reload(mk("RELOAD_TOK_A"), deps); err != nil {
+		t.Fatalf("reload2: %v", err)
+	}
+	if got := h.runtime.CredentialPair().CredentialIDs[reloadTokenHash("token-a")]; got != "cred-a" {
+		t.Fatalf("same-id return resolves %q; want cred-a", got)
+	}
+
+	// Startup-window pair: rejected first candidate leaves startup pair serving.
+	h2 := newReloadHarness(t)
+	h2.mu.Lock()
+	h2.failDiscover["alpha"] = errors.New("down")
+	h2.mu.Unlock()
+	if _, err := h2.runtime.Reload(parseReloadConfig(t, reloadAuthConfig), authDeps(h2, nil)); err == nil {
+		t.Fatal("first candidate unexpectedly accepted")
+	}
+	pair := h2.runtime.CredentialPair()
+	if pair.CredentialIDs[reloadTokenHash("token-a")] != "cred-a" {
+		t.Fatalf("startup pair after rejected first reload = %v; want token-a->cred-a", pair.CredentialIDs)
+	}
+}

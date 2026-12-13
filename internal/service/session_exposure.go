@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jjohnson83853/mcp-bridge/internal/auth"
 	"github.com/jjohnson83853/mcp-bridge/internal/catalog"
 	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
@@ -28,10 +29,22 @@ func (t *ToolSurface) registerReceivingMiddleware() {
 
 func (t *ToolSurface) receivingMiddleware(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, request mcp.Request) (mcp.Result, error) {
+		if method == "prompts/list" {
+			principal, _ := t.resolvePrincipal(ctx, request)
+			result, err := next(ctx, method, request)
+			if err != nil || result == nil {
+				return result, err
+			}
+			if list, ok := result.(*mcp.ListPromptsResult); ok && list != nil {
+				list.Prompts = t.filterPromptList(principal, list.Prompts)
+			}
+			return result, nil
+		}
 		relevant, isList, directTool := t.requiresExposure(method, request)
 		if !relevant {
 			return next(ctx, method, request)
 		}
+		principal, _ := t.resolvePrincipal(ctx, request)
 
 		if t.testBeforeExposureAdmission != nil {
 			t.testBeforeExposureAdmission()
@@ -51,7 +64,7 @@ func (t *ToolSurface) receivingMiddleware(next mcp.MethodHandler) mcp.MethodHand
 			if listReq != nil && listReq.Params != nil {
 				cursor = listReq.Params.Cursor
 			}
-			result, err := t.ownerToolListPage(projection, cursor)
+			result, err := t.ownerToolListPage(projection, cursor, principal)
 			if err == nil && result != nil {
 				requestID := ""
 				if extra := request.GetExtra(); extra != nil && extra.Header != nil {
@@ -101,7 +114,7 @@ func (t *ToolSurface) admitExposureRequest(request mcp.Request) (*toolProjection
 	if request == nil {
 		return nil, invalidExposureRequest()
 	}
-	if request.GetSession() == nil || request.GetSession().ID() == "" {
+	if sessionIDOf(request) == "" {
 		coordinator := t.projectionCoordinator()
 		coordinator.barrier.Lock()
 		projection := coordinator.projections[t.publisherOwner]
@@ -118,7 +131,7 @@ func (t *ToolSurface) admitExposureRequest(request mcp.Request) (*toolProjection
 	if !valid {
 		return nil, invalidExposureRequest()
 	}
-	sessionID := request.GetSession().ID()
+	sessionID := sessionIDOf(request)
 	if sessionID == "" {
 		return nil, invalidExposureRequest()
 	}
@@ -231,10 +244,22 @@ func (t *ToolSurface) ensureOwnerProjection(owner projectionOwner) (*toolProject
 	}
 }
 
-func (t *ToolSurface) ownerToolListPage(projection *toolProjection, cursor string) (*mcp.ListToolsResult, error) {
+func (t *ToolSurface) ownerToolListPage(projection *toolProjection, cursor string, principals ...*auth.Principal) (*mcp.ListToolsResult, error) {
+	var principal *auth.Principal
+	if len(principals) > 0 {
+		principal = principals[0]
+	}
 	tools := make([]*mcp.Tool, 0, len(t.builtinTools)+len(projection.tools))
 	tools = append(tools, t.builtinTools...)
-	tools = append(tools, projection.tools...)
+	for _, tool := range projection.tools {
+		if t.cfg.Policy.Enabled {
+			projected, ok := projection.byName[tool.Name]
+			if !ok || projected.binding == nil || !t.allowsTool(principal, projected.binding.ServerID, projected.binding.RawName) {
+				continue
+			}
+		}
+		tools = append(tools, tool)
+	}
 	sort.Slice(tools, func(i, j int) bool {
 		return tools[i].Name < tools[j].Name
 	})

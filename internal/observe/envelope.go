@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -111,7 +112,7 @@ func runtimeErrorInfo(reason string) (ErrorInfo, bool) {
 	case "host_rejected", "origin_rejected", "client_auth_failed", "session_auth_failed",
 		"request_too_large", "route_not_found", "unsupported_capability", "unsupported_schema",
 		"invalid_arguments", "unknown_tool", "malformed_request", "invalid_request",
-		"method_not_found", "client_disconnected":
+		"method_not_found", "insufficient_scope", "client_disconnected":
 		info.Kind, info.Remediation = "usage", "correct the request and retry"
 	case "request_cancelled":
 		info.Kind, info.Retryable, info.Remediation = "usage", true, "retry the request"
@@ -229,6 +230,30 @@ func SanitizeEndpoint(endpoint string) string {
 	parsed.RawFragment = ""
 	parsed.RawPath = ""
 	return parsed.String()
+}
+
+// validAuthKind bounds the authorization attribution label to its enum.
+func validAuthKind(kind string) bool {
+	switch kind {
+	case "oauth", "static", "none":
+		return true
+	default:
+		return false
+	}
+}
+
+// validAuthorizationSubject accepts a bounded OAuth sub or static credential
+// id (or the unattributed sentinel): printable, whitespace/control-free.
+func validAuthorizationSubject(subject string) bool {
+	if subject == "" || len(subject) > 128 || !utf8.ValidString(subject) {
+		return false
+	}
+	for _, r := range subject {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			return false
+		}
+	}
+	return true
 }
 
 func validFailureReason(reason string) bool {
@@ -458,10 +483,22 @@ func addEnvelopeFields(record map[string]any, fields map[string]any) bool {
 			record[key] = outcome
 		case "stage":
 			stage, ok := value.(string)
-			if !ok || !validLegacyStage(stage) {
+			if !ok || (!validLegacyStage(stage) && stage != "authorization") {
 				return false
 			}
 			record[key] = stage
+		case "subject":
+			text, ok := value.(string)
+			if !ok || !validAuthorizationSubject(text) {
+				return false
+			}
+			record[key] = text
+		case "auth_kind":
+			text, ok := value.(string)
+			if !ok || !validAuthKind(text) {
+				return false
+			}
+			record[key] = text
 		case "timing_scope":
 			scope, ok := value.(string)
 			if !ok || (scope != "http" && scope != "operation" && scope != "backend") {
@@ -689,6 +726,7 @@ func cloneShapeValue(value any) any {
 }
 
 var envelopeFieldNames = [...]string{
+	"auth_kind",
 	"auth_mode",
 	"backend_call_id",
 	"backend_id",
@@ -815,6 +853,7 @@ var envelopeFieldNames = [...]string{
 	"startup_stage",
 	"static_configured",
 	"status_state",
+	"subject",
 	"timing_scope",
 	"tool",
 	"tools_discovered",

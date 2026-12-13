@@ -1,0 +1,24 @@
+{
+  "task_id": "T6",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T6.json",
+  "telemetry_ref": null,
+  "summary": "T6 (oauth-scopes r11): insufficient_scope reason+RuntimeErrorInfo, subject/auth_kind envelope fields+docs union, authorization_reload_ignored/grant_dormant events, bridge_authorization_denials_total{operation,auth_kind} closed enums, AuthorizationDenialRecorder (one record+metric per target refusal, prompts_get no tool) for T4/T5.",
+  "error_code": null,
+  "evidence": [
+    {
+      "command": "go test ./internal/observe/ -run 'TestAuthorization' -count=1",
+      "phase": "RED",
+      "exit_code": 1,
+      "output": "build failed: undefined NewAuthorizationDenialRecorder/AuthorizationDenial, Metrics.RecordAuthorizationDenial undefined (insufficient_scope also dropped by reasonVocabulary/RuntimeErrorInfo)"
+    },
+    {
+      "command": "go test ./internal/observe/ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/observe 0.191s"
+    }
+  ],
+  "decisions": [],
+  "unrun": []
+}

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"time"
 
 	"github.com/lestrrat-go/jwx/v2/jwt"
 )
@@ -13,7 +14,9 @@ type Claims struct {
 	Issuer   string
 	Audience []string
 	Scopes   []string
-	RawToken jwt.Token
+	// ExpiresAt is the token exp claim, zero when absent.
+	ExpiresAt time.Time
+	RawToken  jwt.Token
 }
 
 // contextKey is an unexported type so only this package can set or read

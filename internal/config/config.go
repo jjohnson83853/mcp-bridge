@@ -75,6 +75,7 @@ type Config struct {
 	Search           map[string]any      `yaml:"search"`
 	Embedding        map[string]any      `yaml:"embedding"`
 	ClientAuth       map[string]any      `yaml:"client_auth"`
+	Authorization    *Authorization      `yaml:"authorization"`
 	UpstreamDefaults map[string]any      `yaml:"upstream_defaults"`
 	Servers          []Server            `yaml:"servers"`
 	Pins             []map[string]string `yaml:"pins"`
@@ -91,6 +92,9 @@ type Config struct {
 	// pointer so fmt rendering of a Config shows only an address, never the
 	// resolved bytes (spec §4.1, §5).
 	embeddingSnapshot *embeddingSnapshotData
+	// authorization is the parsed authorization snapshot (block presence and
+	// wider bearer-token credential entries), populated only by Parse.
+	authorization *authorizationSnapshot
 	// origin is the supplied config path for a parsed document, and empty for
 	// a directly constructed Config (which then reports <memory>; spec §4.1).
 	origin string
@@ -402,6 +406,9 @@ func Parse(data []byte, configPath string) (*Config, error) {
 		cfg.Storage["directory"] = filepath.Clean(filepath.Join(filepath.Dir(configPath), directory))
 	}
 	resolved := make(map[string]string)
+	if diags := resolveWiderBearerRefs(document, filepath.Dir(configPath), configPath, resolved); diags != nil {
+		return nil, diags
+	}
 	if diags := resolveSecrets(root.Content[0], filepath.Dir(configPath), configPath, resolved); diags != nil {
 		return nil, diags
 	}
@@ -418,6 +425,10 @@ func Parse(data []byte, configPath string) (*Config, error) {
 			backendOccs = collectRefOccurrences(value, key.Value, backendOccs)
 		}
 	}
+	clientOccs = append(clientOccs, widerBearerOccurrences(document)...)
+	sort.SliceStable(clientOccs, func(i, j int) bool {
+		return bearerTokenIndex(clientOccs[i].location) < bearerTokenIndex(clientOccs[j].location)
+	})
 	backendFirstRef := make(map[string]int, len(backendOccs))
 	backendFirstValue := make(map[string]int, len(backendOccs))
 	for index, occurrence := range backendOccs {
@@ -476,6 +487,9 @@ func Parse(data []byte, configPath string) (*Config, error) {
 	}
 	cfg.resolved = resolved
 	cfg.origin = configPath
+	if diags := buildAuthorizationSnapshot(document, &cfg, resolved); diags != nil {
+		return nil, diags
+	}
 	return &cfg, nil
 }
 
@@ -667,7 +681,7 @@ func validateEffectiveURL(raw string) error {
 }
 
 var fields = map[string]map[string]bool{
-	"root":              set("schema_version http operations storage catalog search embedding client_auth upstream_defaults servers pins retained_results"),
+	"root":              set("schema_version http operations storage catalog search embedding client_auth authorization upstream_defaults servers pins retained_results"),
 	"http":              set("listen allowed_hosts allowed_origins max_request_bytes requests_per_second burst max_sessions session_idle_timeout"),
 	"operations":        set("listen requests_per_second burst"),
 	"storage":           set("directory max_snapshot_bytes"),
@@ -682,6 +696,10 @@ var fields = map[string]map[string]bool{
 	"defaults":         set("description title icons annotations _meta"),
 	"limits":           set("max_concurrent_calls call_timeout"), "breaker": set("consecutive_failures open_duration half_open_probes"),
 	"pin": set("server tool"), "secret": set("env file"),
+	"authorization":       set("scopes"),
+	"authorization_grant": set("servers tools"),
+	"tool_grant":          set("server tool"),
+	"bearer_token":        set("env file id servers tools"),
 }
 
 func set(words string) map[string]bool {
@@ -715,7 +733,7 @@ func (v *docValidator) fail(record Diagnostic) *Diagnostics {
 // sequence or scalar in their place is attributed before the typed decode so
 // the record names the section from the parsed node, never decoder prose
 // (spec §5.2 C-1 wrong-section-type row).
-var mappingOnlySections = set("http operations storage catalog search embedding client_auth upstream_defaults retained_results credentials limits breaker headers tool_metadata defaults tools")
+var mappingOnlySections = set("http operations storage catalog search embedding client_auth authorization authorization_scopes upstream_defaults retained_results credentials limits breaker headers tool_metadata defaults tools")
 
 func (v *docValidator) validateNode(node *yaml.Node, path, section, server string) *Diagnostics {
 	if section == "headers" {
@@ -723,6 +741,9 @@ func (v *docValidator) validateNode(node *yaml.Node, path, section, server strin
 	}
 	if section == "secret" {
 		return v.validateSecretRef(node, path, server)
+	}
+	if section == "bearer_token" {
+		return v.validateBearerToken(node, path, server)
 	}
 	if node.Kind != yaml.MappingNode {
 		return v.fail(Diagnostic{
@@ -790,6 +811,12 @@ func (v *docValidator) validateNode(node *yaml.Node, path, section, server strin
 			}
 			continue
 		}
+		if section == "authorization" && key.Value == "scopes" {
+			if err := v.validateAuthorizationScopes(value, childPath, server); err != nil {
+				return err
+			}
+			continue
+		}
 		if section == "defaults" {
 			if err := v.validateDefaultsValue(childPath, key.Value, key, value, server); err != nil {
 				return err
@@ -822,6 +849,11 @@ func (v *docValidator) validateNode(node *yaml.Node, path, section, server strin
 			}
 		}
 		next := childSection(section, key.Value)
+		if section == "root" && key.Value == "authorization" && value.Tag == "!!null" {
+			// A null authorization block normalizes to a present empty block;
+			// presence is recorded from the document node by the snapshot.
+			continue
+		}
 		if mappingOnlySections[next] && value.Kind != yaml.MappingNode {
 			return v.fail(Diagnostic{
 				Key: childPath, Code: "yaml_type", Property: "type", Shape: shapeOf(value),
@@ -876,13 +908,13 @@ func (v *docValidator) validateNode(node *yaml.Node, path, section, server strin
 						Reason: "YAML aliases are not allowed",
 					})
 				}
-				if next == "secret" && child.Kind != yaml.MappingNode {
+				if (next == "secret" || next == "bearer_token") && child.Kind != yaml.MappingNode {
 					return v.fail(Diagnostic{
 						Key: elemPath, Server: childServer, Code: "reference_required", Property: "reference", Shape: shapeOf(child),
 						Reason: "secret must be a reference",
 					})
 				}
-				if child.Kind != yaml.MappingNode && (next == "server" || next == "pin") {
+				if child.Kind != yaml.MappingNode && (next == "server" || next == "pin" || next == "tool_grant") {
 					// A sequence element that must be a mapping is attributed
 					// to its indexed location instead of falling through to
 					// the generic schema record (spec §3.1:247).
@@ -925,7 +957,13 @@ func childSection(section, key string) string {
 	case section == "embedding" && key == "api_key":
 		return "secret"
 	case section == "client_auth" && key == "bearer_tokens":
-		return "secret"
+		return "bearer_token"
+	case section == "authorization" && key == "scopes":
+		return "authorization_scopes"
+	case section == "authorization_grant" && key == "tools":
+		return "tool_grant"
+	case section == "bearer_token" && key == "tools":
+		return "tool_grant"
 	case section == "credentials" && key == "headers":
 		return "headers"
 	default:
@@ -979,6 +1017,25 @@ func (v *docValidator) validateScalarType(path, section, key string, node *yaml.
 			Key: path, Server: server, Code: "yaml_type", Property: "type", Shape: shapeOf(node),
 			Reason: "must be numeric",
 		})
+	}
+	if (section == "authorization_grant" || section == "bearer_token") && (key == "servers" || key == "tools") {
+		if node.Kind != yaml.SequenceNode {
+			return v.fail(Diagnostic{
+				Key: path, Server: server, Code: "yaml_type", Property: "type", Shape: shapeOf(node),
+				Reason: "must be a sequence",
+			})
+		}
+		if key == "servers" {
+			for index, value := range node.Content {
+				if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
+					return v.fail(Diagnostic{
+						Key: fmt.Sprintf("%s[%d]", path, index), Server: server,
+						Code: "yaml_type", Property: "type", Shape: shapeOf(value),
+						Reason: "entries must be strings",
+					})
+				}
+			}
+		}
 	}
 	if sequenceFields[key] && node.Kind != yaml.SequenceNode {
 		return v.fail(Diagnostic{

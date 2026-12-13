@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jjohnson83853/mcp-bridge/internal/auth"
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
 	"github.com/jjohnson83853/mcp-bridge/internal/observe"
@@ -48,6 +49,10 @@ type ReloadDeps struct {
 	// this run; a change invalidates stored vectors without touching exact
 	// definitions.
 	ModelIdentityDigest string
+	// SystemScope is the single startup source for the authorization
+	// system scope (serve.go env read). It seeds the frozen startup
+	// Policy and digest; later builds ignore candidate scope changes.
+	SystemScope string
 }
 
 // ServerRuntime is one server of a published generation: its identity and the
@@ -88,6 +93,15 @@ type Assembly struct {
 	// toolMetadata is the immutable accepted defaults/exact overlay per server.
 	// Dynamic projections apply these patches only after a target is interested.
 	toolMetadata map[string]serverToolMetadata
+	// Authorization generation pair (CR-19): the serving hash->credential-id
+	// map swapped atomically with auth, the retained lifetime value bindings,
+	// the frozen startup policy and its digest, and the dormant-grant set
+	// noticed at this publication.
+	authCredentialIDs map[[32]byte]string
+	boundValues       map[[32]byte]string
+	authPolicy        auth.Policy
+	authDigest        [32]byte
+	dormantGrants     map[string]bool
 }
 
 // pinMetadataEntry is one pinned tool's effective metadata view and the
@@ -130,6 +144,80 @@ func (a *Assembly) Catalog() *core.Bridge { return a.catalog }
 // generation. A reload never mutates them in place.
 func (a *Assembly) ClientTokenHashes() [][32]byte {
 	return append([][32]byte(nil), a.auth...)
+}
+
+// CredentialPair returns this generation's accepted (hashes, idMap) pair
+// from the one immutable generation, so a caller can never straddle a
+// publication boundary between the two halves.
+func (a *Assembly) CredentialPair() CredentialPair {
+	ids := make(map[[32]byte]string, len(a.authCredentialIDs))
+	for hash, id := range a.authCredentialIDs {
+		ids[hash] = id
+	}
+	return CredentialPair{Hashes: a.ClientTokenHashes(), CredentialIDs: ids}
+}
+
+// AuthorizationPolicy returns the frozen startup authorization snapshot of
+// this generation. Reloads never republish it (restart-only).
+func (a *Assembly) AuthorizationPolicy() auth.Policy {
+	return clonePolicy(a.authPolicy)
+}
+
+func clonePolicy(p auth.Policy) auth.Policy {
+	out := auth.Policy{Enabled: p.Enabled, SystemScope: p.SystemScope}
+	if p.Scopes != nil {
+		out.Scopes = make(map[string]auth.Grant, len(p.Scopes))
+		for name, grant := range p.Scopes {
+			out.Scopes[name] = cloneGrant(grant)
+		}
+	}
+	if p.Credentials != nil {
+		out.Credentials = make(map[string]auth.Grant, len(p.Credentials))
+		for id, grant := range p.Credentials {
+			out.Credentials[id] = cloneGrant(grant)
+		}
+	}
+	return out
+}
+
+func cloneGrant(g auth.Grant) auth.Grant {
+	return auth.Grant{Servers: append([]string(nil), g.Servers...), Tools: append([]auth.ToolGrant(nil), g.Tools...)}
+}
+
+// DormantGrant is one exact-tool grant whose (server, tool) is absent from
+// the published catalog: it grants nothing until that exact function exists.
+type DormantGrant struct {
+	Subject string // "scope:<name>" or "credential:<id>"
+	Server  string
+	Tool    string
+}
+
+func (d DormantGrant) Key() string { return d.Subject + "\x00" + d.Server + "\x00" + d.Tool }
+
+// DormantGrants lists, in stable order, every exact-tool grant of policy
+// whose function is absent from bindings. Server grants never dorm over
+// individual tools, so only exact tool grants are listed.
+func DormantGrants(policy auth.Policy, bindings []core.Binding) []DormantGrant {
+	present := make(map[string]bool, len(bindings))
+	for _, binding := range bindings {
+		present[binding.ServerID+"\x00"+binding.RawName] = true
+	}
+	var out []DormantGrant
+	collect := func(subject string, grant auth.Grant) {
+		for _, tool := range grant.Tools {
+			if !present[tool.Server+"\x00"+tool.Tool] {
+				out = append(out, DormantGrant{Subject: subject, Server: tool.Server, Tool: tool.Tool})
+			}
+		}
+	}
+	for name, grant := range policy.Scopes {
+		collect("scope:"+name, grant)
+	}
+	for id, grant := range policy.Credentials {
+		collect("credential:"+id, grant)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Key() < out[j].Key() })
+	return out
 }
 
 // Snapshot is the reconciled durable snapshot this generation published.
@@ -239,6 +327,10 @@ type Runtime struct {
 	current         atomic.Pointer[Assembly]
 	coordinatorOnce sync.Once
 	coordinator     *projectionCoordinator
+	// startupPair is the initial candidate's (hashes, idMap) pair, seeded
+	// by the first build and served until the first accepted publication
+	// (F7 startup-window fallback).
+	startupPair atomic.Pointer[CredentialPair]
 }
 
 // NewRuntime returns an empty runtime with no published generation.
@@ -246,6 +338,24 @@ func NewRuntime() *Runtime { return &Runtime{} }
 
 // Current returns the published generation, or nil before the first reload.
 func (r *Runtime) Current() *Assembly { return r.current.Load() }
+
+// CredentialPair returns the serving (hashes, idMap) generation pair from
+// ONE runtime.Current() load, so hashes and ids can never straddle a
+// publication boundary. Before the first accepted publication it returns
+// the startup pair seeded by the first build.
+func (r *Runtime) CredentialPair() CredentialPair {
+	if assembly := r.current.Load(); assembly != nil {
+		return assembly.CredentialPair()
+	}
+	if pair := r.startupPair.Load(); pair != nil {
+		ids := make(map[[32]byte]string, len(pair.CredentialIDs))
+		for hash, id := range pair.CredentialIDs {
+			ids[hash] = id
+		}
+		return CredentialPair{Hashes: append([][32]byte(nil), pair.Hashes...), CredentialIDs: ids}
+	}
+	return CredentialPair{}
+}
 
 // Acquire pins the published generation for one call to serverID.
 func (r *Runtime) Acquire(serverID string) (*Lease, bool) {
@@ -537,6 +647,42 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 		}
 	}
 	at := in.deps.Now().UTC()
+	// Authorization generation pair (CR-19): the frozen policy comes from
+	// the previous generation when one exists, else from this first
+	// candidate with the startup SystemScope. Staged lifetime bindings are
+	// a copy of the retained map; they reach the serving pair only if this
+	// build is accepted and published, and are discarded otherwise.
+	frozenPolicy := in.candidate.AuthorizationPolicy(in.deps.SystemScope)
+	if previous != nil {
+		frozenPolicy = clonePolicy(previous.authPolicy)
+	}
+	stagedBound := make(map[[32]byte]string)
+	if previous != nil {
+		for hash, id := range previous.boundValues {
+			stagedBound[hash] = id
+		}
+	}
+	servingIDs := make(map[[32]byte]string)
+	for hash, id := range in.candidate.ClientTokenCredentialIDs() {
+		if _, ok := frozenPolicy.Credentials[id]; !ok {
+			continue
+		}
+		if bound, exists := stagedBound[hash]; exists {
+			if bound == id {
+				servingIDs[hash] = id
+			}
+			continue
+		}
+		stagedBound[hash] = id
+		servingIDs[hash] = id
+	}
+	candidateDigest := in.candidate.AuthorizationDigest(frozenPolicy.SystemScope)
+	if previous == nil && r.startupPair.Load() == nil {
+		r.startupPair.Store(&CredentialPair{
+			Hashes:        in.candidate.ClientTokenHashes(),
+			CredentialIDs: servingIDs,
+		})
+	}
 	next := &Assembly{
 		generation:   1,
 		fingerprint:  in.candidate.Fingerprint(),
@@ -544,6 +690,11 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 		catalog:      core.NewBridge(),
 		servers:      make(map[string]ServerRuntime, len(in.candidate.Servers)),
 		toolMetadata: cloneServerToolMetadata(in.candidate),
+
+		authCredentialIDs: servingIDs,
+		boundValues:       stagedBound,
+		authPolicy:        frozenPolicy,
+		authDigest:        candidateDigest,
 	}
 	if previous != nil {
 		next.generation = previous.generation + 1
@@ -682,6 +833,11 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 		return next.prompts[i].RawName < next.prompts[j].RawName
 	})
 	next.revision = next.catalog.Revision()
+	dormantNow := DormantGrants(frozenPolicy, next.catalog.Bindings())
+	next.dormantGrants = make(map[string]bool, len(dormantNow))
+	for _, grant := range dormantNow {
+		next.dormantGrants[grant.Key()] = true
+	}
 
 	if in.mode == buildStartup {
 		// Startup contacts no upstream, so its catalog is only the durable
@@ -801,6 +957,32 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 	}
 	published = true
 	retirePrevious(previous, next, in.deps)
+	// Restart-only authorization (R9): a digest-changing reload publishes
+	// its catalog/token rotation but keeps the frozen snapshot, and warns
+	// once; a token-value-only (digest-equal) reload never warns. Dormant
+	// grants warn only when newly noticed at this publication.
+	if in.deps.Logger != nil {
+		if previous != nil && candidateDigest != previous.authDigest {
+			in.deps.Logger.Log(observe.Entry{
+				Level:     "warn",
+				Event:     "authorization_reload_ignored",
+				Operation: "reload",
+				Outcome:   "degraded",
+			})
+		}
+		for _, grant := range dormantNow {
+			if previous != nil && previous.dormantGrants[grant.Key()] {
+				continue
+			}
+			in.deps.Logger.Log(observe.Entry{
+				Level:     "warn",
+				Event:     "authorization_grant_dormant",
+				Server:    grant.Server,
+				Operation: "reload",
+				Outcome:   "degraded",
+			})
+		}
+	}
 	if in.deps.Logger != nil {
 		for _, serverID := range reinstated {
 			in.deps.Logger.Log(observe.Entry{

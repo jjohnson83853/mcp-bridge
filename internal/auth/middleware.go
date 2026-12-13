@@ -34,7 +34,10 @@ const (
 // OAuth claims to a tokenless request.
 type SessionAdmissionOutcome struct {
 	Claims *Claims
-	Reason SessionAdmissionReason
+	// CredentialID identifies a static credential bound to the session; it
+	// admits tokenless requests when non-empty (no OAuth claims needed).
+	CredentialID string
+	Reason       SessionAdmissionReason
 }
 
 // middlewareOptions holds the runtime configuration for the auth middleware.
@@ -237,7 +240,7 @@ func NewAuthMiddleware(cfg Config, keys KeySetProvider, opts ...Option) func(htt
 					case AdmissionAdmitted:
 						if outcome.Claims != nil {
 							claims := outcome.Claims
-							if cfg.MCPRequiredScope != "" && !slices.Contains(claims.Scopes, cfg.MCPRequiredScope) {
+							if !scopeSatisfied(claims.Scopes, cfg) {
 								contribute(observe.HTTPDecision{
 									FailureStage: "outer_oauth", FailureReason: "scope_insufficient",
 									AuthMode: "oauth", CredentialState: "accepted", ScopeState: "rejected",
@@ -252,7 +255,7 @@ func NewAuthMiddleware(cfg Config, keys KeySetProvider, opts ...Option) func(htt
 								RouteOutcome:    "oauth_protected",
 								AuthMode:        "oauth",
 								CredentialState: "accepted",
-								ScopeState:      scopeAcceptedState(claims.Scopes, cfg.MCPRequiredScope),
+								ScopeState:      scopeAcceptedState(claims.Scopes, cfg),
 								SessionHeader:   "present",
 								SessionState:    "existing",
 								BindingRelation: "match",
@@ -261,6 +264,31 @@ func NewAuthMiddleware(cfg Config, keys KeySetProvider, opts ...Option) func(htt
 							next.ServeHTTP(w, r)
 							return
 						}
+						if outcome.CredentialID != "" {
+							contribute(observe.HTTPDecision{
+								RouteOutcome:    "oauth_protected",
+								AuthMode:        "static",
+								CredentialState: "accepted",
+								ScopeState:      "not_required",
+								SessionHeader:   "present",
+								SessionState:    "existing",
+								BindingRelation: "match",
+							})
+							next.ServeHTTP(w, r)
+							return
+						}
+						// Admitted with neither claims nor a credential id:
+						// fail closed rather than lending an identity.
+						contribute(observe.HTTPDecision{
+							FailureStage: "outer_oauth", FailureReason: "credentials_missing",
+							AuthMode: "oauth", CredentialState: "rejected",
+							SessionHeader: "present", SessionState: "existing",
+							ChallengeKind: "resource_metadata", ChallengeTarget: challengeTarget,
+							MetadataTargetRegistered: metadataRegistered,
+							RouteOutcome:             "oauth_protected",
+						})
+						emit401()
+						return
 					case AdmissionNotFound:
 						contribute(observe.HTTPDecision{
 							FailureStage: "outer_oauth", FailureReason: "session_absent",
@@ -399,7 +427,7 @@ func NewAuthMiddleware(cfg Config, keys KeySetProvider, opts ...Option) func(htt
 			}
 
 			scopes := parseScopes(tok)
-			if cfg.MCPRequiredScope != "" && !slices.Contains(scopes, cfg.MCPRequiredScope) {
+			if !scopeSatisfied(scopes, cfg) {
 				contribute(observe.HTTPDecision{
 					FailureStage: "outer_oauth", FailureReason: "scope_insufficient",
 					AuthMode: "oauth", CredentialState: "accepted",
@@ -414,16 +442,17 @@ func NewAuthMiddleware(cfg Config, keys KeySetProvider, opts ...Option) func(htt
 
 			contribute(observe.HTTPDecision{
 				AuthMode: "oauth", CredentialState: "accepted",
-				ScopeState:   scopeAcceptedState(scopes, cfg.MCPRequiredScope),
+				ScopeState:   scopeAcceptedState(scopes, cfg),
 				RouteOutcome: "oauth_protected",
 			})
 
 			claims := &Claims{
-				Subject:  tok.Subject(),
-				Issuer:   tok.Issuer(),
-				Audience: tok.Audience(),
-				Scopes:   scopes,
-				RawToken: tok,
+				Subject:   tok.Subject(),
+				Issuer:    tok.Issuer(),
+				Audience:  tok.Audience(),
+				Scopes:    scopes,
+				ExpiresAt: tok.Expiration(),
+				RawToken:  tok,
 			}
 			if emailVal, ok := tok.Get("email"); ok {
 				claims.Email = fmt.Sprint(emailVal)
@@ -435,10 +464,25 @@ func NewAuthMiddleware(cfg Config, keys KeySetProvider, opts ...Option) func(htt
 	}
 }
 
+// scopeSatisfied reports whether scopes satisfy admission: no required
+// scope configured, the required scope present, or the configured system
+// scope present. The system-scope leg applies whether or not any
+// authorization policy is enabled (recorded R2 exception) and never bypasses
+// signature/issuer/audience/expiry validation, which happens elsewhere.
+func scopeSatisfied(scopes []string, cfg Config) bool {
+	if cfg.MCPRequiredScope != "" && slices.Contains(scopes, cfg.MCPRequiredScope) {
+		return true
+	}
+	if cfg.SystemScope != "" && slices.Contains(scopes, cfg.SystemScope) {
+		return true
+	}
+	return cfg.MCPRequiredScope == ""
+}
+
 // scopeAcceptedState reports the truthful scope evaluation state for an
 // otherwise accepted token.
-func scopeAcceptedState(scopes []string, required string) string {
-	if required == "" || slices.Contains(scopes, required) {
+func scopeAcceptedState(scopes []string, cfg Config) string {
+	if scopeSatisfied(scopes, cfg) {
 		return "accepted"
 	}
 	return "not_required"

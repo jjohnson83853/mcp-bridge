@@ -101,6 +101,19 @@ object.
 | `projection_skipped` | `call_tool` | `warn` / `degraded` |
 | `projection_rejected` | `call_tool` | `warn` / `denied` |
 | `log_vocabulary_violation` | `logging` | `warn` / `failure` |
+| `authorization_reload_ignored` | `reload` | `warn` / `failure` |
+| `authorization_grant_dormant` | `publish` | `warn` / `failure` |
+
+Target-policy authorization refusals are `mcp_complete` warn records with
+outcome `error`, `error.code` `insufficient_scope`, `stage` `authorization`,
+plus `subject` (OAuth subject or static credential id, `unattributed` when
+none), `auth_kind` (`oauth`, `static`, or `none`), and `server` (and `tool`
+at tool seams; never on `prompts_get`). They increment
+`bridge_authorization_denials_total{operation,auth_kind}` exactly once with
+operation in `call_tool`, `describe_tool`, `expose_tools`, `prompts_get`;
+HTTP admission refusals emit no authorization record and no such increment.
+`authorization_reload_ignored` and `authorization_grant_dormant` are warn
+diagnostics for restart-only reload ignores and dormant grants.
 
 The HTTP operation classification is finite: `initialize`, `initialized`,
 `tools_list`, `tools_call`, `resources_list`, `resources_read`, `ping`,
@@ -118,6 +131,7 @@ part of this application field set.
 
 <!-- envelope-fields:start -->
 ```text
+auth_kind
 auth_mode
  backend_call_id
  backend_id
@@ -244,6 +258,7 @@ startup_cause
 startup_stage
 static_configured
 status_state
+subject
 timing_scope
  tool
  tools_discovered

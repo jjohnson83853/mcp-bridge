@@ -6,9 +6,12 @@ import (
 	"errors"
 	"reflect"
 	"sync"
+	"time"
 
+	"github.com/jjohnson83853/mcp-bridge/internal/auth"
 	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 	"github.com/jjohnson83853/mcp-bridge/internal/storage"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -17,12 +20,42 @@ type promptFetcher interface {
 }
 
 type PromptSurface struct {
-	mu          sync.Mutex
-	server      *mcp.Server
-	runtime     *Runtime
-	definitions map[string]storage.Prompt
-	logf        func(string)
-	metrics     *observe.Metrics
+	mu           sync.Mutex
+	server       *mcp.Server
+	runtime      *Runtime
+	definitions  map[string]storage.Prompt
+	logf         func(string)
+	metrics      *observe.Metrics
+	policy       auth.Policy
+	resolver     auth.PrincipalResolver
+	denyRecorder *observe.AuthorizationDenialRecorder
+}
+
+// PromptSurface satisfies the tool surface's prompt-definition source.
+var _ PromptDefinitionSource = (*PromptSurface)(nil)
+
+// SetAuthorization attaches the immutable startup policy, the per-request
+// principal resolver, and the denial recorder used by prompts/get.
+// Wiring happens once before serving (T7). The zero policy (!Enabled)
+// preserves legacy behavior: every caller is allowed.
+func (p *PromptSurface) SetAuthorization(policy auth.Policy, resolver auth.PrincipalResolver, recorder *observe.AuthorizationDenialRecorder) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.policy = policy
+	p.resolver = resolver
+	p.denyRecorder = recorder
+}
+
+// Definitions returns a snapshot copy of prompt name -> owning server id,
+// taken under p.mu. Mutating the returned map cannot affect the surface.
+func (p *PromptSurface) Definitions() PromptDefinitions {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := make(PromptDefinitions, len(p.definitions))
+	for name, definition := range p.definitions {
+		out[name] = definition.ServerID
+	}
+	return out
 }
 
 // SetMetrics attaches the metrics surface the publication reports its count to.
@@ -128,8 +161,12 @@ func (p *PromptSurface) report(reason string) {
 }
 
 func (p *PromptSurface) get(ctx context.Context, request *mcp.GetPromptRequest, definition storage.Prompt) (*mcp.GetPromptResult, error) {
+	start := time.Now()
 	if request == nil || request.Params == nil {
 		return nil, errors.New("invalid prompt request")
+	}
+	if !p.authorizedPrompt(ctx, request, definition, start) {
+		return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidRequest, Message: codeInsufficientScope}
 	}
 	assembly := p.runtime.Current()
 	if assembly == nil {
@@ -148,4 +185,34 @@ func (p *PromptSurface) get(ctx context.Context, request *mcp.GetPromptRequest, 
 		return nil, errors.New("prompt unavailable")
 	}
 	return result, nil
+}
+
+// authorizedPrompt resolves the caller via Resolve(ctx, sessionIDOf(request))
+// and reports whether the owning server is allowed. A refusal emits exactly
+// one prompts_get denial record (server+operation, no tool) before the
+// caller returns the insufficient_scope pair; nothing is dispatched.
+func (p *PromptSurface) authorizedPrompt(ctx context.Context, request *mcp.GetPromptRequest, definition storage.Prompt, start time.Time) bool {
+	p.mu.Lock()
+	policy, resolver, recorder, metrics := p.policy, p.resolver, p.denyRecorder, p.metrics
+	p.mu.Unlock()
+	var principal *auth.Principal
+	if resolver != nil {
+		principal, _ = resolver.Resolve(ctx, sessionIDOf(request))
+	}
+	if policy.AllowsServer(principal, definition.ServerID) {
+		return true
+	}
+	if recorder == nil && metrics != nil {
+		recorder = observe.NewAuthorizationDenialRecorder(nil, metrics)
+	}
+	if recorder != nil {
+		recorder.RecordAuthorizationDenial(observe.AuthorizationDenial{
+			Operation: observe.AuthorizationOperationPromptsGet,
+			AuthKind:  denialKind(principal),
+			Subject:   denialSubject(principal),
+			Server:    definition.ServerID,
+			Duration:  time.Since(start),
+		})
+	}
+	return false
 }

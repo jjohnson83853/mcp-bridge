@@ -147,15 +147,43 @@ type Metrics struct {
 	reloadTotal    *prometheus.CounterVec
 	readiness      *prometheus.GaugeVec
 
-	retentionRejections    *prometheus.CounterVec
-	projectionTotal        *prometheus.CounterVec
-	resultsPaged           prometheus.Counter
-	resultPagesServed      prometheus.Counter
-	retentionEvictions     prometheus.Counter
-	logOperationViolations prometheus.Counter
-	resultReuseTotal        *prometheus.CounterVec
+	retentionRejections            *prometheus.CounterVec
+	projectionTotal                *prometheus.CounterVec
+	resultsPaged                   prometheus.Counter
+	resultPagesServed              prometheus.Counter
+	retentionEvictions             prometheus.Counter
+	logOperationViolations         prometheus.Counter
+	resultReuseTotal               *prometheus.CounterVec
 	structuredContentSubstitutions *prometheus.CounterVec
-	smallResultsRetained    prometheus.Counter
+	smallResultsRetained           prometheus.Counter
+	authorizationDenialsTotal      *prometheus.CounterVec
+}
+
+// Authorization denial operations (target-policy refusals only, AC16).
+const (
+	AuthorizationOperationCallTool     = "call_tool"
+	AuthorizationOperationDescribeTool = "describe_tool"
+	AuthorizationOperationExposeTools  = "expose_tools"
+	AuthorizationOperationPromptsGet   = "prompts_get"
+)
+
+// Authorization auth kinds (AC16).
+const (
+	AuthorizationAuthKindOAuth  = "oauth"
+	AuthorizationAuthKindStatic = "static"
+	AuthorizationAuthKindNone   = "none"
+)
+
+var authorizationDenialOperations = map[string]struct{}{
+	AuthorizationOperationCallTool: {}, AuthorizationOperationDescribeTool: {},
+	AuthorizationOperationExposeTools: {}, AuthorizationOperationPromptsGet: {},
+}
+
+func validAuthorizationDenialLabels(operation, authKind string) bool {
+	if _, ok := authorizationDenialOperations[operation]; !ok {
+		return false
+	}
+	return validAuthKind(authKind)
 }
 
 // NewMetrics builds the bridge's metric surface. The collectors live in a
@@ -229,6 +257,10 @@ func NewMetrics(serverIDs []string) *Metrics {
 			Name: "bridge_log_operation_violations_total",
 			Help: "Log records rejected for unregistered operation or event values.",
 		}),
+		authorizationDenialsTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "bridge_authorization_denials_total",
+			Help: "Target-policy authorization refusals by operation and auth kind.",
+		}, []string{"operation", "auth_kind"}),
 	}
 	m.registry.MustRegister(
 		m.requestsTotal,
@@ -247,6 +279,7 @@ func NewMetrics(serverIDs []string) *Metrics {
 		m.resultReuseTotal,
 		m.structuredContentSubstitutions,
 		m.smallResultsRetained,
+		m.authorizationDenialsTotal,
 	)
 	return m
 }
@@ -398,4 +431,14 @@ func (m *Metrics) RecordRetentionEviction() {
 // RecordLogOperationViolation counts one rejected log vocabulary value.
 func (m *Metrics) RecordLogOperationViolation() {
 	m.logOperationViolations.Inc()
+}
+
+// RecordAuthorizationDenial counts one target-policy refusal. Labels are
+// closed enums; HTTP admission denials never call this (AC16/CR-21).
+func (m *Metrics) RecordAuthorizationDenial(operation, authKind string) bool {
+	if m == nil || !validAuthorizationDenialLabels(operation, authKind) {
+		return false
+	}
+	m.authorizationDenialsTotal.WithLabelValues(operation, authKind).Inc()
+	return true
 }

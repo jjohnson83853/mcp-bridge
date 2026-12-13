@@ -18,6 +18,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jjohnson83853/mcp-bridge/internal/auth"
 	"github.com/jjohnson83853/mcp-bridge/internal/catalog"
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
@@ -41,7 +42,31 @@ type ToolSurfaceConfig struct {
 	Logger          *observe.Logger
 	RetainedResults func() config.RetainedResultBounds
 	Metrics         *observe.Metrics
+
+	// Policy is the immutable startup authorization snapshot. The zero
+	// value (!Enabled) preserves legacy behavior.
+	Policy auth.Policy
+	// Resolver resolves the per-request principal at every seam. Nil is
+	// supported: no principal resolves (denied when Policy is Enabled).
+	Resolver auth.PrincipalResolver
+	// DenialRecorder emits the single authorization record+metric per
+	// target-policy refusal. Nil derives one from Logger/Metrics.
+	DenialRecorder *observe.AuthorizationDenialRecorder
+	// PromptSource supplies prompt name -> server definitions for the
+	// prompts/list server filter. Nil fails closed when Enabled.
+	PromptSource PromptDefinitionSource
 }
+
+// PromptDefinitions maps a prompt name to its owning server id.
+type PromptDefinitions map[string]string
+
+// PromptDefinitionSource supplies a snapshot of prompt definitions. T5's
+// PromptSurface satisfies it; T4 tests stub it.
+type PromptDefinitionSource interface {
+	Definitions() PromptDefinitions
+}
+
+const codeInsufficientScope = "insufficient_scope"
 
 // ToolSurface registers and serves the bridge's five built-in tools. Every handler
 // reads the published generation at call time, so a reload is observed without
@@ -70,6 +95,145 @@ type ToolSurface struct {
 	projectionOnce                sync.Once
 	coordinator                   *projectionCoordinator
 	publisherOwner                projectionOwner
+	denyRecorder                  *observe.AuthorizationDenialRecorder
+}
+
+// sessionIDOf is the ONE guarded SDK-session-id extractor for every seam:
+// a nil request, nil session interface, or typed-nil *mcp.ServerSession
+// yields "" (branch 0); otherwise sess.ID(). Raw GetSession().ID() calls
+// are prohibited at seams (typed-nil unsafe).
+func sessionIDOf(req mcp.Request) string {
+	if req == nil {
+		return ""
+	}
+	switch r := req.(type) {
+	case *mcp.CallToolRequest:
+		if r == nil {
+			return ""
+		}
+	case *mcp.ListToolsRequest:
+		if r == nil {
+			return ""
+		}
+	case *mcp.ListPromptsRequest:
+		if r == nil {
+			return ""
+		}
+	case *mcp.GetPromptRequest:
+		if r == nil {
+			return ""
+		}
+	}
+	session := req.GetSession()
+	if session == nil {
+		return ""
+	}
+	if serverSession, ok := session.(*mcp.ServerSession); ok {
+		if serverSession == nil {
+			return ""
+		}
+	}
+	return session.ID()
+}
+
+// resolvePrincipal resolves the caller principal via Resolve(ctx,
+// sessionIDOf(req)) before any barrier section. A nil resolver resolves
+// no principal.
+func (t *ToolSurface) resolvePrincipal(ctx context.Context, req mcp.Request) (*auth.Principal, bool) {
+	if t == nil || t.cfg.Resolver == nil {
+		return nil, false
+	}
+	return t.cfg.Resolver.Resolve(ctx, sessionIDOf(req))
+}
+
+func (t *ToolSurface) allowsTool(p *auth.Principal, serverID, rawTool string) bool {
+	return t.cfg.Policy.Allows(p, serverID, rawTool)
+}
+
+func (t *ToolSurface) allowsServer(p *auth.Principal, serverID string) bool {
+	return t.cfg.Policy.AllowsServer(p, serverID)
+}
+
+func denialKind(p *auth.Principal) string {
+	if p == nil {
+		return ""
+	}
+	switch p.Kind {
+	case auth.PrincipalOAuth:
+		return "oauth"
+	case auth.PrincipalStatic:
+		return "static"
+	default:
+		return ""
+	}
+}
+
+func denialSubject(p *auth.Principal) string {
+	if p == nil {
+		return ""
+	}
+	if p.Subject != "" {
+		return p.Subject
+	}
+	return p.CredentialID
+}
+
+// emitAuthorizationDenial records exactly one authorization denial for a
+// target-policy refusal (recorder carries server/tool fields; the wire
+// refusal itself stays payload-free). Silent discovery filtering never
+// calls this.
+func (t *ToolSurface) emitAuthorizationDenial(p *auth.Principal, operation, serverID, rawTool, requestID, operationID, corrState string, start time.Time) {
+	t.contributeOperation(requestID, operationID, "not_attempted")
+	recorder := t.denyRecorder
+	if recorder == nil {
+		recorder = t.cfg.DenialRecorder
+	}
+	if recorder == nil && (t.logger != nil || t.cfg.Metrics != nil) {
+		recorder = observe.NewAuthorizationDenialRecorder(t.logger, t.cfg.Metrics)
+	}
+	if recorder == nil {
+		return
+	}
+	recorder.RecordAuthorizationDenial(observe.AuthorizationDenial{
+		Operation:        operation,
+		AuthKind:         denialKind(p),
+		Subject:          denialSubject(p),
+		Server:           serverID,
+		Tool:             rawTool,
+		RequestID:        requestID,
+		OperationID:      operationID,
+		CorrelationState: corrState,
+		Duration:         time.Since(start),
+	})
+}
+
+func insufficientScopeResult() *mcp.CallToolResult {
+	return errorResult(codeInsufficientScope, "insufficient scope", core.ExecutionNotStarted)
+}
+
+// filterPromptList silently drops prompts whose owning server the
+// principal may not use. When Enabled, a nil source or unknown prompt
+// name fails closed (hidden).
+func (t *ToolSurface) filterPromptList(p *auth.Principal, prompts []*mcp.Prompt) []*mcp.Prompt {
+	if !t.cfg.Policy.Enabled {
+		return prompts
+	}
+	if t.cfg.PromptSource == nil {
+		return nil
+	}
+	defs := t.cfg.PromptSource.Definitions()
+	filtered := make([]*mcp.Prompt, 0, len(prompts))
+	for _, prompt := range prompts {
+		if prompt == nil {
+			continue
+		}
+		serverID, ok := defs[prompt.Name]
+		if !ok || !t.allowsServer(p, serverID) {
+			continue
+		}
+		filtered = append(filtered, prompt)
+	}
+	return filtered
 }
 
 // NewToolSurface validates the tool surface's own configuration.
@@ -89,6 +253,10 @@ func NewToolSurface(runtime *Runtime, cfg ToolSurfaceConfig) (*ToolSurface, erro
 		logger:            cfg.Logger,
 		searchTopKDefault: topKDefault,
 		searchTopKMax:     topKMax,
+		denyRecorder:      cfg.DenialRecorder,
+	}
+	if surface.denyRecorder == nil && (cfg.Logger != nil || cfg.Metrics != nil) {
+		surface.denyRecorder = observe.NewAuthorizationDenialRecorder(cfg.Logger, cfg.Metrics)
 	}
 	if _, err := rand.Read(surface.processSecret[:]); err != nil {
 		return nil, fmt.Errorf("service: process secret initialization: %w", err)
@@ -114,7 +282,8 @@ func boolPtr(value bool) *bool { return &value }
 
 var publicToolNamePattern = regexp.MustCompile(catalog.PublicToolNamePattern)
 
-func renderBuiltinDescriptors(resolvedPins []core.ResolvedPin, topKDefault, topKMax int) []*mcp.Tool {
+func renderBuiltinDescriptors(resolvedPins []core.ResolvedPin, topKDefault, topKMax int, omitPinnedEnumeration ...bool) []*mcp.Tool {
+	omitPinned := len(omitPinnedEnumeration) > 0 && omitPinnedEnumeration[0]
 	pinnedNames := make([]string, 0, len(resolvedPins))
 	for _, pin := range resolvedPins {
 		if pin.Binding == nil {
@@ -125,7 +294,7 @@ func renderBuiltinDescriptors(resolvedPins []core.ResolvedPin, topKDefault, topK
 	sort.Strings(pinnedNames)
 
 	searchDescription := "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. Tools declared in your tools list MUST be invoked directly instead of searching. Unpinned tools remain discoverable through this tool."
-	if len(pinnedNames) > 0 {
+	if len(pinnedNames) > 0 && !omitPinned {
 		searchDescription = "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. The following tools are already directly declared in your tools list and MUST be invoked directly instead of searching: " +
 			strings.Join(pinnedNames, ", ") +
 			". Unpinned tools remain discoverable through this tool."
@@ -248,7 +417,7 @@ func (t *ToolSurface) Register(server *mcp.Server) error {
 		return err
 	}
 	topKDefault, topKMax := t.searchBounds()
-	descriptors := renderBuiltinDescriptors(nil, topKDefault, topKMax)
+	descriptors := renderBuiltinDescriptors(nil, topKDefault, topKMax, t.cfg.Policy.Enabled)
 	t.mu.Lock()
 	t.server = server
 	t.builtinTools = descriptors
@@ -304,6 +473,7 @@ func (t *ToolSurface) callPinnedTool(ctx context.Context, req *mcp.CallToolReque
 	if !ownerOK {
 		return t.rejectPinnedCall(ctx, requestID, operationID, corrState, start, codeUnknownTool, "unknown preloaded tool", "unknown_tool", attribution)
 	}
+	principal, _ := t.resolvePrincipal(ctx, req)
 
 	coordinator := t.projectionCoordinator()
 	coordinator.barrier.Lock()
@@ -338,11 +508,8 @@ func (t *ToolSurface) callPinnedTool(ctx context.Context, req *mcp.CallToolReque
 		case !bytes.Equal(projected.inputSchema, projected.binding.Def.InputSchema):
 			failureCode, failureMessage, failureReason = codeCatalogChanged, "the catalog revision changed", "catalog_changed"
 		default:
-			var acquired bool
-			lease, acquired = assembly.Acquire(projected.binding.ServerID)
-			if !acquired {
-				failureCode, failureMessage, failureReason = codeBackendUnavailable, "the server of this tool is draining", "backend_busy"
-			}
+			// Capture only under the barrier; the lease is acquired
+			// after the policy check below (no Acquire inside the barrier).
 		}
 	}
 	coordinator.barrier.Unlock()
@@ -352,6 +519,39 @@ func (t *ToolSurface) callPinnedTool(ctx context.Context, req *mcp.CallToolReque
 			attribution.server = projected.binding.ServerID
 		}
 		return t.rejectPinnedCall(ctx, requestID, operationID, corrState, start, failureCode, failureMessage, failureReason, attribution)
+	}
+	if !t.allowsTool(principal, projected.binding.ServerID, projected.binding.RawName) {
+		// Policy-only leg: exactly one authorization record via the
+		// recorder, superseding the rejectPinnedCall warn for this leg.
+		t.emitAuthorizationDenial(principal, "call_tool", projected.binding.ServerID, projected.binding.RawName, requestID, operationID, corrState, start)
+		return insufficientScopeResult(), nil
+	}
+	lease, acquired := assembly.Acquire(projected.binding.ServerID)
+	if !acquired {
+		attribution.server = projected.binding.ServerID
+		return t.rejectPinnedCall(ctx, requestID, operationID, corrState, start, codeBackendUnavailable, "the server of this tool is draining", "backend_busy", attribution)
+	}
+	// Re-validate the captured generation/binding after Acquire.
+	coordinator.barrier.Lock()
+	current := coordinator.projections[owner]
+	registration := coordinator.union[toolName]
+	revalidated := coordinator.acceptedKnown && coordinator.acceptedGeneration == assembly.Generation() &&
+		t.runtime.current.Load() == assembly &&
+		current != nil && current.owner == owner && current.runtimeGeneration == assembly.Generation() &&
+		registration != nil && registration.target == projected.target &&
+		sameToolDescriptorKey(registration.descriptorKey, registeredDescriptorKey)
+	if revalidated {
+		fresh, found := projectedToolAt(current, toolName)
+		revalidated = found && fresh.target == projected.target &&
+			fresh.binding != nil && fresh.binding.ServerID == projected.binding.ServerID &&
+			fresh.binding.RawName == projected.binding.RawName &&
+			sameToolDescriptorKey(fresh.descriptorKey, registeredDescriptorKey)
+	}
+	coordinator.barrier.Unlock()
+	if !revalidated {
+		lease.Release()
+		attribution.server = projected.binding.ServerID
+		return t.rejectPinnedCall(ctx, requestID, operationID, corrState, start, codeCatalogChanged, "the catalog revision changed", "catalog_changed", attribution)
 	}
 	contract := outputSchemaContract(projected.binding.ServerID, projected.binding.RawName, projected.binding.Def.OutputSchema)
 	contract.schema = projected.binding.Def.OutputSchema
@@ -394,13 +594,7 @@ func (t *ToolSurface) directRequestOwner(req *mcp.CallToolRequest) (projectionOw
 	if req == nil {
 		return projectionOwner{}, false
 	}
-	session := req.GetSession()
-	serverSession, isServerSession := session.(*mcp.ServerSession)
-	if session == nil || (isServerSession && serverSession == nil) {
-		t.projectionCoordinator()
-		return t.publisherOwner, true
-	}
-	sessionID := session.ID()
+	sessionID := sessionIDOf(req)
 	if sessionID == "" {
 		t.projectionCoordinator()
 		return t.publisherOwner, true
@@ -520,6 +714,7 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 	if assembly == nil {
 		return errorResult(codeBackendUnavailable, "no catalog generation is published", core.ExecutionNotStarted), nil
 	}
+	principal, _ := t.resolvePrincipal(ctx, req)
 	owner, ownerOK := t.directRequestOwner(req)
 	if !ownerOK {
 		return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
@@ -538,7 +733,18 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 	if response.CatalogRevision != assembly.CatalogRevision() {
 		return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
 	}
-	payload := searchPayload(response)
+	// Silent discovery filtering after ranking/truncation: no re-query,
+	// no denial record/metric.
+	filtered := response
+	if t.cfg.Policy.Enabled {
+		filtered.Results = make([]search.Result, 0, len(response.Results))
+		for _, result := range response.Results {
+			if t.allowsTool(principal, result.Server, result.UpstreamName) {
+				filtered.Results = append(filtered.Results, result)
+			}
+		}
+	}
+	payload := searchPayloadForCaller(filtered, response, t.cfg.Policy.Enabled)
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return errorResult(codeInternalError, "failed to marshal search response", core.ExecutionNotStarted), nil
@@ -634,6 +840,7 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 	}
 	operationID := observe.CorrelationID("")
 	start := time.Now()
+	principal, _ := t.resolvePrincipal(ctx, req)
 	var wire struct {
 		ToolName        string `json:"tool_name"`
 		CatalogRevision string `json:"catalog_revision"`
@@ -671,6 +878,10 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 		return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, attribution), nil
 	}
 	attribution.server = binding.ServerID
+	if !t.allowsTool(principal, binding.ServerID, binding.RawName) {
+		t.emitAuthorizationDenial(principal, "describe_tool", binding.ServerID, binding.RawName, requestID, operationID, corrState, start)
+		return insufficientScopeResult(), nil
+	}
 	health, _ := assembly.Health(binding.ServerID)
 	pinnedNames := assembly.PinnedNames()
 	payload := map[string]any{
@@ -773,6 +984,7 @@ func (t *ToolSurface) exposeTools(ctx context.Context, req *mcp.CallToolRequest)
 	}
 	operationID := observe.CorrelationID("")
 	start := time.Now()
+	principal, _ := t.resolvePrincipal(ctx, req)
 
 	var wire exposeToolsWire
 	if err := decodeStrict(rawArguments(req), &wire); err != nil {
@@ -828,6 +1040,20 @@ func (t *ToolSurface) exposeTools(ctx context.Context, req *mcp.CallToolRequest)
 		target := logicalToolTarget{serverID: binding.ServerID, rawName: binding.RawName}
 		if _, duplicate := targets[target]; !duplicate {
 			targets[target] = resolvedTarget{binding: binding, publicName: publicName}
+		}
+	}
+
+	// Atomic policy refusal: first by sorted input order, no commit.
+	sortedNames := append([]string(nil), wire.ToolNames...)
+	sort.Strings(sortedNames)
+	for _, name := range sortedNames {
+		binding, _, found := resolveBinding(assembly.catalog, name)
+		if !found {
+			continue
+		}
+		if !t.allowsTool(principal, binding.ServerID, binding.RawName) {
+			t.emitAuthorizationDenial(principal, catalog.ToolExposeTools, binding.ServerID, binding.RawName, requestID, operationID, corrState, start)
+			return insufficientScopeResult(), nil
 		}
 	}
 
@@ -959,6 +1185,7 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 	}
 	operationID := observe.CorrelationID("")
 	start := time.Now()
+	principal, _ := t.resolvePrincipal(ctx, req)
 	var wire struct {
 		ToolName        string          `json:"tool_name"`
 		CatalogRevision string          `json:"catalog_revision"`
@@ -997,6 +1224,10 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 		return errorResultWithAttribution(codeUnknownTool, "no such tool in the published catalog", core.ExecutionNotStarted, attribution), nil
 	}
 	attribution.server = binding.ServerID
+	if !t.allowsTool(principal, binding.ServerID, binding.RawName) {
+		t.emitAuthorizationDenial(principal, "call_tool", binding.ServerID, binding.RawName, requestID, operationID, corrState, start)
+		return insufficientScopeResult(), nil
+	}
 	health, _ := assembly.Health(binding.ServerID)
 	if health.Availability != AvailabilityAvailable {
 		t.logAdmissionFailureWithAttribution(ctx, requestID, operationID, corrState, start, "call_tool", "backend_unavailable", attribution)
@@ -1342,6 +1573,13 @@ func searchDescriptionJSONRuneBytes(r rune) int {
 
 // searchPayload renders one search response with the §4.4 field names.
 func searchPayload(response search.Response) map[string]any {
+	return searchPayloadForCaller(response, response, false)
+}
+
+// searchPayloadForCaller renders the (possibly filtered) results; when
+// Enabled, match_count is omitted and truncated reflects the PRE-filter
+// page (pre.MatchCount > len(pre.Results)).
+func searchPayloadForCaller(response, preFilter search.Response, enabled bool) map[string]any {
 	results := make([]map[string]any, 0, len(response.Results))
 	for _, result := range response.Results {
 		toolName := effectiveWireName(result.Server, result.UpstreamName)
@@ -1360,7 +1598,11 @@ func searchPayload(response search.Response) map[string]any {
 		"degraded_reasons": reasons,
 		"results":          results,
 	}
-	if response.MatchCount > len(response.Results) {
+	if enabled {
+		if preFilter.MatchCount > len(preFilter.Results) {
+			payload["truncated"] = true
+		}
+	} else if response.MatchCount > len(response.Results) {
 		payload["match_count"] = response.MatchCount
 		payload["truncated"] = true
 	}

@@ -3,53 +3,33 @@
   "status": "COMPLETED",
   "artifact_receipt": ".omp/artifacts/receipt_T3.json",
   "telemetry_ref": null,
-  "summary": "Wired log-vocabulary violation counting and serve startup binding; added exact scrape-delta coverage for paging, retrieval, capacity refusal, FIFO eviction, and invalid/valid log records. Required build, focused tests, and vet passed.",
+  "summary": "T3 (oauth-scopes r11): sessionRecord tokenExpiry+staticCredentialID set at all 3 writers (rehydration bind, bindingMatch renewal, issued create/update) via applyAuthBinding (OAuth: expiry+8h deadline+clear static; static-with-id: store id+bind-relative 8h; static-no-id/tokenless: preserve, CR24); CR20 gate both cross-kind directions + same-credential static rebind + guard-dropped presented bearer => 401 identityConflict with record unchanged (legacy pair-less static-static keeps 404); SessionAdmission static leg + tokenExpiry bound; authenticate tokenless static leg against per-request CredentialPair snapshot (InboundOptions.Credentials, loaded once in ServeHTTP, threaded authenticate->gate->writers->ctx static enrichment); sdkToClient reverse index in lockstep with sdkSessions writes/deletes incl. stale-entry deletion on rebind (setSDKSessionLocked/deleteSDKSessionLocked); InboundHandler.Resolve(ctx,sdkSessionID) branches (0) ctx-only / (1) reverse-then-identity-fallback record-first with expiry + binding-key defense, snapshot claims via principal from live record.",
   "error_code": null,
-  "files": [
-    "internal/observe/log.go",
-    "cmd/mcp-bridge/serve.go",
-    "internal/service/bounded_delivery_test.go"
-  ],
   "evidence": [
     {
-      "command": "go test ./internal/service -run '^TestPagingMetricsDeltas$' -count=1",
+      "command": "go test ./internal/service/ -run 'TestPrincipalResolver|TestInboundStaticBindingAndAdmission|TestInboundReverseIndexRehydration' -count=1",
       "phase": "RED",
       "exit_code": 1,
-      "output": "Expected compile-time RED: observe.BindLogOperationViolationCounter was not yet defined."
+      "output": "build failed: undefined service.CredentialPair, unknown field Credentials, inbound.Resolve undefined (expected RED before implementation)"
     },
     {
-      "command": "go test ./internal/service -run '^TestPagingMetricsDeltas$' -count=1",
-      "phase": "CHECK",
-      "exit_code": 1,
-      "output": "Initial assertion found the FIFO-triggering delivery also increments bridge_results_paged_total; expectation corrected to include both committed deltas."
-    },
-    {
-      "command": "go test ./internal/service -run '^TestPagingMetricsDeltas$' -count=1",
+      "command": "go test ./internal/service/ -run 'TestPrincipalResolver|TestInbound|TestSessionAdmission|TestAuthenticate' -count=1",
       "phase": "GREEN",
       "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 0.007s"
+      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 0.907s"
     },
     {
-      "command": "go build ./...",
+      "command": "go test ./internal/service/ -count=1",
+      "phase": "GREEN",
       "exit_code": 0,
-      "output": "no output"
-    },
-    {
-      "command": "go test ./internal/observe -run 'TestLog|TestPagingMetricsRegistered' -count=1",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/observe 0.017s"
-    },
-    {
-      "command": "go test ./internal/service -run 'TestPagingMetricsDeltas|TestPagingMetrics|TestPreviewBoundedAndMetadata|TestHandleOwnerEpochBinding|TestTerminalPreviewsBounded|TestLogLabelProducers' -count=1",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 0.036s"
-    },
-    {
-      "command": "go vet ./internal/observe ./internal/service ./cmd/mcp-bridge",
-      "exit_code": 0,
-      "output": "no output"
+      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 6.874s (full suite, no failures)"
     }
   ],
-  "decisions": [],
-  "unrun": []
+  "decisions": [
+    "[AUTO-DECISION]: Pair seam named CredentialPair{Hashes, CredentialIDs map[[32]byte]string} dialed via InboundOptions.Credentials func() CredentialPair; nil falls back to Tokens/tokenHashes with no ids so existing wiring compiles unchanged. T7 dials the single-load accessor.",
+    "[AUTO-DECISION]: authenticate signature gained the pair parameter (unexported, single caller).",
+    "[AUTO-DECISION]: Existing inboundOAuthTestMiddleware token exp moved far-future: harnesses pin the 8h authDeadline, now correctly preempted by real token expiry (AC12 covered by TestPrincipalResolver).",
+    "[AUTO-DECISION]: Static-static gate conflicts only when the bound record carries a credential id; pair-less legacy records keep the pre-existing 404 fingerprint-mismatch path (pinned by TestInboundRehydratedSessionRemainsBearerBound)."
+  ],
+  "notes": "Resolver expiry: zero authDeadline (pair-less legacy) never expires in Resolve; SessionAdmission keeps prior zero-deadline-expired semantics for OAuth. Stale reverse-entry deletion implemented in setSDKSessionLocked and exercised indirectly; direct stale-rebind wire leg not constructed (no public path rebinds same client to a new sdk id in one handler lifetime)."
 }
