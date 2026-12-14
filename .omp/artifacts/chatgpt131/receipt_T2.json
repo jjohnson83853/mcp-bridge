@@ -1,0 +1,24 @@
+{
+  "task_id": "T2",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T2.json",
+  "telemetry_ref": null,
+  "summary": "VERIFY-ONLY PASS: audience tolerance + missing-credential diagnostics confirmed at HEAD; all specified commands exit 0; zero edits.",
+  "error_code": null,
+  "mode": "VERIFY-ONLY",
+  "edits": [],
+  "commands": [
+    {"command": "go test ./internal/auth/ -run 'Audience|Middleware|Challenge|Credential' -count=1 -v", "exit_code": 0, "result": "PASS ok internal/auth 2.508s; log .omp/artifacts/T2_auth_verbose.log"},
+    {"command": "go test ./cmd/mcp-bridge/ -run 'Audience|MissingCredential|Challenge|Diagnostics' -count=1 -v", "exit_code": 0, "result": "PASS ok cmd/mcp-bridge 0.096s; log .omp/artifacts/T2_cmd_verbose.log"},
+    {"command": "go test ./internal/auth/ ./cmd/mcp-bridge/ -count=1", "exit_code": 0, "result": "ok internal/auth 3.267s; ok cmd/mcp-bridge 9.864s; log .omp/artifacts/T2_full.log"},
+    {"command": "SUPPL go test ./cmd/mcp-bridge/ -run 'TestServeOAuthMissingAuthorizationDiagnostic|TestServeOAuthDiagnosticRejections|TestServeOAuthDiagnosticAcceptedControl' -count=1 -v", "exit_code": 0, "result": "PASS ok 0.370s; log .omp/artifacts/T2_cmd_diag_verbose.log"}
+  ],
+  "witnesses": {
+    "a_permutations": "PASS cmd1 TestAudienceMatches: origin_token_vs_endpoint_target, endpoint_token_vs_origin_target, endpoint_token_vs_endpoint_target, exact_match, trailing_slash_in_token, trailing_slash_in_target, origin_token_and_endpoint_target_with_trailing_slashes, endpoint_token_and_origin_target_with_trailing_slashes",
+    "a_unrelated_401": "PASS cmd1 TestMiddlewareWrongAudience (401), TestAudienceMatches/unrelated_endpoint_audience_rejected+no_match+empty_audience; supplemental TestServeOAuthDiagnosticRejections/WrongVerifiedAudience: jwt_audience_invalid, 401, resource_metadata challenge",
+    "a_precedence": "PASS middleware.go order: jwt.Parse (signature+WithValidate expiry+WithIssuer) before audienceMatches before scopeSatisfied. Tests: TestMiddlewareInvalidSignature, TestMiddlewareWrongIssuer, TestMiddlewareExpiredToken, TestMiddlewareWrongAudience, TestMiddlewareMissingRequiredScope. No combined-fault test",
+    "b_one_record": "PASS TestServeOAuthMissingAuthorizationDiagnostic + TestServeOAuthDiagnosticRejections/MissingCredential: 401, WWW-Authenticate resource_metadata challenge, exactly 1 http_complete, diag_schema=oauth_diag_v1 failure_stage=outer_oauth failure_reason=credentials_missing credential_state=missing scope_state=not_evaluated challenge_kind=resource_metadata",
+    "b_no_leak_no_dup": "PASS TestServeOAuthMissingAuthorizationDiagnostic: no 'auth: missing Authorization header' duplicate unstructured log; record keys finite enums route=mcp (no raw path/query/host/UA/token/cookie); Rejections/MissingCredential canary check + TestServeOAuthDiagnosticAcceptedControl sentinel leak checks pass",
+    "b_challenge": "PASS TestMiddlewareMissingAuthHeader 401+resource_metadata; TestChallengeMetadataURL plain_url/trailing_slash/already_has_path"
+  }
+}

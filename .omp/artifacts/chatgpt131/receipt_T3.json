@@ -1,0 +1,22 @@
+{
+  "task_id": "T3",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T3.json",
+  "telemetry_ref": null,
+  "summary": "VERIFY-ONLY PASS: /mcp + /mcp/ direct authenticated handling (no redirect), POST /{$} root probe 401 challenge, catch-all / preserved; all specified commands exit 0 at HEAD 950157875bdad96e929a288b11938f333c989902; zero edits.",
+  "error_code": null,
+  "mode": "VERIFY-ONLY",
+  "edits": [],
+  "commands": [
+    {"command": "go test ./cmd/mcp-bridge/ -run 'Route|RootProbe|Normalization|Redirect' -count=1 -v", "exit_code": 0, "result": "PASS ok cmd/mcp-bridge 0.193s; matched TestServeOAuthRouteNormalizationAndRootProbe (/mcp,/mcp/,/) and TestRouteOutcomeByActualDispatch (Metadata,MetadataMCPPath,MetadataMCPPrefix,Livez,Unmatched)"},
+    {"command": "go test ./internal/auth/ -run 'Route|Probe' -count=1 -v", "exit_code": 0, "result": "PASS ok internal/auth 0.005s [no tests to run] (testing: warning: no tests to run); route witnesses live in cmd/mcp-bridge wire tests"},
+    {"command": "go test ./cmd/mcp-bridge/ ./internal/auth/ -count=1", "exit_code": 0, "result": "ok cmd/mcp-bridge 9.802s; ok internal/auth 3.640s"},
+    {"command": "SUPPL go test ./cmd/mcp-bridge/ -run 'TestServeOAuthRouteNormalizationAndRootProbe|TestServeOAuthWire|TestRouteOutcomeByActualDispatch' -count=1 -v", "exit_code": 0, "result": "PASS ok 0.644s; log .omp/artifacts/T3_explicit_wire.log"}
+  ],
+  "witnesses": {
+    "a_direct_no_redirect": "PASS TestServeOAuthRouteNormalizationAndRootProbe//mcp and //mcp/: ErrUseLastResponse client, requireChallenge=401+exact WWW-Authenticate, Location asserted empty (no 301/302/307/308, Authorization not stripped). serve.go:279-280 registers /mcp and /mcp/ explicitly to the same authMiddleware(inbound), so no ServeMux slash redirect",
+    "a_valid_on_mcp_slash": "PASS (composed): TestServeOAuthWire valid-token initialize on /mcp -> 200 jsonrpc result+Mcp-Session-Id through that same registered handler; unauthenticated /mcp/ reaches the same middleware (401 challenge above); middleware isBypassed (internal/auth/middleware.go:74-83) TrimSuffix('/') matches neither /mcp nor /mcp/ and no other path branch distinguishes them, so valid credentials on /mcp/ are admitted. No dedicated valid-/mcp/ wire subtest exists",
+    "b_root_probe": "PASS TestServeOAuthRouteNormalizationAndRootProbe//: POST / -> 401 WWW-Authenticate, Location empty, not 404/redirect, via serve.go:283 Handle(POST /{$}, authMiddleware(inbound)) exact pattern taking precedence over catch-all",
+    "c_catchall_no_collision": "PASS serve.go:284 Handle(/, inbound) preserved; TestRouteOutcomeByActualDispatch/Unmatched GET /definitely-not-a-route -> 404 route_outcome=inbound_direct failure_stage=route; MetadataMCPPrefix /mcp/.well-known/oauth-protected-resource -> 200 metadata (more-specific pattern wins over /mcp/ subtree, no collision); composite mux starts without panic in all wire tests"
+  }
+}

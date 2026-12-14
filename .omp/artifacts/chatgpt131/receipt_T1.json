@@ -1,0 +1,21 @@
+{
+  "task_id": "T1",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T1.json",
+  "telemetry_ref": null,
+  "summary": "VERIFY-ONLY PASS: RFC9728 metadata on 3 paths + path-aware advertisement confirmed at HEAD; all 3 commands exit 0; zero source edits.",
+  "error_code": null,
+  "mode": "VERIFY-ONLY",
+  "edits": [],
+  "commands": [
+    {"command": "go test ./internal/auth/ -run 'ProtectedResource|Metadata|PathBearing' -count=1 -v", "exit_code": 0, "result": "PASS ok internal/auth 0.008s", "tests": ["TestProtectedResourceHandlerGet", "TestProtectedResourceHandlerRejectsNonGetMethods", "TestProtectedResourceHandlerDynamicConfig", "TestProtectedResourceHandlerPathBearing", "TestChallengeMetadataURL"]},
+    {"command": "go test ./cmd/mcp-bridge/ -run 'ProtectedResource|Metadata' -count=1 -v", "exit_code": 0, "result": "PASS ok cmd/mcp-bridge 0.359s", "tests": ["TestServeHybridMetadataServerDefaults", "TestServeHybridMetadataExactToolExceptions", "TestServeHybridMetadataSourceRoundTrip", "TestServeHybridMetadataBuiltinAnnotations", "TestServeHybridMetadataReloadUpdatesGuidance", "TestProtectedResourceMetadataWire"]},
+    {"command": "go test ./internal/auth/ ./cmd/mcp-bridge/ -count=1", "exit_code": 0, "result": "ok internal/auth 4.010s; ok cmd/mcp-bridge 9.500s"}
+  ],
+  "witnesses": {
+    "a_200_json_unauthenticated_3paths": "PASS: TestProtectedResourceMetadataWire subtests for /.well-known/oauth-protected-resource, /.well-known/oauth-protected-resource/mcp, /mcp/.well-known/oauth-protected-resource (real unauthenticated GET, 200+application/json); also TestProtectedResourceHandlerPathBearing x3 paths all configs",
+    "b_path_aware_advertisement": "PASS: TestProtectedResourceHandlerPathBearing/origin_configured root=https://api.example.org /mcp-paths=https://api.example.org/mcp; /endpoint_configured (+trailing slash) all paths=https://api.example.org/mcp; TestProtectedResourceMetadataWire path-bearing MCP_RESOURCE_URL all 3 paths advertise configured URL",
+    "c_metadata_target_registered_yes": "PASS: TestProtectedResourceMetadataWire asserts diagnostics contain metadata_target_registered:yes after unauthenticated challenge; challenge URL via TestChallengeMetadataURL",
+    "dynamic_configured_url": "PASS: metadata.go builds payloads from cfg.MCPResourceURL (TrimRight /, HasSuffix /mcp); no bullprog/tool.bullprog hardcoded host in metadata.go/middleware.go/serve.go; canonical https://mcp.bullprog.com/mcp matched dynamically when configured"
+  }
+}

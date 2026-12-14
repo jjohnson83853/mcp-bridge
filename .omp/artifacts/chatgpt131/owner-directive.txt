@@ -1,0 +1,2 @@
+
+Owner directive (2026-12-14 chat): "lets complete 131 then 145". Bounded repair: reopen chatgpt-oauth-discovery T1-T4 to re-record completion evidence with current contract anchors (r3 evidence predates contractAnchor/executionInput fields; marker repair refused on anchor). Verification-only unless a selector fails.
