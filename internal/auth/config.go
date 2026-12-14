@@ -6,31 +6,34 @@ import "os"
 
 // Config holds the authentication settings resolved from the environment.
 type Config struct {
-	PocketIDIssuer   string
-	PocketIDJWKSURL  string
-	MCPResourceURL   string
-	MCPRequiredScope string
-	SystemScope      string
+	PocketIDIssuer      string
+	PocketIDJWKSURL     string
+	MCPResourceURL      string
+	MCPRequiredScope    string
+	SystemScope         string
+	PocketIDGroupsClaim string
 }
 
 // Default values applied when the corresponding environment variables are unset.
 const (
-	DefaultPocketIDIssuer   = "https://id.bullprog.com"
-	DefaultPocketIDJWKSURL  = "https://id.bullprog.com/.well-known/jwks.json"
-	DefaultMCPResourceURL   = "https://mcp.bullprog.com/mcp"
-	DefaultMCPRequiredScope = ""
-	DefaultSystemScope      = "mcp-system"
+	DefaultPocketIDIssuer      = "https://id.bullprog.com"
+	DefaultPocketIDJWKSURL     = "https://id.bullprog.com/.well-known/jwks.json"
+	DefaultMCPResourceURL      = "https://mcp.bullprog.com/mcp"
+	DefaultMCPRequiredScope    = ""
+	DefaultSystemScope         = "mcp-system"
+	DefaultPocketIDGroupsClaim = "groups"
 )
 
 // NewConfigFromEnv builds a Config from environment variables, falling back
 // to the package defaults for any variable that is unset or empty.
 func NewConfigFromEnv() Config {
 	return Config{
-		PocketIDIssuer:   envOr("POCKET_ID_ISSUER", DefaultPocketIDIssuer),
-		PocketIDJWKSURL:  envOr("POCKET_ID_JWKS_URL", DefaultPocketIDJWKSURL),
-		MCPResourceURL:   envOr("MCP_RESOURCE_URL", DefaultMCPResourceURL),
-		MCPRequiredScope: envOr("MCP_REQUIRED_SCOPE", DefaultMCPRequiredScope),
-		SystemScope:      envOr("MCP_SYSTEM_SCOPE", DefaultSystemScope),
+		PocketIDIssuer:      envOr("POCKET_ID_ISSUER", DefaultPocketIDIssuer),
+		PocketIDJWKSURL:     envOr("POCKET_ID_JWKS_URL", DefaultPocketIDJWKSURL),
+		MCPResourceURL:      envOr("MCP_RESOURCE_URL", DefaultMCPResourceURL),
+		MCPRequiredScope:    envOr("MCP_REQUIRED_SCOPE", DefaultMCPRequiredScope),
+		SystemScope:         envOr("MCP_SYSTEM_SCOPE", DefaultSystemScope),
+		PocketIDGroupsClaim: envOr("POCKET_ID_GROUPS_CLAIM", DefaultPocketIDGroupsClaim),
 	}
 }
 

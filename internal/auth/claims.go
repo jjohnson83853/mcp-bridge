@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/lestrrat-go/jwx/v2/jwt"
@@ -14,9 +15,19 @@ type Claims struct {
 	Issuer   string
 	Audience []string
 	Scopes   []string
+	Groups   []string
 	// ExpiresAt is the token exp claim, zero when absent.
 	ExpiresAt time.Time
 	RawToken  jwt.Token
+}
+
+// HasGroup reports whether name exactly matches a group in Groups. A nil
+// receiver, nil Groups, or empty name never matches.
+func (c *Claims) HasGroup(name string) bool {
+	if c == nil || name == "" {
+		return false
+	}
+	return slices.Contains(c.Groups, name)
 }
 
 // contextKey is an unexported type so only this package can set or read

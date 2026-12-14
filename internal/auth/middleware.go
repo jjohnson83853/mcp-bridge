@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 	"github.com/lestrrat-go/jwx/v2/jwa"
@@ -120,6 +121,57 @@ func parseScopes(tok jwt.Token) []string {
 		return parsed
 	case []string:
 		return scopes
+	default:
+		return nil
+	}
+}
+
+// parseGroups extracts the group list from the token's configured groups
+// claim. An empty claim name resolves to DefaultPocketIDGroupsClaim; the
+// scope claim names are never read as groups. Array elements are taken
+// verbatim (empty-string elements dropped, whitespace preserved) and any
+// non-string element rejects the whole claim. String values split on runs
+// of commas and/or whitespace. Absent, empty, or malformed values yield nil.
+func parseGroups(tok jwt.Token, claimName string) []string {
+	if claimName == "" {
+		claimName = DefaultPocketIDGroupsClaim
+	}
+	if claimName == "scope" || claimName == "scp" {
+		return nil
+	}
+	val, ok := tok.Get(claimName)
+	if !ok {
+		return nil
+	}
+	switch groups := val.(type) {
+	case string:
+		fields := strings.FieldsFunc(groups, func(r rune) bool {
+			return r == ',' || unicode.IsSpace(r)
+		})
+		if len(fields) == 0 {
+			return nil
+		}
+		return fields
+	case []string:
+		var parsed []string
+		for _, group := range groups {
+			if group != "" {
+				parsed = append(parsed, group)
+			}
+		}
+		return parsed
+	case []any:
+		var parsed []string
+		for _, item := range groups {
+			group, ok := item.(string)
+			if !ok {
+				return nil
+			}
+			if group != "" {
+				parsed = append(parsed, group)
+			}
+		}
+		return parsed
 	default:
 		return nil
 	}
@@ -451,6 +503,7 @@ func NewAuthMiddleware(cfg Config, keys KeySetProvider, opts ...Option) func(htt
 				Issuer:    tok.Issuer(),
 				Audience:  tok.Audience(),
 				Scopes:    scopes,
+				Groups:    parseGroups(tok, cfg.PocketIDGroupsClaim),
 				ExpiresAt: tok.Expiration(),
 				RawToken:  tok,
 			}

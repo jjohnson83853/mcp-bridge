@@ -1,6 +1,9 @@
 package auth
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 func TestNewConfigFromEnvDefaults(t *testing.T) {
 	t.Setenv("POCKET_ID_ISSUER", "")
@@ -59,6 +62,48 @@ func TestNewConfigFromEnvOverrides(t *testing.T) {
 	if config.SystemScope != "sys-scope" {
 		t.Errorf("SystemScope = %q, want %q", config.SystemScope, "sys-scope")
 	}
+}
+
+func TestNewConfigFromEnvGroupsClaim(t *testing.T) {
+	t.Run("unset", func(t *testing.T) {
+		orig, had := os.LookupEnv("POCKET_ID_GROUPS_CLAIM")
+		if err := os.Unsetenv("POCKET_ID_GROUPS_CLAIM"); err != nil {
+			t.Fatalf("unset env: %v", err)
+		}
+		t.Cleanup(func() {
+			if had {
+				_ = os.Setenv("POCKET_ID_GROUPS_CLAIM", orig)
+			} else {
+				_ = os.Unsetenv("POCKET_ID_GROUPS_CLAIM")
+			}
+		})
+
+		config := NewConfigFromEnv()
+		if config.PocketIDGroupsClaim != DefaultPocketIDGroupsClaim {
+			t.Errorf("PocketIDGroupsClaim = %q, want default %q", config.PocketIDGroupsClaim, DefaultPocketIDGroupsClaim)
+		}
+		if config.PocketIDGroupsClaim != "groups" {
+			t.Errorf("PocketIDGroupsClaim = %q, want %q", config.PocketIDGroupsClaim, "groups")
+		}
+	})
+
+	t.Run("empty", func(t *testing.T) {
+		t.Setenv("POCKET_ID_GROUPS_CLAIM", "")
+
+		config := NewConfigFromEnv()
+		if config.PocketIDGroupsClaim != DefaultPocketIDGroupsClaim {
+			t.Errorf("PocketIDGroupsClaim = %q, want default %q", config.PocketIDGroupsClaim, DefaultPocketIDGroupsClaim)
+		}
+	})
+
+	t.Run("custom", func(t *testing.T) {
+		t.Setenv("POCKET_ID_GROUPS_CLAIM", "tenant_groups")
+
+		config := NewConfigFromEnv()
+		if config.PocketIDGroupsClaim != "tenant_groups" {
+			t.Errorf("PocketIDGroupsClaim = %q, want %q", config.PocketIDGroupsClaim, "tenant_groups")
+		}
+	})
 }
 
 func TestNewConfigFromEnvPartialOverrides(t *testing.T) {

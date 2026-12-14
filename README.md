@@ -89,6 +89,9 @@ All OAuth 2.1 endpoints and validation settings are configurable via environment
 | `POCKET_ID_JWKS_URL` | `https://id.bullprog.com/.well-known/jwks.json` | Remote JSON Web Key Set endpoint. The bridge caches keys and auto-refreshes them in the background. |
 | `MCP_RESOURCE_URL` | `https://mcp.bullprog.com` | Canonical resource identifier for this bridge. The token's `aud` claim must equal or contain this URL (trailing slashes normalized). |
 | `MCP_REQUIRED_SCOPE` | `""` | Optional required scope (e.g. `mcp:connect`). When configured, tokens lacking this scope receive HTTP 403 Forbidden. |
+| `POCKET_ID_GROUPS_CLAIM` | `groups` | Claim read into `Claims.Groups` from the access token. Set only when Pocket ID emits the group claim under a non-default name; a custom name reads only that claim. |
+
+Absent or malformed groups fail closed for the #175 per-tool policy layer (never a wildcard or empty grant): such tokens authenticate as before, but `Claims.Groups` is nil, so group-dependent policy denies them. Pocket ID access-token emission of the groups claim must be verified at the IdP before any reliance on `Claims.Groups`; this bridge does not claim that live emission has been verified. If Pocket ID emits groups only in the ID token, an alternative transport is required and is deferred to #175 instead of relying on silently-empty `Groups`.
 
 ### Running with Pocket ID
 

@@ -58,6 +58,38 @@ func TestSubjectFromContextWithoutClaims(t *testing.T) {
 	}
 }
 
+func TestHasGroup(t *testing.T) {
+	var nilReceiver *Claims
+
+	cases := []struct {
+		name   string
+		claims *Claims
+		group  string
+		want   bool
+	}{
+		{"exact-hit", &Claims{Groups: []string{"ops", "dev"}}, "ops", true},
+		{"case-mismatch", &Claims{Groups: []string{"ops"}}, "OPS", false},
+		{"prefix", &Claims{Groups: []string{"ops"}}, "op", false},
+		{"star-absent", &Claims{Groups: []string{"ops"}}, "*", false},
+		{"star-literal", &Claims{Groups: []string{"*"}}, "*", true},
+		{"empty-name-populated", &Claims{Groups: []string{"ops"}}, "", false},
+		{"empty-name-empty-group", &Claims{Groups: []string{}}, "", false},
+		{"empty-name-hand-built-empty-string", &Claims{Groups: []string{""}}, "", false},
+		{"nil-groups-ops", &Claims{}, "ops", false},
+		{"nil-groups-empty", &Claims{}, "", false},
+		{"nil-receiver-ops", nilReceiver, "ops", false},
+		{"nil-receiver-empty", nilReceiver, "", false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.claims.HasGroup(tc.group); got != tc.want {
+				t.Errorf("HasGroup(%q) = %v, want %v", tc.group, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSubjectFromContextNilContext(t *testing.T) {
 	//nolint:staticcheck // nil context is exactly the nil-handling case under test.
 	var ctx context.Context

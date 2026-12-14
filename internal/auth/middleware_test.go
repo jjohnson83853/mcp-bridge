@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -286,6 +287,153 @@ func TestParseScopes(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestParseGroups(t *testing.T) {
+	cases := []struct {
+		name      string
+		claimName string
+		claims    map[string]any
+		want      []string
+	}{
+		{"AC1-array-any", "groups", map[string]any{"groups": []any{"ops", "dev"}}, []string{"ops", "dev"}},
+		{"AC1-array-string", "groups", map[string]any{"groups": []string{"ops"}}, []string{"ops"}},
+		{"AC1-array-verbatim-elements", "groups", map[string]any{"groups": []any{"a,b", " c d "}}, []string{"a,b", " c d "}},
+		{"AC1-array-mixed-empty", "groups", map[string]any{"groups": []any{"", "ops"}}, []string{"ops"}},
+		{"AC1-array-all-empty", "groups", map[string]any{"groups": []any{""}}, nil},
+		{"AC1-order-and-duplicates-preserved", "groups", map[string]any{"groups": []any{"b", "a", "b"}}, []string{"b", "a", "b"}},
+		{"AC2-string-space", "groups", map[string]any{"groups": "ops dev"}, []string{"ops", "dev"}},
+		{"AC2-string-comma", "groups", map[string]any{"groups": "ops,dev"}, []string{"ops", "dev"}},
+		{"AC2-string-mixed-separators", "groups", map[string]any{"groups": "ops, dev,,qa  sec"}, []string{"ops", "dev", "qa", "sec"}},
+		{"AC2-string-empty-fields-dropped", "groups", map[string]any{"groups": ",,ops,,dev,,"}, []string{"ops", "dev"}},
+		{"AC3-custom-present", "tenant_groups", map[string]any{"tenant_groups": []any{"ops"}}, []string{"ops"}},
+		{"AC3-custom-absent-no-fallback", "tenant_groups", map[string]any{"groups": []any{"ops"}}, nil},
+		{"AC3-both-present-custom-only", "tenant_groups", map[string]any{"tenant_groups": []any{"custom"}, "groups": []any{"default"}}, []string{"custom"}},
+		{"AC3-empty-name-default", "", map[string]any{"groups": []any{"ops"}}, []string{"ops"}},
+		{"AC3-scope-collision-nil", "scope", map[string]any{"scope": "ops dev"}, nil},
+		{"AC3-scp-collision-nil", "scp", map[string]any{"scp": []any{"ops"}}, nil},
+		{"AC4-absent-nil", "groups", nil, nil},
+		{"AC4-empty-string-nil", "groups", map[string]any{"groups": ""}, nil},
+		{"AC4-separators-only-nil", "groups", map[string]any{"groups": " , ,  "}, nil},
+		{"AC4-empty-array-nil", "groups", map[string]any{"groups": []any{}}, nil},
+		{"AC5-scalar-number-nil", "groups", map[string]any{"groups": 42}, nil},
+		{"AC5-bool-nil", "groups", map[string]any{"groups": true}, nil},
+		{"AC5-object-nil", "groups", map[string]any{"groups": map[string]any{"name": "ops"}}, nil},
+		{"AC5-mixed-array-reject-whole", "groups", map[string]any{"groups": []any{"ops", 42}}, nil},
+		{"AC5-nested-array-nil", "groups", map[string]any{"groups": []any{[]any{"ops"}}}, nil},
+		{"AC5-null-element-reject-whole", "groups", map[string]any{"groups": []any{"ops", nil}}, nil},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tok := mustBuildToken(t, func(b *jwt.Builder) {
+				for name, value := range tc.claims {
+					_ = b.Claim(name, value)
+				}
+			})
+
+			got := parseGroups(tok, tc.claimName)
+
+			if tc.want == nil {
+				if got != nil {
+					t.Errorf("parseGroups() = %v, want nil", got)
+				}
+				if (&Claims{Groups: got}).HasGroup("ops") {
+					t.Errorf("HasGroup(ops) on nil groups = true, want false")
+				}
+				return
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("parseGroups() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestMiddlewarePopulatesGroups(t *testing.T) {
+	// The harness does not expose the emitted observe decision here, so
+	// handler-reached + Groups assertions are the oracle for malformed rows
+	// (decision neutrality limit recorded per spec).
+
+	run := func(t *testing.T, cfg Config, useCustom bool, extra map[string]any, want []string) {
+		t.Helper()
+		var mw func(http.Handler) http.Handler
+		var keys *rsaKeyPair
+		if useCustom {
+			mw, keys = newAuthTestCfg(t, cfg)
+		} else {
+			mw, keys = newAuthTest(t)
+		}
+
+		called := false
+		var gotClaims *Claims
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			called = true
+			gotClaims = ClaimsFromContext(r.Context())
+			w.WriteHeader(http.StatusOK)
+		})
+
+		tok := mustBuildToken(t, func(b *jwt.Builder) {
+			_ = b.Subject("user-123")
+			_ = b.Issuer(testConfig.PocketIDIssuer)
+			_ = b.Audience([]string{testConfig.MCPResourceURL})
+			_ = b.IssuedAt(time.Now())
+			_ = b.Expiration(time.Now().Add(time.Hour))
+			_ = b.Claim("scope", fmt.Sprintf("openid %s", testConfig.MCPRequiredScope))
+			for name, value := range extra {
+				_ = b.Claim(name, value)
+			}
+		})
+		token := mustSignToken(t, keys.priv, tok)
+
+		rec := requestWithAuth(t, mw, next, "Bearer "+token)
+
+		if !called {
+			t.Fatalf("next not called, status = %d, want handler reached", rec.Code)
+		}
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		if gotClaims == nil {
+			t.Fatal("expected claims in context, got nil")
+		}
+		if want == nil {
+			if gotClaims.Groups != nil {
+				t.Errorf("Groups = %v, want nil", gotClaims.Groups)
+			}
+			return
+		}
+		if !slices.Equal(gotClaims.Groups, want) {
+			t.Errorf("Groups = %v, want %v", gotClaims.Groups, want)
+		}
+	}
+
+	t.Run("well-formed", func(t *testing.T) {
+		run(t, testConfig, false, map[string]any{"groups": []any{"", "ops", "dev"}}, []string{"ops", "dev"})
+	})
+
+	t.Run("absent", func(t *testing.T) {
+		run(t, testConfig, false, nil, nil)
+	})
+
+	t.Run("custom-config", func(t *testing.T) {
+		cfg := testConfig
+		cfg.PocketIDGroupsClaim = "tenant_groups"
+		run(t, cfg, true, map[string]any{
+			"tenant_groups": []any{"ops"},
+			"groups":        []any{"dev"},
+		}, []string{"ops"})
+	})
+
+	t.Run("malformed-scalar-handler-reached", func(t *testing.T) {
+		run(t, testConfig, false, map[string]any{"groups": 42}, nil)
+	})
+
+	t.Run("malformed-mixed-array-handler-reached", func(t *testing.T) {
+		run(t, testConfig, false, map[string]any{"groups": []any{"ops", 42}}, nil)
+		// run() already asserts Groups == nil; HasGroup(ops) on a nil-Groups
+		// claim is pinned by TestParseGroups/AC5-mixed-array-reject-whole.
+	})
 }
 
 func TestMiddlewareBypassedPaths(t *testing.T) {
