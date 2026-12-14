@@ -1,0 +1,20 @@
+{
+ "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+ "schemaVersion": 1,
+ "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+ "feature": "oauth-session-diagnostics",
+ "revision": "r1",
+ "requests": [
+  {
+   "name": "OAuth145T2",
+   "taskId": "T2",
+   "agent": "telemetry-scout",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     ".omp/artifacts/oauth145/spec-r1.md"
+    ]
+   }
+  }
+ ]
+}

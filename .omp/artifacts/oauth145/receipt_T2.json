@@ -1,0 +1,32 @@
+{
+ "task_id": "T2",
+ "status": "PARTIAL",
+ "artifact_receipt": ".omp/artifacts/oauth145/receipt_T2.json",
+ "telemetry_ref": null,
+ "summary": "PARTIAL: >=1 oauth_diag_v1 record proven in deployed Loki (2026-12-14T19:19:14.893Z, stream service_name=vector-logs, container_name=mcp-bridge) with surviving typed fields (challenge_target=none, correlation_state present, binding_relation=not_evaluated, challenge_kind=none). Full AC-D8 audit (counts per failure_reason, diag_schema/route/metadata_target_registered field-parse, ingestion-health monitor) BLOCKED: Grafana MCP backend_unavailable (retryable:false) on all calls after first queries; retry at 19:22-19:23Z also backend_unavailable. No writes/traffic performed.",
+ "error_code": "E_EXTERNAL_GRAFANA_UNAVAILABLE",
+ "mode": "READ-ONLY-LIVE-VERIFY",
+ "edits": [],
+ "commands": [
+  {
+   "command": "Loki {service_name=\"vector-logs\"} |= \"oauth_diag_v1\" 7d limit=20",
+   "exit_code": 0,
+   "result": "request-level PASS (>=1 record, field survival partial)",
+   "tests": []
+  },
+  {
+   "command": "Loki count_over_time by failure_reason 7d",
+   "exit_code": 1,
+   "result": "backend_unavailable timeout",
+   "tests": []
+  },
+  {
+   "command": "retry list_datasources + query_loki_logs 24h limit=10 at 19:22Z",
+   "exit_code": 1,
+   "result": "backend_unavailable retryable:false",
+   "tests": []
+  }
+ ],
+ "verdict": "PARTIAL",
+ "blocker": "Grafana MCP backend outage; full AC-D8 field/count audit pending telemetry recovery. #62 should NOT be claimed fully verified."
+}

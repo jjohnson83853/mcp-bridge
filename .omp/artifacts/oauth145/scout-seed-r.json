@@ -1,0 +1,32 @@
+{
+ "intent": "OAuth145 T2 retry narrow Loki verify (#62)",
+ "instructions": "OAuth-session-diagnostics #62 RETRY (narrow): previous run hit Grafana backend_unavailable after finding 1 oauth_diag_v1 record at 2026-12-14T19:19Z. Keep queries CHEAP: 24h window only, limit<=10, NO count_over_time/stats/label-value enumerations.\n1. {service_name=\"vector-logs\"} |= \"oauth_diag_v1\" last 24h limit 10 backward. For each record report present keys among: diag_schema, failure_reason, failure_stage, route, path_class, metadata_target_registered, challenge_target, credential_state, correlation_state, request_id, status/http_status. Values for enum fields only; never print tokens/headers/bodies.\n2. If that times out/errors, try 1h window. If backend_unavailable again on 2 consecutive cheap queries, stop and return BLOCKED with exact error text.\n3. Ingestion-health: report only if directly visible; else UNKNOWN.\nReturn verdict PASS|PARTIAL|BLOCKED + timestamps + per-record field-presence. No writes/traffic.",
+ "workflowDispatch": {
+  "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "oauth-session-diagnostics",
+  "revision": "r1",
+  "requests": [
+   {
+    "name": "OAuth145T2r",
+    "taskId": "T2",
+    "agent": "telemetry-scout",
+    "effects": {
+     "kind": "read",
+     "paths": [
+      ".omp/artifacts/oauth145/spec-r1.md"
+     ]
+    }
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "name": "OAuth145T2r",
+   "agent": "telemetry-scout",
+   "task": "OAuth-session-diagnostics #62 RETRY (narrow): previous run hit Grafana backend_unavailable after finding 1 oauth_diag_v1 record at 2026-12-14T19:19Z. Keep queries CHEAP: 24h window only, limit<=10, NO count_over_time/stats/label-value enumerations.\n1. {service_name=\"vector-logs\"} |= \"oauth_diag_v1\" last 24h limit 10 backward. For each record report present keys among: diag_schema, failure_reason, failure_stage, route, path_class, metadata_target_registered, challenge_target, credential_state, correlation_state, request_id, status/http_status. Values for enum fields only; never print tokens/headers/bodies.\n2. If that times out/errors, try 1h window. If backend_unavailable again on 2 consecutive cheap queries, stop and return BLOCKED with exact error text.\n3. Ingestion-health: report only if directly visible; else UNKNOWN.\nReturn verdict PASS|PARTIAL|BLOCKED + timestamps + per-record field-presence. No writes/traffic.",
+   "solutionSpace": "live read-only Loki verification retry; report blocker if outage persists"
+  }
+ ]
+}

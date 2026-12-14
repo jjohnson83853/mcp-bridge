@@ -1,0 +1,20 @@
+{
+ "legacy": true,
+ "checkpoint": "reviews.tasks",
+ "revision": "r1",
+ "candidateId": "oauth-session-diagnostics-r1-tasks",
+ "reason": "Owner directive 2026-12-14 'lets complete 131 then 145'; residual spec transcribes approved parent r6 sections only, no new design. Owner accepts proceeding without independent review of this transcription.",
+ "receipt": {
+  "sourceId": "src-user",
+  "recordedAt": "2026-12-14T19:20:00Z",
+  "response": {
+   "origin": "user",
+   "explicit": true,
+   "timedOut": false,
+   "automatic": false,
+   "packetDigest": "0df8cf13f155b9e1d0ed80db1c21da96f2131bfc8eb83b5839a1e70e36881cfa",
+   "selectedBranchId": "approved-oauth-session-diagnostics"
+  }
+ },
+ "recordedAt": "2026-12-14T19:26:00Z"
+}

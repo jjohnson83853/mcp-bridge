@@ -1,0 +1,33 @@
+{
+ "schemaVersion": 1,
+ "expectedStateSha256": "ac5929adb003df9aa8714fbc324b7be8490a97915ff982d18bdbe8e0851f484c",
+ "sourceId": "src-owner-oauth145-amend",
+ "locator": ".omp/artifacts/oauth145/owner-directive.txt",
+ "artifact": {
+  "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth145/owner-directive.txt",
+  "sha256": "6d461430e6d999db056da14aa2ff216af4b52dc5e5200f58c3db633a342e477c"
+ },
+ "recordedAt": "2026-12-14T19:35:00Z",
+ "reason": "Append T2 telemetry-scout research task: operator is not a read-only candidate (E_READONLY_NOT_EXEMPT); telemetry-scout holds Grafana/Loki query tools and is read-only. Same AC-1 live Loki verification for #62.",
+ "explicit": true,
+ "timedOut": false,
+ "automatic": false,
+ "tasks": [
+  {
+   "id": "T2",
+   "stage": "research",
+   "agentRoles": [
+    "telemetry-scout"
+   ],
+   "effects": {
+    "kind": "read",
+    "paths": [
+     ".omp/artifacts/oauth145/spec-r1.md"
+    ]
+   },
+   "acceptanceIds": [
+    "AC-1"
+   ]
+  }
+ ]
+}

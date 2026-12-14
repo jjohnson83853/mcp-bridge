@@ -1,0 +1,2 @@
+
+Owner directive (2026-12-14 chat): "lets complete 131 then 145". Bounded: install schema-2 state for oauth-session-diagnostics residual ticket #62 only (live Loki diagnostics verification via operator). Tickets #58-#61 already closed; no spec/code changes.

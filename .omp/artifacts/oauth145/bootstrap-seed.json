@@ -1,0 +1,224 @@
+{
+ "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/oauth-session-diagnostics/execution-state.json",
+ "markerPath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/oauth-session-diagnostics/gate-marker.md",
+ "state": {
+  "schemaVersion": 2,
+  "feature": "oauth-session-diagnostics",
+  "revision": "r1",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "spec": {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth145/spec-r1.md",
+   "sha256": "bca24d47adc2033a28e5fa741697754b58d30093fb1002135279fe796141d9a3",
+   "sectionBindings": {
+    "requirements": {
+     "revision": "r1",
+     "sha256": "befe5f35679ecb04e500169655a734a3a44a009ed36dc9a58e362c280a39c20f"
+    },
+    "design": {
+     "revision": "r1",
+     "sha256": "98bf05bbbeae580ae58a202413ea42a466c22f1eaea6ade4e72a99541b09a195"
+    },
+    "tasks": {
+     "revision": "r1",
+     "sha256": "beb3883aa527c3420443457d1094c2eb49101ade3c7e33413b4fc8c41970cdcc"
+    },
+    "envelope": {
+     "revision": "r1",
+     "sha256": "e1caeb4f390404e0076c755af57a30864bfbdc2ac7d5ce5800408d027f71aae6"
+    }
+   }
+  },
+  "packet": {
+   "digest": "0df8cf13f155b9e1d0ed80db1c21da96f2131bfc8eb83b5839a1e70e36881cfa",
+   "branches": [
+    {
+     "id": "approved-oauth-session-diagnostics",
+     "answerIds": [],
+     "taskIds": [
+      "T1"
+     ],
+     "envelopeId": "env-1",
+     "sectionBindings": {
+      "requirements": {
+       "revision": "r1",
+       "sha256": "befe5f35679ecb04e500169655a734a3a44a009ed36dc9a58e362c280a39c20f"
+      },
+      "design": {
+       "revision": "r1",
+       "sha256": "98bf05bbbeae580ae58a202413ea42a466c22f1eaea6ade4e72a99541b09a195"
+      },
+      "tasks": {
+       "revision": "r1",
+       "sha256": "beb3883aa527c3420443457d1094c2eb49101ade3c7e33413b4fc8c41970cdcc"
+      },
+      "envelope": {
+       "revision": "r1",
+       "sha256": "e1caeb4f390404e0076c755af57a30864bfbdc2ac7d5ce5800408d027f71aae6"
+      }
+     }
+    }
+   ],
+   "selectedBranchId": "approved-oauth-session-diagnostics"
+  },
+  "requirements": [
+   {
+    "id": "R-D7",
+    "summary": "Prove required-field preservation across actual deployed stdout capture, collector/normalizer and queried Loki (parent spec line 30)"
+   }
+  ],
+  "authorization": {
+   "mode": "bounded",
+   "id": "auth-1",
+   "packetDigest": "0df8cf13f155b9e1d0ed80db1c21da96f2131bfc8eb83b5839a1e70e36881cfa",
+   "selectedBranchId": "approved-oauth-session-diagnostics",
+   "receipt": {
+    "sourceId": "src-user",
+    "recordedAt": "2026-12-14T19:20:00Z",
+    "response": {
+     "origin": "user",
+     "explicit": true,
+     "timedOut": false,
+     "automatic": false,
+     "packetDigest": "0df8cf13f155b9e1d0ed80db1c21da96f2131bfc8eb83b5839a1e70e36881cfa",
+     "selectedBranchId": "approved-oauth-session-diagnostics"
+    }
+   }
+  },
+  "reviews": {
+   "specification": {
+    "verdict": "waived",
+    "reason": "Residual verification-only transcription of parent spec r6 (approved; #58-#61 closed). Owner directive 2026-12-14: lets complete 131 then 145. No new design decisions.",
+    "receipt": {
+     "sourceId": "src-user",
+     "recordedAt": "2026-12-14T19:20:00Z",
+     "response": {
+      "origin": "user",
+      "explicit": true,
+      "timedOut": false,
+      "automatic": false,
+      "packetDigest": "0df8cf13f155b9e1d0ed80db1c21da96f2131bfc8eb83b5839a1e70e36881cfa",
+      "selectedBranchId": "approved-oauth-session-diagnostics"
+     }
+    }
+   },
+   "tasks": {
+    "verdict": "waived",
+    "reason": "Residual verification-only transcription of parent spec r6 (approved; #58-#61 closed). Owner directive 2026-12-14: lets complete 131 then 145. No new design decisions.",
+    "receipt": {
+     "sourceId": "src-user",
+     "recordedAt": "2026-12-14T19:20:00Z",
+     "response": {
+      "origin": "user",
+      "explicit": true,
+      "timedOut": false,
+      "automatic": false,
+      "packetDigest": "0df8cf13f155b9e1d0ed80db1c21da96f2131bfc8eb83b5839a1e70e36881cfa",
+      "selectedBranchId": "approved-oauth-session-diagnostics"
+     }
+    }
+   }
+  },
+  "sources": [
+   {
+    "id": "src-user",
+    "kind": "user-message",
+    "artifact": {
+     "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth145/owner-directive.txt",
+     "sha256": "6d461430e6d999db056da14aa2ff216af4b52dc5e5200f58c3db633a342e477c"
+    },
+    "locator": "user chat 2026-12-14: lets complete 131 then 145",
+    "recordedAt": "2026-12-14T19:20:00Z"
+   }
+  ],
+  "decisions": [],
+  "envelope": {
+   "id": "env-1",
+   "root": "/home/opencode/projects/default/mcp-bridge",
+   "allowedTaskIds": [
+    "T1"
+   ],
+   "readPaths": [
+    ".omp/artifacts/oauth145/spec-r1.md",
+    ".scratch/oauth-session-diagnostics",
+    ".omp/artifacts/oauth145"
+   ],
+   "writePaths": [
+    ".omp/artifacts/oauth145/receipt_T1.json"
+   ],
+   "allowedEffects": [
+    "read"
+   ],
+   "forbiddenEffects": [
+    "write",
+    "network",
+    "publish",
+    "deploy",
+    "infrastructure",
+    "credentials"
+   ],
+   "decisionPolicy": {
+    "technicalDecisionIds": [],
+    "ownerCategories": []
+   },
+   "retryPolicy": {
+    "maxAttempts": 1,
+    "resetOn": [
+     "owner-signal",
+     "material-evidence"
+    ]
+   }
+  },
+  "tasks": [
+   {
+    "id": "T1",
+    "stage": "research",
+    "status": "pending",
+    "blockedBy": [],
+    "requires": [],
+    "effects": {
+     "kind": "read",
+     "paths": [
+      ".omp/artifacts/oauth145/spec-r1.md",
+      ".omp/artifacts/oauth145/receipt_T1.json"
+     ]
+    },
+    "acceptanceIds": [
+     "AC-1"
+    ],
+    "evidenceIds": [],
+    "agentRoles": [
+     "operator"
+    ]
+   }
+  ],
+  "capabilities": [],
+  "acceptance": [
+   {
+    "id": "AC-1",
+    "requirementIds": [
+     "R-D7"
+    ],
+    "ownerTaskIds": [
+     "T1"
+    ],
+    "method": "external",
+    "requiredEvidenceKinds": [
+     "external"
+    ]
+   }
+  ],
+  "evidence": [],
+  "blockers": [],
+  "gate": {
+   "markerPath": ".omp/plans/oauth-session-diagnostics/gate-marker.md",
+   "activationEvidenceIds": []
+  },
+  "suspension": null,
+  "actors": {
+   "plannerId": "planner",
+   "implementerIds": [
+    "engineer"
+   ]
+  }
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "intent": "OAuth145 T2 live Loki diagnostics verify (#62)",
+ "instructions": "OAuth-session-diagnostics #62 live verification (AC-D8/R-D7, T-D5): prove or refute that bridge oauth diagnostic records survive deployed stdout capture -> collector/normalizer -> queried Loki. READ-ONLY via your Grafana/Loki tools.\n1. Discover datasources/labels for mcp-bridge logs. Query last 7d (bounded limit): records with oauth_diag_v1 / http_complete / failure_reason. Report counts per failure_reason (credentials_missing, jwt_*, session_*) + exact stream/labels matched + query used.\n2. Field survival on 2-3 real records (typed enums only; NEVER print tokens/cookies/authorization headers/raw bodies): diag_schema, failure_reason, failure_stage, route/path_class, metadata_target_registered, challenge_target, credential_state, correlation_state/request_id, status. Note flattening/renaming/loss vs typed schema.\n3. Ingestion-health: any visible monitor/runbook signal for collector failure discoverable via your tools? Report or UNKNOWN.\n4. Container/process state is out of your tool reach unless visible via Loki metadata \u2014 say UNKNOWN rather than guessing.\nReturn structured verdict PASS|PARTIAL|BLOCKED + queries/counts/timestamps/field-presence table. No writes, no config changes, no traffic generation.",
+ "workflowDispatch": {
+  "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "oauth-session-diagnostics",
+  "revision": "r1",
+  "requests": [
+   {
+    "name": "OAuth145T2",
+    "taskId": "T2",
+    "agent": "telemetry-scout",
+    "effects": {
+     "kind": "read",
+     "paths": [
+      ".omp/artifacts/oauth145/spec-r1.md"
+     ]
+    }
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "name": "OAuth145T2",
+   "agent": "telemetry-scout",
+   "task": "OAuth-session-diagnostics #62 live verification (AC-D8/R-D7, T-D5): prove or refute that bridge oauth diagnostic records survive deployed stdout capture -> collector/normalizer -> queried Loki. READ-ONLY via your Grafana/Loki tools.\n1. Discover datasources/labels for mcp-bridge logs. Query last 7d (bounded limit): records with oauth_diag_v1 / http_complete / failure_reason. Report counts per failure_reason (credentials_missing, jwt_*, session_*) + exact stream/labels matched + query used.\n2. Field survival on 2-3 real records (typed enums only; NEVER print tokens/cookies/authorization headers/raw bodies): diag_schema, failure_reason, failure_stage, route/path_class, metadata_target_registered, challenge_target, credential_state, correlation_state/request_id, status. Note flattening/renaming/loss vs typed schema.\n3. Ingestion-health: any visible monitor/runbook signal for collector failure discoverable via your tools? Report or UNKNOWN.\n4. Container/process state is out of your tool reach unless visible via Loki metadata \u2014 say UNKNOWN rather than guessing.\nReturn structured verdict PASS|PARTIAL|BLOCKED + queries/counts/timestamps/field-presence table. No writes, no config changes, no traffic generation.",
+   "solutionSpace": "live read-only Loki verification; report blocker if pipeline absent"
+  }
+ ]
+}
