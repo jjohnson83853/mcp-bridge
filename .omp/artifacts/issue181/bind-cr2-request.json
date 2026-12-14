@@ -1,0 +1,108 @@
+{
+  "binding": {
+    "candidateId": "oauth-groups-claim-repair1",
+    "reviewerId": "code-reviewer-gh181-r2",
+    "authorIds": [
+      "planner"
+    ],
+    "verdict": "APPROVE",
+    "findings": [
+      {
+        "id": "CR2-F1",
+        "class": "stale-citation",
+        "severity": "LOW",
+        "confidence": "HIGH",
+        "anchor": ".omp/artifacts/oauth-groups-claim-repair1-spec-r2.md:25,:111 vs internal/auth/middleware_test.go:19-24",
+        "summary": "testConfig literal is :20-24 (not zero-value), helpers mustSignToken :27-35/mustBuildToken :39-47. Non-blocking spec-text anchor.",
+        "fix": "cite :19-24 and :26-47"
+      },
+      {
+        "id": "CR2-F2",
+        "class": "spec-completeness",
+        "severity": "LOW",
+        "confidence": "HIGH",
+        "anchor": "spec-r2.md:46 (f) vs internal/auth/middleware_test.go:3-17",
+        "summary": "slices.Equal rows need stdlib slices import pinned in middleware_test instruction (f). Engineer note: add import during T1.",
+        "fix": "pin slices import in (f)"
+      },
+      {
+        "id": "CR2-F3",
+        "class": "coverage-ambiguity",
+        "severity": "LOW",
+        "confidence": "MEDIUM",
+        "anchor": "spec-r2.md:44,92",
+        "summary": "Claims{Groups:nil}.HasGroup rows not unambiguously pinned (nil-receiver covers nil *Claims only). Engineer note: add explicit rows.",
+        "fix": "explicit nil-Groups HasGroup rows"
+      }
+    ],
+    "format": "installed",
+    "source": {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue181/observation-cr2-packet.json",
+      "sha256": "69885fdf0e926d7692f3a051b45582e3fd22de229b3002ba1a270bf00834c55f"
+    },
+    "inputs": [
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth-groups-claim-repair1-spec-r2.md",
+        "sha256": "32c4475af3f8a615ca62c9a14b45a6e20b24dcd647f522eed8b66f582f2fcd53"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue181/review-scope-repair1.json",
+        "sha256": "6e3d4edd0d1bf45a19c19d67587ea1863aead720dc437c6a6f524f6ec76aa272"
+      }
+    ],
+    "dispatches": [
+      {
+        "name": "ReviewOAuthGroupsClaimR2",
+        "agent": "code-reviewer",
+        "reviewerId": "code-reviewer-gh181-r2",
+        "targetCandidateId": "oauth-groups-claim-repair1",
+        "targetRevision": "r2",
+        "taskSha256": "448431a632e3e86855ddcb171fe6c39d7224a35131b77025bd17e575cf7e4ffa",
+        "instructionsSha256": "2bf4e078713ac25c5f7dc79b0d2c2484572d7f4009da56b975a606220a98dd1f",
+        "readSet": {
+          "paths": [
+            "README.md",
+            "internal/auth/claims.go",
+            "internal/auth/claims_test.go",
+            "internal/auth/config.go",
+            "internal/auth/config_test.go",
+            "internal/auth/middleware.go",
+            "internal/auth/middleware_test.go",
+            "internal/auth/policy.go"
+          ]
+        }
+      },
+      {
+        "name": "CriticOAuthGroupsClaimR2",
+        "agent": "critic",
+        "reviewerId": "critic-gh181-r2",
+        "targetCandidateId": "oauth-groups-claim-repair1",
+        "targetRevision": "r2",
+        "taskSha256": "6609de5ea8b56a4ab8575145b9bf6570f43793e3961baeed10afdc879814f794",
+        "instructionsSha256": "9ca31566ad0504349c5f7ce20b7423f9ad14d6a667864717d83fde72d43c021d",
+        "readSet": {
+          "paths": [
+            "README.md",
+            "internal/auth/claims.go",
+            "internal/auth/claims_test.go",
+            "internal/auth/config.go",
+            "internal/auth/config_test.go",
+            "internal/auth/middleware.go",
+            "internal/auth/middleware_test.go",
+            "internal/auth/policy.go"
+          ]
+        }
+      }
+    ],
+    "recordedAt": "2026-12-14T14:18:54Z"
+  },
+  "runBinding": {
+    "agent": "code-reviewer",
+    "candidateId": "oauth-groups-claim-repair1",
+    "revision": "r2",
+    "reviewerId": "code-reviewer-gh181-r2",
+    "invocationId": "d439bda1-0a35-4c24-97be-7c1c4e344568",
+    "fingerprint": "a606ce275e14872f78fbbc75d601e59a8b9aa694ff029143f41c6e6b59cd8e19"
+  },
+  "status": "succeeded"
+}

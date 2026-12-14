@@ -1,0 +1,13 @@
+{
+  "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue181/owner-authorization.txt",
+    "sha256": "2caab15551078a63b9f8c56b56aa99d0a35f31e1ef456c0426804931a3c38b8a"
+  },
+  "branchId": "oauth-groups-claim-r0",
+  "locator": ".omp/artifacts/issue181/owner-authorization.txt",
+  "recordedAt": "2026-12-14T14:12:15Z",
+  "sourceId": "owner-authorization-gh181",
+  "taskIds": [
+    "T1"
+  ]
+}

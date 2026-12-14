@@ -1,0 +1,65 @@
+{
+  "role": "critic",
+  "reviewerId": "critic-gh181-r3",
+  "candidateId": "oauth-groups-claim-repair2",
+  "revision": "r3",
+  "invocationId": "96c4ae90-154f-4b04-b714-1a8e0de77812",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth-groups-claim-repair2-spec-r3.md",
+      "sha256": "2d18e004051c86469a34dbf43bff1007e4a13184b478ea0e1241b708f3a1a0e7"
+    },
+    {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue181/review-scope-repair2.json",
+      "sha256": "18159cd95bb695f28ce5706edbbc99591f8f6e5e948a51c341c7473e5307b441"
+    }
+  ],
+  "dispatches": [
+    {
+      "name": "ReviewOAuthGroupsClaimR3",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-gh181-r3",
+      "targetCandidateId": "oauth-groups-claim-repair2",
+      "targetRevision": "r3",
+      "taskSha256": "a698904991df192a4fbc96a8c55f02c1d05399f6c859e61bdd3b8b61558d93a4",
+      "instructionsSha256": "3c60a4c0a01cf2dfe23b2df7c3e9610c9a57bf26ca372e83bf4e835c53d5b197",
+      "readSet": {
+        "paths": [
+          "README.md",
+          "internal/auth/claims.go",
+          "internal/auth/claims_test.go",
+          "internal/auth/config.go",
+          "internal/auth/config_test.go",
+          "internal/auth/middleware.go",
+          "internal/auth/middleware_test.go",
+          "internal/auth/policy.go"
+        ]
+      }
+    },
+    {
+      "name": "CriticOAuthGroupsClaimR3",
+      "agent": "critic",
+      "reviewerId": "critic-gh181-r3",
+      "targetCandidateId": "oauth-groups-claim-repair2",
+      "targetRevision": "r3",
+      "taskSha256": "f191093d80c65e7147a612b3967555d5bf895e04f0e0b637e932a4aff317adfe",
+      "instructionsSha256": "eac056439554cc7f097b423ec686abb56598e2796cf777bc90cad294c3b92492",
+      "readSet": {
+        "paths": [
+          "README.md",
+          "internal/auth/claims.go",
+          "internal/auth/claims_test.go",
+          "internal/auth/config.go",
+          "internal/auth/config_test.go",
+          "internal/auth/middleware.go",
+          "internal/auth/middleware_test.go",
+          "internal/auth/policy.go"
+        ]
+      }
+    }
+  ],
+  "output": "### Verdict\nPASS\n\nSpec ID: oauth-groups-claim-repair2\nRevision: r3\nFindings by ID: C1 (closed); no unresolved blocking findings\n\nReferences: **spec** = `.omp/artifacts/oauth-groups-claim-repair2-spec-r3.md`.\n\n**Verified repair closures**\n- **C1 / CT2-F1 closed:** R1, AD3 and AC1 consistently drop only empty-string array elements, preserving order and duplicates (spec:5,27,89). Explicit fixtures require `[\"\",\"ops\"] → [\"ops\"]` and `[\"\"] → nil`, with strict nil assertions (spec:46). The contradictory exact-input-array requirement is removed.\n- **CT2-F2 / CR2-F1 closed:** corrected fixture/helper anchors match `internal/auth/middleware_test.go:19-47` (spec:25,46,111).\n- **CR2-F2 closed:** the missing standard-library `slices` import is explicitly permitted (spec:46).\n- **CR2-F3 closed:** nil-Groups membership tests explicitly cover `\"ops\"` and `\"\"` (spec:44,92,94).\n\n**Residual LOW dispositions**\n- **Whitespace-array advice should not be applied.** AD3 explicitly preserves whitespace inside array elements (spec:27); therefore `[\" \"] → [\" \"]`, not nil. The instruction to trim/drop in `.omp/artifacts/issue181/planning-gate-ledger.md:16` conflicts with the candidate. Correct that advisory disposition; do not change implementation semantics without planner revision and affected approval. Representation asymmetry alone is not a correctness defect.\n- **Empty-field fixture precision remains advisory:** spec:26,46,90 already determine the result. `\",,ops,,dev,,\" → [\"ops\",\"dev\"]` is a valid concrete fixture, not an acceptance change.\n\n**Coverage and limits**\nReviewed changed requirements, design, tasks, status, acceptance and evidence against the bound repair packet and prior Critic findings. Independently inspected parser/admission boundaries, configuration, claim context, session passthrough and principal conversion. Mixed arrays reject wholly; custom claims never fall back; nil and exact-membership contracts remain coherent. R1–R8 map to AC1–AC8 and T1, with deterministic RED/GREEN and middleware oracles.\n\nReopened unchanged §7/§8 to check admission-neutrality and rollback invariants: observability exceptions state reasons/consequences and AC5/AC7 ties; rollback needs no data reversal. AC8 adequately documents the live-IdP reliance obligation without claiming verification. New specified imports are standard-library only.\n\nBinding caveat: current scope/CR3 evidence identifies digest `2d18e004…`, not the assignment’s `75d648e3…` (`observation-cr3-packet.json:13`). Reviewed the named r3 artifact; hashes were not independently recomputed. No mutations or checks executed. PASS is technical only; execution checkpoints remain authoritative."
+}

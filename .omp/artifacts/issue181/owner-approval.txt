@@ -1,0 +1,5 @@
+lets complete 165 then continue on to 181
+
+set remaining budget to 20
+
+Owner approval to proceed through the SpecDD planning lane for GH #181 oauth-groups-claim (refinement, planner specification, independent reviews, bounded implementation, verification and delivery) under the same authority as GH #165.

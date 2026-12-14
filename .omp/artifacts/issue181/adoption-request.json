@@ -1,0 +1,261 @@
+{
+  "expectedStateSha256": "f021aa89694c23776c27d623c0148e8515cf26636c549677109f8d0cec701201",
+  "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue181/spec-r1.md",
+    "sha256": "75d648e3e6422f07374fba520c07fd4a96e418666658c7c180307ef08a86252b"
+  },
+  "directive": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue181/owner-approval.txt",
+    "sha256": "145f7a4fa7d94e12fb98955afb05ede55053627047d9fb1ee0438635405c820a"
+  },
+  "sourceId": "owner-approval-gh181",
+  "locator": ".omp/artifacts/issue181/owner-approval.txt",
+  "recordedAt": "2026-12-14T14:00:09Z",
+  "reason": "Adopt GH #181 oauth-groups-claim r1 specification (planner-authored, spec-lint exit 0) into planning state r0; installs task ledger CR1/CT1/T1, acceptance AC1-AC8 mapped to R1-R8, and envelope with read roots covering internal/auth, docs, README.md and .omp/artifacts/issue181.",
+  "branchId": "oauth-groups-claim-r1",
+  "envelopeId": "env-oauth-groups-claim-r1",
+  "envelope": {
+    "readPaths": [
+      ".omp/artifacts/issue181",
+      "internal/auth",
+      "docs",
+      "README.md",
+      "cmd/mcp-bridge",
+      "internal/config",
+      "internal/service"
+    ],
+    "writePaths": [
+      "internal/auth/claims.go",
+      "internal/auth/middleware.go",
+      "internal/auth/config.go",
+      "internal/auth/claims_test.go",
+      "internal/auth/middleware_test.go",
+      "internal/auth/config_test.go",
+      "README.md",
+      ".omp/artifacts/receipt_T1.json"
+    ],
+    "allowedEffects": [
+      "read",
+      "write",
+      "test"
+    ],
+    "forbiddenEffects": [
+      "network",
+      "publish",
+      "deploy",
+      "schedule",
+      "credentials",
+      "infrastructure"
+    ]
+  },
+  "actors": {
+    "implementerIds": [
+      "engineer"
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R1"
+    },
+    {
+      "id": "R2"
+    },
+    {
+      "id": "R3"
+    },
+    {
+      "id": "R4"
+    },
+    {
+      "id": "R5"
+    },
+    {
+      "id": "R6"
+    },
+    {
+      "id": "R7"
+    },
+    {
+      "id": "R8"
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC1",
+      "requirementIds": [
+        "R1"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC2",
+      "requirementIds": [
+        "R2"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC3",
+      "requirementIds": [
+        "R3"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC4",
+      "requirementIds": [
+        "R4"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC5",
+      "requirementIds": [
+        "R5"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC6",
+      "requirementIds": [
+        "R6"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC7",
+      "requirementIds": [
+        "R7"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC8",
+      "requirementIds": [
+        "R8"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "CR1",
+      "stage": "research",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".omp/artifacts/issue181/refiner-assessment.md",
+          ".omp/artifacts/issue181/tickets/01-oauth-groups-claim.md",
+          "internal/auth/claims.go",
+          "internal/auth/middleware.go",
+          "internal/auth/config.go",
+          "README.md"
+        ]
+      },
+      "agentRoles": [
+        "code-reviewer"
+      ],
+      "acceptanceIds": []
+    },
+    {
+      "id": "CT1",
+      "stage": "research",
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".omp/artifacts/issue181/refiner-assessment.md",
+          ".omp/artifacts/issue181/tickets/01-oauth-groups-claim.md",
+          "internal/auth/claims.go",
+          "internal/auth/middleware.go",
+          "internal/auth/config.go",
+          "internal/auth/claims_test.go",
+          "internal/auth/middleware_test.go",
+          "internal/auth/config_test.go",
+          "internal/auth/policy.go"
+        ]
+      },
+      "agentRoles": [
+        "critic"
+      ],
+      "acceptanceIds": []
+    },
+    {
+      "id": "T1",
+      "stage": "implementation",
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/auth/claims.go",
+          "internal/auth/middleware.go",
+          "internal/auth/config.go",
+          "internal/auth/claims_test.go",
+          "internal/auth/middleware_test.go",
+          "internal/auth/config_test.go",
+          "README.md",
+          ".omp/artifacts/receipt_T1.json"
+        ]
+      },
+      "agentRoles": [
+        "engineer"
+      ],
+      "acceptanceIds": [
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC4",
+        "AC5",
+        "AC6",
+        "AC7",
+        "AC8"
+      ]
+    }
+  ]
+}

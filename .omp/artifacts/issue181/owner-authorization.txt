@@ -1,0 +1,5 @@
+lets complete 165 then continue on to 181
+
+set remaining budget to 20
+
+Owner authorization for GH #181 oauth-groups-claim under current packet (branch oauth-groups-claim-r0): proceed through specification repair adoption, independent reviews, bounded implementation T1, verification and delivery.

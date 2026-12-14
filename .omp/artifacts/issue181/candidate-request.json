@@ -1,0 +1,42 @@
+{
+  "candidateId": "oauth-groups-claim-r1",
+  "revision": "r1",
+  "feature": "oauth-groups-claim",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": ".omp/artifacts/issue181/spec-r1.md",
+      "sha256": "75d648e3e6422f07374fba520c07fd4a96e418666658c7c180307ef08a86252b"
+    },
+    {
+      "path": ".omp/artifacts/issue181/tickets/01-oauth-groups-claim.md",
+      "sha256": "14146928b7e4c2fea3b5265000d9c804228f1d1190ae8bcc469f5c2b2e30ba40"
+    },
+    {
+      "path": ".omp/artifacts/issue181/issue.json",
+      "sha256": "631ca42415b5279a21e1d81a008dc5de5e8d5348e23692e8be9df2627544b9bb"
+    },
+    {
+      "path": ".omp/artifacts/issue181/refiner-assessment.md",
+      "sha256": "14908aaa8f1ed5e8ddb2617a209b0ad36d126f359e6e7d38499f271bde2401ab"
+    }
+  ],
+  "reviewers": [
+    {
+      "name": "ReviewOAuthGroupsClaimR1",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-gh181-r1",
+      "native": true,
+      "payloadPath": ".omp/artifacts/issue181/cr-payload.json"
+    },
+    {
+      "name": "CriticOAuthGroupsClaimR1",
+      "agent": "critic",
+      "reviewerId": "critic-gh181-r1",
+      "native": true,
+      "payloadPath": ".omp/artifacts/issue181/ct-payload.json"
+    }
+  ]
+}

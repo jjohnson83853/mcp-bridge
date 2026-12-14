@@ -1,0 +1,99 @@
+{
+  "binding": {
+    "candidateId": "oauth-groups-claim-repair2",
+    "reviewerId": "code-reviewer-gh181-r3",
+    "authorIds": [
+      "planner"
+    ],
+    "verdict": "APPROVE",
+    "findings": [
+      {
+        "id": "CR3-F1",
+        "class": "fail-closed-asymmetry",
+        "severity": "LOW",
+        "confidence": "HIGH",
+        "anchor": ".omp/artifacts/oauth-groups-claim-repair2-spec-r3.md:27 vs :26",
+        "summary": "Whitespace-only array element [\" \"] retained while string \" \" -> nil; unpinned. Engineer note: pin AC1-array-whitespace-nil (nil) during T1.",
+        "fix": "pin whitespace array row"
+      },
+      {
+        "id": "CR3-F2",
+        "class": "oracle-precision",
+        "severity": "LOW",
+        "confidence": "HIGH",
+        "anchor": "spec-r3.md:46",
+        "summary": "AC2-string-empty-fields-dropped lacks concrete input/expectation. Engineer note: \",,ops,,dev,,\" -> [ops dev].",
+        "fix": "concrete AC2 row"
+      }
+    ],
+    "format": "installed",
+    "source": {
+      "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue181/observation-cr3-packet.json",
+      "sha256": "fd1e2d03e88bb089966b042665fc9db93436fe2a31da545f083152ab6d51b5d9"
+    },
+    "inputs": [
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth-groups-claim-repair2-spec-r3.md",
+        "sha256": "2d18e004051c86469a34dbf43bff1007e4a13184b478ea0e1241b708f3a1a0e7"
+      },
+      {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue181/review-scope-repair2.json",
+        "sha256": "18159cd95bb695f28ce5706edbbc99591f8f6e5e948a51c341c7473e5307b441"
+      }
+    ],
+    "dispatches": [
+      {
+        "name": "ReviewOAuthGroupsClaimR3",
+        "agent": "code-reviewer",
+        "reviewerId": "code-reviewer-gh181-r3",
+        "targetCandidateId": "oauth-groups-claim-repair2",
+        "targetRevision": "r3",
+        "taskSha256": "a698904991df192a4fbc96a8c55f02c1d05399f6c859e61bdd3b8b61558d93a4",
+        "instructionsSha256": "3c60a4c0a01cf2dfe23b2df7c3e9610c9a57bf26ca372e83bf4e835c53d5b197",
+        "readSet": {
+          "paths": [
+            "README.md",
+            "internal/auth/claims.go",
+            "internal/auth/claims_test.go",
+            "internal/auth/config.go",
+            "internal/auth/config_test.go",
+            "internal/auth/middleware.go",
+            "internal/auth/middleware_test.go",
+            "internal/auth/policy.go"
+          ]
+        }
+      },
+      {
+        "name": "CriticOAuthGroupsClaimR3",
+        "agent": "critic",
+        "reviewerId": "critic-gh181-r3",
+        "targetCandidateId": "oauth-groups-claim-repair2",
+        "targetRevision": "r3",
+        "taskSha256": "f191093d80c65e7147a612b3967555d5bf895e04f0e0b637e932a4aff317adfe",
+        "instructionsSha256": "eac056439554cc7f097b423ec686abb56598e2796cf777bc90cad294c3b92492",
+        "readSet": {
+          "paths": [
+            "README.md",
+            "internal/auth/claims.go",
+            "internal/auth/claims_test.go",
+            "internal/auth/config.go",
+            "internal/auth/config_test.go",
+            "internal/auth/middleware.go",
+            "internal/auth/middleware_test.go",
+            "internal/auth/policy.go"
+          ]
+        }
+      }
+    ],
+    "recordedAt": "2026-12-14T14:27:48Z"
+  },
+  "runBinding": {
+    "agent": "code-reviewer",
+    "candidateId": "oauth-groups-claim-repair2",
+    "revision": "r3",
+    "reviewerId": "code-reviewer-gh181-r3",
+    "invocationId": "5831c417-3eaf-4196-9544-8afb216e176e",
+    "fingerprint": "577b0f73a0ebb2fcf585cb9e4cb2b08c5107649665e6521cd7fce41a3ca05521"
+  },
+  "status": "succeeded"
+}

@@ -1,0 +1,13 @@
+{
+  "intent": "Refining issue 181 for planner dispatch",
+  "instructions": "You are refining GitHub issue #181 in /home/opencode/projects/default/mcp-bridge before planner dispatch. Authoritative snapshot .omp/artifacts/issue181/issue.json (sha256 631ca42415b5279a21e1d81a008dc5de5e8d5348e23692e8be9df2627544b9bb) and docs/agents/issue-tracker.md, docs/agents/triage-labels.md. Issue: Auth — surface an OAuth group claim on Claims and key per-tool policy on it (prerequisite for #175). Bridge validates Pocket ID JWTs and parses scope claim; no group notion. Build: (1) Groups []string on Claims via parseGroups(tok) mirroring parseScopes (string space/comma-delimited + JSON array), configurable claim name default groups overridable by env alongside POCKET_ID_ISSUER; (2) MCPRequiredScope untouched (additive); (3) HasGroup(name) helper; (4) unit tests array/string/absent(nil)/malformed(no panic, no grant). Notes: Pocket ID must emit group claim into access token not only ID token — verify/record; absent groups fail closed in #175 policy — document. Acceptance: Groups populated both forms; no-claim yields empty never wildcard; existing auth tests green + four new cases. Read-only: inspect internal/auth (claims.go, middleware.go, tests) and env/config plumbing for POCKET_ID_* to ground exact symbols/files. Return structured assessment: READY or NEEDS-SPLIT/NEEDS-INFO, mapped AC candidates (one per testable requirement/proposal item, with file anchors), scope boundaries/non-goals, open questions with defaults, ticket split recommendation (single ticket expected). Map every issue requirement to ACs and vice versa. Flag scope/split ambiguity only if genuinely unresolved. No edits."
+  ,
+  "tasks": [
+    {
+      "name": "Refine181",
+      "agent": "issue-refiner",
+      "task": "Refine GH issue #181 (snapshot .omp/artifacts/issue181/issue.json sha256 631ca42415b5279a21e1d81a008dc5de5e8d5348e23692e8be9df2627544b9bb). Return structured assessment per instructions: READY/NEEDS-SPLIT verdict, AC candidates mapped 1:1 to issue items with internal/auth file anchors, non-goals, open questions with defaults (env claim-name variable, malformed semantics, string delimiter precedence), single-ticket recommendation. Read-only, grounded in claims.go/middleware.go/tests at HEAD 003444802e.",
+      "solutionSpace": "one bounded refinement: additive Groups claim + HasGroup + tests; env var naming and malformed semantics to pin"
+    }
+  ]
+}

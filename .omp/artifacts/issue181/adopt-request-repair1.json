@@ -1,0 +1,34 @@
+{
+  "candidateId": "oauth-groups-claim-repair1",
+  "revision": "r2",
+  "feature": "oauth-groups-claim",
+  "authorIds": [
+    "planner"
+  ],
+  "inputs": [
+    {
+      "path": ".omp/artifacts/oauth-groups-claim-repair1-spec-r2.md",
+      "sha256": "32c4475af3f8a615ca62c9a14b45a6e20b24dcd647f522eed8b66f582f2fcd53"
+    },
+    {
+      "path": ".omp/artifacts/issue181/review-scope-repair1.json",
+      "sha256": "6e3d4edd0d1bf45a19c19d67587ea1863aead720dc437c6a6f524f6ec76aa272"
+    }
+  ],
+  "reviewers": [
+    {
+      "name": "ReviewOAuthGroupsClaimR2",
+      "agent": "code-reviewer",
+      "reviewerId": "code-reviewer-gh181-r2",
+      "native": true,
+      "payloadPath": ".omp/artifacts/issue181/cr2-payload.json"
+    },
+    {
+      "name": "CriticOAuthGroupsClaimR2",
+      "agent": "critic",
+      "reviewerId": "critic-gh181-r2",
+      "native": true,
+      "payloadPath": ".omp/artifacts/issue181/ct2-payload.json"
+    }
+  ]
+}
