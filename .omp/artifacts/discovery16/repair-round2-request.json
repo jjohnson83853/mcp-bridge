@@ -1,0 +1,36 @@
+{
+ "schemaVersion": 1,
+ "kind": "spec-repair-round",
+ "lineage": "discovery-filters-kind",
+ "candidateId": "discovery-filters-kind-r2",
+ "installCandidateId": "discovery-filters-kind-r2",
+ "reviewedCandidateId": "discovery-filters-kind",
+ "revision": "r2",
+ "authorIds": [
+  "planner"
+ ],
+ "mode": "repair",
+ "priorPath": ".omp/artifacts/discovery16/spec-r1.md",
+ "resultPath": ".omp/artifacts/discovery16/delta-r2-result.json",
+ "deltaOutPath": ".omp/artifacts/discovery16/delta-r2-completed.json",
+ "scopePacketPath": ".omp/artifacts/discovery16/review-scope-r2.json",
+ "costPath": ".omp/artifacts/discovery16/repair-cost-r2.json",
+ "ticketsDir": ".omp/artifacts/discovery16/tickets",
+ "payloadPath": ".omp/artifacts/discovery16/cr2-payload.json",
+ "reviewers": [
+  {
+   "name": "ReviewFiltersKindR2",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "native": true,
+   "payloadPath": ".omp/artifacts/discovery16/cr2-payload.json"
+  },
+  {
+   "name": "CriticFiltersKindR2",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "native": true,
+   "payloadPath": ".omp/artifacts/discovery16/ct2-payload.json"
+  }
+ ]
+}

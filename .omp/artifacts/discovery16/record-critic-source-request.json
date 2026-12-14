@@ -1,0 +1,7 @@
+{
+ "candidateId": "discovery-filters-kind-r3",
+ "revision": "r3",
+ "sourcePath": ".omp/artifacts/discovery16/review-ct3-output.md",
+ "expectedRunStoreSha256": "26601c5f8889e99ee906986fa89e02d522d37b32e7be3f37404f3142dc320cd9",
+ "recordedAt": "2026-12-15T00:45:00Z"
+}

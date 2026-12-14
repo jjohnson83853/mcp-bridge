@@ -80,6 +80,40 @@ const (
 	CodeInvalidFilter    = "invalid_filter"
 )
 
+// Catalog entry kinds. An empty Document.Kind reads as KindTool.
+const (
+	KindTool     = "tool"
+	KindPrompt   = "prompt"
+	KindResource = "resource"
+)
+
+func validKindValue(kind string) bool {
+	return kind == KindTool || kind == KindPrompt || kind == KindResource
+}
+
+func effectiveKind(kind string) string {
+	if kind == "" {
+		return KindTool
+	}
+	return kind
+}
+
+func serversOverlap(servers, exclude []string) bool {
+	if len(servers) == 0 || len(exclude) == 0 {
+		return false
+	}
+	excluded := make(map[string]bool, len(exclude))
+	for _, server := range exclude {
+		excluded[server] = true
+	}
+	for _, server := range servers {
+		if excluded[server] {
+			return true
+		}
+	}
+	return false
+}
+
 // Config is the search admission configuration.
 type Config struct {
 	TopKDefault    int
@@ -191,10 +225,13 @@ func (c Config) validate() error {
 // only documents whose effective ReadOnly equals the pointed value match
 // (null documents match neither true nor false).
 type Request struct {
-	Query    string
-	TopK     int
-	Servers  []string
-	ReadOnly *bool
+	Query          string
+	TopK           int
+	Servers        []string
+	ReadOnly       *bool
+	ReadOnlyOnly   *bool
+	ExcludeServers []string
+	Kinds          []string
 }
 
 // DecodeRequest strictly decodes the search_tools arguments: unknown fields
@@ -206,10 +243,13 @@ func DecodeRequest(raw json.RawMessage, cfg Config) (Request, error) {
 		return Request{}, err
 	}
 	var wire struct {
-		Query    *string   `json:"query"`
-		TopK     *int      `json:"top_k"`
-		Servers  *[]string `json:"servers"`
-		ReadOnly *bool     `json:"read_only"`
+		Query          *string   `json:"query"`
+		TopK           *int      `json:"top_k"`
+		Servers        *[]string `json:"servers"`
+		ReadOnly       *bool     `json:"read_only"`
+		ReadOnlyOnly   *bool     `json:"read_only_only"`
+		ExcludeServers *[]string `json:"exclude_servers"`
+		Kind           *[]string `json:"kind"`
 	}
 	decoder := json.NewDecoder(strings.NewReader(string(raw)))
 	decoder.DisallowUnknownFields()
@@ -242,8 +282,35 @@ func DecodeRequest(raw json.RawMessage, cfg Config) (Request, error) {
 			request.Servers = append([]string(nil), (*wire.Servers)...)
 		}
 	}
+	if wire.ExcludeServers != nil {
+		if len(*wire.ExcludeServers) == 0 {
+			request.ExcludeServers = nil
+		} else if len(*wire.ExcludeServers) > 32 {
+			return Request{}, invalidArguments("exclude_servers exceeds maximum of 32 entries")
+		} else {
+			request.ExcludeServers = append([]string(nil), (*wire.ExcludeServers)...)
+		}
+	}
+	if wire.Kind != nil {
+		if len(*wire.Kind) == 0 {
+			request.Kinds = nil
+		} else if len(*wire.Kind) > 32 {
+			return Request{}, invalidArguments("kind exceeds maximum of 32 entries")
+		} else {
+			request.Kinds = append([]string(nil), (*wire.Kind)...)
+		}
+	}
+	for _, kind := range request.Kinds {
+		if !validKindValue(kind) {
+			return Request{}, invalidArguments("kind must be one of tool, prompt, resource")
+		}
+	}
+	if serversOverlap(request.Servers, request.ExcludeServers) {
+		return Request{}, invalidArguments("servers and exclude_servers must not overlap")
+	}
 	// JSON null and absent both decode to nil: unfiltered.
 	request.ReadOnly = wire.ReadOnly
+	request.ReadOnlyOnly = wire.ReadOnlyOnly
 	return request, nil
 }
 
@@ -462,7 +529,9 @@ type Document struct {
 	Pinned      bool
 	// ReadOnly is the tri-state effective readOnlyHint: nil when absent/null.
 	ReadOnly *bool
-	Vector   []float64
+	// Kind is the catalog kind; "" reads as KindTool.
+	Kind   string
+	Vector []float64
 }
 
 // Backend is one configured server's health and provenance. Tools is the
@@ -505,6 +574,7 @@ type Result struct {
 	LastSuccessAt   time.Time
 	Pinned          bool
 	ReadOnly        *bool
+	Kind            string
 }
 
 // Response is the search_tools structured result.
@@ -538,6 +608,23 @@ const (
 
 // Option customises a Searcher.
 type Option func(*Searcher)
+
+// SearchOption customises one Search call.
+type SearchOption func(*searchCallOptions)
+
+type searchCallOptions struct {
+	allow func(serverID, rawName string) bool
+}
+
+// WithEligibleFilter restricts eligibility to documents the predicate
+// allows. A nil predicate is ignored.
+func WithEligibleFilter(allow func(serverID, rawName string) bool) SearchOption {
+	return func(o *searchCallOptions) {
+		if allow != nil {
+			o.allow = allow
+		}
+	}
+}
 
 // WithClock injects the clock used for cache TTL evaluation.
 func WithClock(clock func() time.Time) Option {
@@ -576,6 +663,9 @@ func NewSearcher(snapshot Snapshot, provider Provider, cfg Config, opts ...Optio
 		if document.PublicName == "" || document.ServerID == "" {
 			return nil, errors.New("search: every document needs a server and public name")
 		}
+		if document.Kind != "" && !validKindValue(document.Kind) {
+			return nil, errors.New("search: document kind must be one of tool, prompt, resource")
+		}
 		if document.Vector != nil && len(document.Vector) != snapshot.Model.Dimensions {
 			return nil, errors.New("search: document vector does not match the model dimensions")
 		}
@@ -613,11 +703,17 @@ func NewSearcher(snapshot Snapshot, provider Provider, cfg Config, opts ...Optio
 
 // Search answers one query. It is deterministic: ties break on the stable
 // public name and unmatched documents are omitted.
-func (s *Searcher) Search(ctx context.Context, request Request) (Response, error) {
+func (s *Searcher) Search(ctx context.Context, request Request, opts ...SearchOption) (Response, error) {
 	if err := s.admit(&request); err != nil {
 		return Response{}, err
 	}
-	eligible, backends, globalToEligible := s.eligible(request.Servers, request.ReadOnly)
+	var call searchCallOptions
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&call)
+		}
+	}
+	eligible, backends, globalToEligible := s.eligible(request, call.allow)
 	response := Response{
 		CatalogRevision: s.snapshot.Revision,
 		Mode:            ModeHybrid,
@@ -712,32 +808,67 @@ func (s *Searcher) admit(request *Request) error {
 	if request.Servers != nil && len(request.Servers) == 0 {
 		return &Failure{Code: CodeInvalidFilter, Message: "servers must not be empty when provided"}
 	}
+	if request.ExcludeServers != nil && len(request.ExcludeServers) == 0 {
+		return &Failure{Code: CodeInvalidFilter, Message: "exclude_servers must not be empty when provided"}
+	}
+	if request.Kinds != nil && len(request.Kinds) == 0 {
+		return &Failure{Code: CodeInvalidFilter, Message: "kind must not be empty when provided"}
+	}
+	for _, kind := range request.Kinds {
+		if !validKindValue(kind) {
+			return invalidArguments("kind must be one of tool, prompt, resource")
+		}
+	}
+	if serversOverlap(request.Servers, request.ExcludeServers) {
+		return invalidArguments("servers and exclude_servers must not overlap")
+	}
 	for _, server := range request.Servers {
 		if _, ok := s.servers[server]; !ok {
 			return &Failure{Code: CodeInvalidFilter, Message: "servers must name configured servers"}
 		}
 	}
+	for _, server := range request.ExcludeServers {
+		if _, ok := s.servers[server]; !ok {
+			return &Failure{Code: CodeInvalidFilter, Message: "exclude_servers must name configured servers"}
+		}
+	}
 	return nil
 }
 
-// eligible filters documents by server intersection and tri-state read-only
-// equality before any scoring, and returns the matching backend rows sorted
-// by server, plus a mapping from every global document index to its index in
-// the returned eligible slice (-1 when filtered out). The lexical rank list
-// is global-indexed, so this map is what keeps a filtered corpus from
-// indexing past the eligible slice. A nil readOnly leaves documents
-// unfiltered by the hint; a non-nil one admits only documents whose ReadOnly
-// is non-nil and equal (null documents match neither true nor false).
-func (s *Searcher) eligible(servers []string, readOnly *bool) ([]Document, []Backend, []int) {
+// eligible filters documents by one conjunction before any scoring, and
+// returns the matching backend rows sorted by server, plus a mapping from
+// every global document index to its index in the returned eligible slice
+// (-1 when filtered out). The lexical rank list is global-indexed, so this
+// map is what keeps a filtered corpus from indexing past the eligible slice.
+// A nil readOnly leaves documents unfiltered by the hint; a non-nil one
+// admits only documents whose ReadOnly is non-nil and equal (null documents
+// match neither true nor false). read_only_only:true additionally requires
+// a non-nil true ReadOnly; false/nil imposes no restriction. Backend rows
+// are the servers selected by Servers (when given) minus ExcludeServers.
+func (s *Searcher) eligible(request Request, allow func(serverID, rawName string) bool) ([]Document, []Backend, []int) {
 	globalToEligible := make([]int, len(s.snapshot.Documents))
 	for i := range globalToEligible {
 		globalToEligible[i] = -1
 	}
 	var selected map[string]bool
-	if servers != nil {
-		selected = make(map[string]bool, len(servers))
-		for _, server := range servers {
+	if request.Servers != nil {
+		selected = make(map[string]bool, len(request.Servers))
+		for _, server := range request.Servers {
 			selected[server] = true
+		}
+	}
+	var excluded map[string]bool
+	if request.ExcludeServers != nil {
+		excluded = make(map[string]bool, len(request.ExcludeServers))
+		for _, server := range request.ExcludeServers {
+			excluded[server] = true
+		}
+	}
+	var kinds map[string]bool
+	if request.Kinds != nil {
+		kinds = make(map[string]bool, len(request.Kinds))
+		for _, kind := range request.Kinds {
+			kinds[kind] = true
 		}
 	}
 	documents := make([]Document, 0, len(s.snapshot.Documents))
@@ -745,7 +876,20 @@ func (s *Searcher) eligible(servers []string, readOnly *bool) ([]Document, []Bac
 		if selected != nil && !selected[document.ServerID] {
 			continue
 		}
-		if readOnly != nil && (document.ReadOnly == nil || *document.ReadOnly != *readOnly) {
+		if excluded != nil && excluded[document.ServerID] {
+			continue
+		}
+		if request.ReadOnly != nil && (document.ReadOnly == nil || *document.ReadOnly != *request.ReadOnly) {
+			continue
+		}
+		if request.ReadOnlyOnly != nil && *request.ReadOnlyOnly &&
+			(document.ReadOnly == nil || !*document.ReadOnly) {
+			continue
+		}
+		if kinds != nil && !kinds[effectiveKind(document.Kind)] {
+			continue
+		}
+		if allow != nil && !allow(document.ServerID, document.RawName) {
 			continue
 		}
 		documents = append(documents, document)
@@ -753,9 +897,13 @@ func (s *Searcher) eligible(servers []string, readOnly *bool) ([]Document, []Bac
 	}
 	backends := make([]Backend, 0, len(s.snapshot.Backends))
 	for _, backend := range s.snapshot.Backends {
-		if selected == nil || selected[backend.Server] {
-			backends = append(backends, backend)
+		if selected != nil && !selected[backend.Server] {
+			continue
 		}
+		if excluded != nil && excluded[backend.Server] {
+			continue
+		}
+		backends = append(backends, backend)
 	}
 	sort.Slice(backends, func(i, j int) bool { return backends[i].Server < backends[j].Server })
 	return documents, backends, globalToEligible
@@ -826,6 +974,7 @@ func (s *Searcher) result(document Document, score float64) Result {
 		LastSuccessAt:   backend.LastSuccessAt,
 		Pinned:          document.Pinned,
 		ReadOnly:        document.ReadOnly,
+		Kind:            effectiveKind(document.Kind),
 	}
 }
 

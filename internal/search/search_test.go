@@ -943,3 +943,432 @@ func TestContentHashFormatterV1(t *testing.T) {
 		t.Fatal("content hash does not carry the format version")
 	}
 }
+
+func checkFailure(t *testing.T, err error, code, message string) {
+	t.Helper()
+	var failure *search.Failure
+	if !errors.As(err, &failure) || failure.Code != code || failure.Message != message {
+		t.Fatalf("err = %v; want %s / %s", err, code, message)
+	}
+}
+
+func boolPtrValue(p *bool) any {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+func TestDecodeRequestDiscoveryFilters(t *testing.T) {
+	cfg := testConfig()
+
+	// Absent and explicit null decode to nil pointer-style filters.
+	for _, raw := range []string{
+		`{"query":"x"}`,
+		`{"query":"x","read_only_only":null,"exclude_servers":null,"kind":null}`,
+		`{"query":"x","exclude_servers":[],"kind":[]}`,
+	} {
+		req, err := search.DecodeRequest(json.RawMessage(raw), cfg)
+		if err != nil {
+			t.Fatalf("%s: %v", raw, err)
+		}
+		if req.ReadOnlyOnly != nil || req.ExcludeServers != nil || req.Kinds != nil {
+			t.Fatalf("%s decoded to ReadOnlyOnly=%v ExcludeServers=%v Kinds=%v; want all nil",
+				raw, boolPtrValue(req.ReadOnlyOnly), req.ExcludeServers, req.Kinds)
+		}
+	}
+
+	// read_only_only absent/null/false/true.
+	for _, tc := range []struct {
+		raw  string
+		want *bool
+	}{
+		{`{"query":"x","read_only_only":false}`, readonlyBool(false)},
+		{`{"query":"x","read_only_only":true}`, readonlyBool(true)},
+	} {
+		req, err := search.DecodeRequest(json.RawMessage(tc.raw), cfg)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.raw, err)
+		}
+		if req.ReadOnlyOnly == nil || *req.ReadOnlyOnly != *tc.want {
+			t.Fatalf("%s ReadOnlyOnly = %v; want %v", tc.raw, boolPtrValue(req.ReadOnlyOnly), *tc.want)
+		}
+	}
+
+	// Valid list values, duplicates tolerated.
+	req, err := search.DecodeRequest(json.RawMessage(`{"query":"x","exclude_servers":["alpha","alpha"],"kind":["tool","prompt","tool"]}`), cfg)
+	if err != nil {
+		t.Fatalf("valid lists rejected: %v", err)
+	}
+	if !slices.Contains(req.ExcludeServers, "alpha") || len(req.Kinds) != 3 {
+		t.Fatalf("decoded ExcludeServers=%v Kinds=%v", req.ExcludeServers, req.Kinds)
+	}
+
+	// 32 accepted / 33 rejected with pinned messages for both lists.
+	repeatList := func(field, value string, n int) string {
+		parts := make([]string, n)
+		for i := range parts {
+			parts[i] = `"` + value + `"`
+		}
+		return fmt.Sprintf(`{"query":"x","%s":[%s]}`, field, strings.Join(parts, ","))
+	}
+	for _, tc := range []struct{ field, value, wantMsg string }{
+		{"exclude_servers", "alpha", "exclude_servers exceeds maximum of 32 entries"},
+		{"kind", "tool", "kind exceeds maximum of 32 entries"},
+	} {
+		if _, err := search.DecodeRequest(json.RawMessage(repeatList(tc.field, tc.value, 32)), cfg); err != nil {
+			t.Fatalf("%s 32 entries rejected: %v", tc.field, err)
+		}
+		_, err := search.DecodeRequest(json.RawMessage(repeatList(tc.field, tc.value, 33)), cfg)
+		checkFailure(t, err, search.CodeInvalidArguments, tc.wantMsg)
+	}
+
+	// Kind value rejection (case-sensitive, empty rejected).
+	for _, raw := range []string{
+		`{"query":"x","kind":["bogus"]}`,
+		`{"query":"x","kind":[""]}`,
+		`{"query":"x","kind":["Tool"]}`,
+		`{"query":"x","kind":["tool","bogus"]}`,
+	} {
+		_, err := search.DecodeRequest(json.RawMessage(raw), cfg)
+		checkFailure(t, err, search.CodeInvalidArguments, "kind must be one of tool, prompt, resource")
+	}
+
+	// Wrong-type rejections: exact valid-JSON payloads, generic message.
+	// Includes scalar kind (never coerced).
+	for _, raw := range []string{
+		`{"query":"x","read_only_only":"true"}`,
+		`{"query":"x","exclude_servers":"alpha"}`,
+		`{"query":"x","exclude_servers":[1]}`,
+		`{"query":"x","kind":["tool",1]}`,
+		`{"query":"x","kind":"tool"}`,
+	} {
+		_, err := search.DecodeRequest(json.RawMessage(raw), cfg)
+		checkFailure(t, err, search.CodeInvalidArguments, "arguments are not a valid search request")
+	}
+}
+
+func TestReadOnlyOnlyFilterExcludesDestructiveAndNull(t *testing.T) {
+	searcher := newSearcher(t, readonlyCorpus(), nil, testConfig())
+	ctx := context.Background()
+
+	resp, err := searcher.Search(ctx, search.Request{Query: "apple", TopK: 4, ReadOnlyOnly: readonlyBool(true)})
+	if err != nil {
+		t.Fatalf("read_only_only:true: %v", err)
+	}
+	if resp.MatchCount != 3 || !slices.Equal(resultNames(resp.Results), []string{"e_true", "f_true", "g_true"}) {
+		t.Fatalf("read_only_only:true = count %d results %v; want 3 [e_true f_true g_true]", resp.MatchCount, resultNames(resp.Results))
+	}
+	for _, r := range resp.Results {
+		if r.ReadOnly == nil || !*r.ReadOnly {
+			t.Fatalf("%s ReadOnly = %v; want true", r.ToolName, r.ReadOnly)
+		}
+	}
+
+	for _, tc := range []struct {
+		name string
+		req  search.Request
+	}{
+		{"false admits all", search.Request{Query: "apple", TopK: 4, ReadOnlyOnly: readonlyBool(false)}},
+		{"absent admits all", search.Request{Query: "apple", TopK: 4}},
+	} {
+		resp, err := searcher.Search(ctx, tc.req)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if resp.MatchCount != 7 || len(resp.Results) != 4 {
+			t.Fatalf("%s = count %d results %v; want 7/4", tc.name, resp.MatchCount, resultNames(resp.Results))
+		}
+	}
+
+	// true ANDs with read_only:false -> successful empty.
+	resp, err = searcher.Search(ctx, search.Request{Query: "apple", TopK: 4, ReadOnlyOnly: readonlyBool(true), ReadOnly: readonlyBool(false)})
+	if err != nil {
+		t.Fatalf("read_only_only:true+read_only:false: %v", err)
+	}
+	if resp.MatchCount != 0 || len(resp.Results) != 0 {
+		t.Fatalf("contradictory read filters = count %d results %v; want empty success", resp.MatchCount, resultNames(resp.Results))
+	}
+}
+
+func TestExcludeServersFilterAndContradiction(t *testing.T) {
+	searcher := newSearcher(t, readonlyCorpus(), nil, testConfig())
+	ctx := context.Background()
+
+	resp, err := searcher.Search(ctx, search.Request{Query: "apple", TopK: 4, ExcludeServers: []string{"s1"}})
+	if err != nil {
+		t.Fatalf("exclude s1: %v", err)
+	}
+	if resp.MatchCount != 2 || !slices.Equal(resultNames(resp.Results), []string{"d_null", "f_true"}) {
+		t.Fatalf("exclude s1 = count %d results %v; want 2 [d_null f_true]", resp.MatchCount, resultNames(resp.Results))
+	}
+	for _, b := range resp.Backends {
+		if b.Server == "s1" {
+			t.Fatalf("excluded server in backends: %v", resp.Backends)
+		}
+	}
+	if len(resp.Backends) != 1 || resp.Backends[0].Server != "s2" {
+		t.Fatalf("backends after exclude = %v; want only s2", resp.Backends)
+	}
+
+	// Disjoint allowlist + exclusion succeeds by conjunction.
+	resp, err = searcher.Search(ctx, search.Request{Query: "apple", TopK: 4, Servers: []string{"s2"}, ExcludeServers: []string{"s1"}})
+	if err != nil || resp.MatchCount != 2 {
+		t.Fatalf("allowlist s2 + exclude s1 = count %d err %v; want 2/nil", resp.MatchCount, err)
+	}
+
+	// Wire overlap.
+	_, err = search.DecodeRequest(json.RawMessage(`{"query":"x","servers":["s1"],"exclude_servers":["s1"]}`), testConfig())
+	checkFailure(t, err, search.CodeInvalidArguments, "servers and exclude_servers must not overlap")
+
+	// Direct-Go overlap.
+	_, err = searcher.Search(ctx, search.Request{Query: "apple", Servers: []string{"s1"}, ExcludeServers: []string{"s1"}})
+	checkFailure(t, err, search.CodeInvalidArguments, "servers and exclude_servers must not overlap")
+
+	// Unconfigured excluded name.
+	_, err = searcher.Search(ctx, search.Request{Query: "apple", ExcludeServers: []string{"not-configured"}})
+	checkFailure(t, err, search.CodeInvalidFilter, "exclude_servers must name configured servers")
+
+	// Excluded server absent from upstream_unavailable reasons.
+	alphaDoc := search.Document{ServerID: "alpha", RawName: "list_containers", PublicName: "t_" + strings.Repeat("a", 52), Description: "list running containers", Vector: vector(dimensions, 1)}
+	snap := search.Snapshot{
+		Revision:  strings.Repeat("a", 64),
+		Model:     model(),
+		Documents: []search.Document{alphaDoc},
+		Backends: []search.Backend{
+			{Server: "alpha", Status: "fresh", Availability: "available"},
+			{Server: "beta", Status: "stale", Availability: "unavailable", Reason: "connect_failed"},
+		},
+	}
+	s2 := newSearcher(t, snap, &countingProvider{}, testConfig())
+	resp, err = s2.Search(ctx, search.Request{Query: "list containers", ExcludeServers: []string{"beta"}})
+	if err != nil {
+		t.Fatalf("exclude beta: %v", err)
+	}
+	for _, reason := range resp.DegradedReasons {
+		if reason == "upstream_unavailable:beta" {
+			t.Fatalf("excluded beta in reasons: %v", resp.DegradedReasons)
+		}
+	}
+	for _, b := range resp.Backends {
+		if b.Server == "beta" {
+			t.Fatalf("excluded beta in backends: %v", resp.Backends)
+		}
+	}
+}
+
+func kindCorpus() search.Snapshot {
+	doc := func(raw, public, kind string) search.Document {
+		return search.Document{ServerID: "s1", RawName: raw, PublicName: public, Description: "apple", Kind: kind}
+	}
+	return search.Snapshot{
+		Revision: strings.Repeat("a", 64),
+		Model:    model(),
+		Documents: []search.Document{
+			doc("tool_a", "a_tool", search.KindTool),
+			doc("tool_b", "b_prompt", search.KindPrompt),
+			doc("tool_c", "c_resource", search.KindResource),
+			doc("tool_d", "d_plain", ""),
+		},
+		Backends: []search.Backend{{Server: "s1"}},
+	}
+}
+
+func resultKinds(results []search.Result) []string {
+	kinds := make([]string, len(results))
+	for i, r := range results {
+		kinds[i] = r.Kind
+	}
+	return kinds
+}
+
+func TestKindFilterAndResultKind(t *testing.T) {
+	searcher := newSearcher(t, kindCorpus(), nil, testConfig())
+	ctx := context.Background()
+
+	resp, err := searcher.Search(ctx, search.Request{Query: "apple", TopK: 4})
+	if err != nil {
+		t.Fatalf("unfiltered kind: %v", err)
+	}
+	if !slices.Equal(resultNames(resp.Results), []string{"a_tool", "b_prompt", "c_resource", "d_plain"}) ||
+		!slices.Equal(resultKinds(resp.Results), []string{"tool", "prompt", "resource", "tool"}) {
+		t.Fatalf("unfiltered = %v kinds %v; want names/kinds in order, empty Kind reads as tool", resultNames(resp.Results), resultKinds(resp.Results))
+	}
+
+	for _, tc := range []struct {
+		kinds []string
+		want  []string
+		wantK []string
+	}{
+		{[]string{"prompt"}, []string{"b_prompt"}, []string{"prompt"}},
+		{[]string{"prompt", "resource"}, []string{"b_prompt", "c_resource"}, []string{"prompt", "resource"}},
+		{[]string{"tool"}, []string{"a_tool", "d_plain"}, []string{"tool", "tool"}},
+		{[]string{"resource"}, []string{"c_resource"}, []string{"resource"}},
+	} {
+		resp, err := searcher.Search(ctx, search.Request{Query: "apple", TopK: 4, Kinds: tc.kinds})
+		if err != nil {
+			t.Fatalf("kinds %v: %v", tc.kinds, err)
+		}
+		if !slices.Equal(resultNames(resp.Results), tc.want) || !slices.Equal(resultKinds(resp.Results), tc.wantK) || resp.MatchCount != len(tc.want) {
+			t.Fatalf("kinds %v = %v kinds %v count %d; want %v %v", tc.kinds, resultNames(resp.Results), resultKinds(resp.Results), resp.MatchCount, tc.want, tc.wantK)
+		}
+	}
+
+	// Absent kind on a tool-only index is a successful empty result.
+	toolOnly := newSearcher(t, readonlyCorpus(), nil, testConfig())
+	resp, err = toolOnly.Search(ctx, search.Request{Query: "apple", TopK: 4, Kinds: []string{"prompt"}})
+	if err != nil {
+		t.Fatalf("absent prompt kind: %v", err)
+	}
+	if resp.MatchCount != 0 || len(resp.Results) != 0 {
+		t.Fatalf("prompt on tool-only = count %d results %v; want empty success", resp.MatchCount, resultNames(resp.Results))
+	}
+	// Existing fixtures (Kind "") all report tool.
+	resp, err = toolOnly.Search(ctx, search.Request{Query: "apple", TopK: 4})
+	if err != nil {
+		t.Fatalf("tool-only unfiltered: %v", err)
+	}
+	for _, k := range resultKinds(resp.Results) {
+		if k != "tool" {
+			t.Fatalf("tool-only result kind = %q; want tool", k)
+		}
+	}
+
+	// Unknown document kind fails searcher construction.
+	bad := kindCorpus()
+	bad.Documents[0].Kind = "bogus"
+	if _, err := search.NewSearcher(bad, nil, testConfig()); err == nil {
+		t.Fatal("NewSearcher accepted bogus document kind; want construction failure")
+	}
+}
+
+func TestDiscoveryFiltersBeforeTopKFullPage(t *testing.T) {
+	ctx := context.Background()
+
+	// read_only_only: readonly hits rank below the unfiltered cut.
+	s := newSearcher(t, readonlyCorpus(), nil, testConfig())
+	resp, err := s.Search(ctx, search.Request{Query: "apple", TopK: 2, ReadOnlyOnly: readonlyBool(true)})
+	if err != nil {
+		t.Fatalf("read_only_only full page: %v", err)
+	}
+	if !slices.Equal(resultNames(resp.Results), []string{"e_true", "f_true"}) || resp.MatchCount != 3 {
+		t.Fatalf("read_only_only page = %v count %d; want full [e_true f_true] count 3", resultNames(resp.Results), resp.MatchCount)
+	}
+
+	// exclude_servers: s2 hits rank below s1 hits in the unfiltered order.
+	resp, err = s.Search(ctx, search.Request{Query: "apple", TopK: 2, ExcludeServers: []string{"s1"}})
+	if err != nil {
+		t.Fatalf("exclude full page: %v", err)
+	}
+	if !slices.Equal(resultNames(resp.Results), []string{"d_null", "f_true"}) || resp.MatchCount != 2 {
+		t.Fatalf("exclude page = %v count %d; want full [d_null f_true] count 2", resultNames(resp.Results), resp.MatchCount)
+	}
+
+	// kind: prompt hits rank below tool hits.
+	kindDoc := func(raw, public, kind string) search.Document {
+		return search.Document{ServerID: "s1", RawName: raw, PublicName: public, Description: "apple", Kind: kind}
+	}
+	ks := newSearcher(t, search.Snapshot{
+		Revision: strings.Repeat("a", 64),
+		Model:    model(),
+		Documents: []search.Document{
+			kindDoc("tool_a", "a_tool", search.KindTool),
+			kindDoc("tool_b", "b_tool", search.KindTool),
+			kindDoc("tool_c", "c_prompt", search.KindPrompt),
+			kindDoc("tool_d", "d_prompt", search.KindPrompt),
+			kindDoc("tool_e", "e_prompt", search.KindPrompt),
+		},
+		Backends: []search.Backend{{Server: "s1"}},
+	}, nil, testConfig())
+	resp, err = ks.Search(ctx, search.Request{Query: "apple", TopK: 2, Kinds: []string{"prompt"}})
+	if err != nil {
+		t.Fatalf("kind full page: %v", err)
+	}
+	if !slices.Equal(resultNames(resp.Results), []string{"c_prompt", "d_prompt"}) || resp.MatchCount != 3 {
+		t.Fatalf("kind page = %v count %d; want full [c_prompt d_prompt] count 3", resultNames(resp.Results), resp.MatchCount)
+	}
+
+	// Eligible allow predicate: only s2 docs survive, still a full page;
+	// a nil predicate is ignored.
+	resp, err = s.Search(ctx, search.Request{Query: "apple", TopK: 2}, search.WithEligibleFilter(func(serverID, rawName string) bool {
+		return serverID == "s2"
+	}))
+	if err != nil {
+		t.Fatalf("allow predicate page: %v", err)
+	}
+	if !slices.Equal(resultNames(resp.Results), []string{"d_null", "f_true"}) || resp.MatchCount != 2 {
+		t.Fatalf("allow predicate page = %v count %d; want [d_null f_true] count 2", resultNames(resp.Results), resp.MatchCount)
+	}
+	resp, err = s.Search(ctx, search.Request{Query: "apple", TopK: 2}, search.WithEligibleFilter(nil))
+	if err != nil {
+		t.Fatalf("nil allow predicate: %v", err)
+	}
+	if resp.MatchCount != 7 {
+		t.Fatalf("nil allow predicate count = %d; want 7 (ignored)", resp.MatchCount)
+	}
+}
+
+func TestAdmitRejectsNonNilEmptyKinds(t *testing.T) {
+	searcher := newSearcher(t, readonlyCorpus(), nil, testConfig())
+	ctx := context.Background()
+
+	_, err := searcher.Search(ctx, search.Request{Query: "apple", Kinds: []string{}})
+	checkFailure(t, err, search.CodeInvalidFilter, "kind must not be empty when provided")
+
+	_, err = searcher.Search(ctx, search.Request{Query: "apple", ExcludeServers: []string{}})
+	checkFailure(t, err, search.CodeInvalidFilter, "exclude_servers must not be empty when provided")
+
+	// Nil for each admits.
+	if _, err := searcher.Search(ctx, search.Request{Query: "apple", Kinds: nil, ExcludeServers: nil}); err != nil {
+		t.Fatalf("nil kinds/exclude rejected: %v", err)
+	}
+}
+
+func TestCompoundInvalidDiscoveryFilterPrecedence(t *testing.T) {
+	cfg := testConfig()
+	ctx := context.Background()
+	searcher := newSearcher(t, readonlyCorpus(), nil, cfg)
+
+	listJSON := func(values ...string) string {
+		quoted := make([]string, len(values))
+		for i, v := range values {
+			quoted[i] = `"` + v + `"`
+		}
+		return "[" + strings.Join(quoted, ",") + "]"
+	}
+	repeat := func(value string, n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = value
+		}
+		return out
+	}
+
+	// Decoder: over-bound exclude_servers + overlap -> bound error.
+	overExclude := append([]string{"s1"}, repeat("other", 32)...)
+	raw := `{"query":"x","servers":["s1"],"exclude_servers":` + listJSON(overExclude...) + `}`
+	_, err := search.DecodeRequest(json.RawMessage(raw), cfg)
+	checkFailure(t, err, search.CodeInvalidArguments, "exclude_servers exceeds maximum of 32 entries")
+
+	// Decoder: over-bound servers + invalid kind -> servers bound error.
+	raw = `{"query":"x","servers":` + listJSON(repeat("s1", 33)...) + `,"kind":["bogus"]}`
+	_, err = search.DecodeRequest(json.RawMessage(raw), cfg)
+	checkFailure(t, err, search.CodeInvalidArguments, "servers exceeds maximum of 32 entries")
+
+	// Decoder: invalid kind + overlap -> kind value error.
+	raw = `{"query":"x","servers":["s1"],"exclude_servers":["s1"],"kind":["bogus"]}`
+	_, err = search.DecodeRequest(json.RawMessage(raw), cfg)
+	checkFailure(t, err, search.CodeInvalidArguments, "kind must be one of tool, prompt, resource")
+
+	// Admit: non-nil-empty Kinds + overlap -> kind-empty error.
+	_, err = searcher.Search(ctx, search.Request{Query: "apple", Servers: []string{"s1"}, ExcludeServers: []string{"s1"}, Kinds: []string{}})
+	checkFailure(t, err, search.CodeInvalidFilter, "kind must not be empty when provided")
+
+	// Admit: overlap + unconfigured excluded name -> overlap error.
+	_, err = searcher.Search(ctx, search.Request{Query: "apple", Servers: []string{"s1"}, ExcludeServers: []string{"s1", "not-configured"}})
+	checkFailure(t, err, search.CodeInvalidArguments, "servers and exclude_servers must not overlap")
+
+	// Admit: invalid kind value + overlap -> kind value error.
+	_, err = searcher.Search(ctx, search.Request{Query: "apple", Servers: []string{"s1"}, ExcludeServers: []string{"s1"}, Kinds: []string{"bogus"}})
+	checkFailure(t, err, search.CodeInvalidArguments, "kind must be one of tool, prompt, resource")
+}

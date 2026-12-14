@@ -113,7 +113,7 @@ func newPagingTestObservation(t *testing.T, surfaceName string, logger *observe.
 			scores := []string{"0.00819672131147541", "0.008064516129032258", "0.007936507936507936", "0.0078125"}
 			for index, suffix := range suffixes {
 				rawName := strings.Repeat("x", 56) + suffix
-				hits = append(hits, fmt.Sprintf(`{"description":%q,"read_only":null,"score":%s,"tool_name":%q}`, searchDescription,
+				hits = append(hits, fmt.Sprintf(`{"description":%q,"kind":"tool","read_only":null,"score":%s,"tool_name":%q}`, searchDescription,
 					scores[index], "alpha__"+rawName))
 			}
 			payload := fmt.Sprintf(`{"catalog_revision":%q,"degraded_reasons":["embed_provider_unavailable"],"mode":"keyword","results":[%s],"servers":[{"availability":"available","reason":"","server":"alpha","status":"fresh","tools":5}]}`,

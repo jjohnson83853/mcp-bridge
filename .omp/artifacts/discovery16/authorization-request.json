@@ -1,0 +1,14 @@
+{
+ "artifact": {
+  "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery16/owner-authorization.txt",
+  "sha256": "02805044522243c21acea6c6a31e91448fdea797d4f495e73b56a8c2c50f99ad"
+ },
+ "branchId": "discovery-filters-kind-r1",
+ "locator": ".omp/artifacts/discovery16/owner-authorization.txt",
+ "recordedAt": "2026-12-14T23:20:00Z",
+ "sourceId": "owner-authorization-discovery16",
+ "taskIds": [
+  "T1",
+  "T2"
+ ]
+}

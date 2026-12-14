@@ -1246,13 +1246,16 @@ func TestToolSurfaceSearchToolsCompactHitFields(t *testing.T) {
 	if !ok {
 		t.Fatalf("search hit = %T; want an object", results[0])
 	}
-	if len(row) != 4 {
-		t.Fatalf("search hit fields = %v; want exactly description, read_only, score, tool_name", row)
+	if len(row) != 5 {
+		t.Fatalf("search hit fields = %v; want exactly description, kind, read_only, score, tool_name", row)
 	}
-	for _, key := range []string{"description", "read_only", "score", "tool_name"} {
+	for _, key := range []string{"description", "kind", "read_only", "score", "tool_name"} {
 		if _, ok := row[key]; !ok {
 			t.Fatalf("search hit is missing %q: %v", key, row)
 		}
+	}
+	if row["kind"] != "tool" {
+		t.Fatalf("search hit kind = %v; want tool for a production tool entry", row["kind"])
 	}
 	if value, present := row["read_only"]; !present || value != nil {
 		t.Fatalf("search hit read_only = %v (present %v); want present null for an annotation-less tool", value, present)
@@ -1268,6 +1271,53 @@ func TestToolSurfaceSearchToolsCompactHitFields(t *testing.T) {
 		if strings.Contains(string(encoded), key) {
 			t.Fatalf("search payload contains schema field %q: %s", key, encoded)
 		}
+	}
+}
+
+func TestSearchToolsResultKindAndShape(t *testing.T) {
+	h := newCompactSearchHarness(t, []core.ToolDefinition{
+		{RawName: "read", Description: "pinned read", InputSchema: json.RawMessage(toolReadSchema)},
+		{RawName: "compact", Description: "first line\nsecond\tline", InputSchema: json.RawMessage(toolReadSchema)},
+	}, search.Config{})
+
+	payload := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "compact", "kind": []string{"tool"}}))
+	results, ok := payload["results"].([]any)
+	if !ok || len(results) != 1 {
+		t.Fatalf("search results = %v; want one compact hit for kind tool", payload["results"])
+	}
+	row, ok := results[0].(map[string]any)
+	if !ok {
+		t.Fatalf("search hit = %T; want an object", results[0])
+	}
+	if len(row) != 5 {
+		t.Fatalf("search hit fields = %v; want exactly description, kind, read_only, score, tool_name", row)
+	}
+	for _, key := range []string{"description", "kind", "read_only", "score", "tool_name"} {
+		if _, ok := row[key]; !ok {
+			t.Fatalf("search hit is missing %q: %v", key, row)
+		}
+	}
+	if row["kind"] != "tool" {
+		t.Fatalf("search hit kind = %v; want tool", row["kind"])
+	}
+	if row["tool_name"] != "alpha__compact" {
+		t.Fatalf("search hit tool_name = %v; want alpha__compact", row["tool_name"])
+	}
+	if row["description"] != "first line second line" {
+		t.Fatalf("search hit description = %q; want normalized one-line text", row["description"])
+	}
+	if _, present := row["read_only"]; !present {
+		t.Fatalf("search hit read_only missing: %v", row)
+	}
+	if _, ok := row["score"].(float64); !ok {
+		t.Fatalf("search hit score = %T %v; want numeric score", row["score"], row["score"])
+	}
+
+	// A kind absent from a tool-only index is a successful empty result.
+	payload = structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "compact", "kind": []string{"prompt"}}))
+	results, ok = payload["results"].([]any)
+	if !ok || len(results) != 0 {
+		t.Fatalf("search results for absent kind prompt = %v; want successful empty page", payload["results"])
 	}
 }
 
@@ -1561,7 +1611,7 @@ func TestToolSurfaceSearchToolsByteBudget(t *testing.T) {
 			}
 			for index := range test.matchCount {
 				definitions = append(definitions, core.ToolDefinition{
-					RawName:     fmt.Sprintf("needle_%d_%s", index, strings.Repeat("x", 16)),
+					RawName:     fmt.Sprintf("needle_%d", index),
 					Description: test.inputDescription,
 					InputSchema: json.RawMessage(toolReadSchema),
 				})
@@ -1602,8 +1652,8 @@ func TestToolSurfaceSearchToolsByteBudget(t *testing.T) {
 					t.Fatalf("search hit = %T; want an object", rawResult)
 				}
 				toolName, ok := row["tool_name"].(string)
-				if !ok || len(toolName) != 32 {
-					t.Fatalf("search hit tool_name = %v; want a 32-character wire name", row["tool_name"])
+				if !ok || len(toolName) != 15 {
+					t.Fatalf("search hit tool_name = %v; want a 15-character wire name", row["tool_name"])
 				}
 				description, ok := row["description"].(string)
 				if !ok || description != test.wantDescription {

@@ -1,0 +1,28 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { canonicalJson } from '/home/opencode/.omp/agent/workflow-policy/execution-contract-binding.mjs';
+const ROOT = '/home/opencode/projects/default/mcp-bridge';
+const sha = b => createHash('sha256').update(b).digest('hex');
+const specPath = `${ROOT}/.omp/artifacts/discovery-filters-kind-r3-spec-r3.md`;
+const specText = readFileSync(specPath, 'utf8');
+const specSha = sha(readFileSync(specPath));
+function region(name){const s=`<!-- specdd:${name}:start -->`,e=`<!-- specdd:${name}:end -->`;const i=specText.indexOf(s),j=specText.indexOf(e);if(i<0||j<0)throw new Error('missing '+name);return specText.slice(i+s.length,j);}
+const bindings={}; for(const n of ['requirements','design','tasks','envelope']) bindings[n]={revision:'r3',sha256:sha(Buffer.from(region(n),'utf8'))};
+const seed=JSON.parse(readFileSync(`${ROOT}/.omp/artifacts/discovery16/bootstrap-seed-r2.json`,'utf8'));
+const st=seed.state;
+st.revision='r3';
+st.spec={path:specPath,sha256:specSha,sectionBindings:bindings};
+const branch={id:'discovery-filters-kind-r3',answerIds:[],taskIds:['CR1','CT1','T1','T2'],envelopeId:'env-discovery-filters-kind-r3',sectionBindings:bindings};
+st.packet={digest:sha(Buffer.from(canonicalJson({feature:st.feature,projectRoot:ROOT,sectionBindings:bindings,branches:[branch]}),'utf8')),branches:[branch],selectedBranchId:'discovery-filters-kind-r3'};
+const reg=JSON.parse(readFileSync(`${ROOT}/.omp/plans/review-sequence.json`,'utf8'));
+const cand=reg.candidates.find(x=>x.id==='discovery-filters-kind-r3'&&x.revision==='r3');
+const rs=cand.dispatches[0].readSet.paths;
+const byId=id=>st.tasks.find(t=>t.id===id);
+byId('CR1').effects.paths=rs; byId('CT1').effects.paths=rs;
+byId('T1').effects.paths=['internal/search/search.go','internal/search/search_test.go','.omp/artifacts/receipt_T1.json'];
+byId('T2').effects.paths=['internal/catalog/schema.go','internal/catalog/catalog_test.go','internal/service/tools.go','internal/service/tools_test.go','internal/service/discovery_paging_test.go','internal/service/authorization_test.go','.omp/artifacts/receipt_T2.json'];
+st.envelope.id='env-discovery-filters-kind-r3';
+st.envelope.writePaths=[...byId('T1').effects.paths,...byId('T2').effects.paths];
+st.authorization=null; st.reviews=null; st.blockers=[]; st.capabilities=[]; st.decisions=[]; st.evidence=[]; st.suspension=null;
+writeFileSync(`${ROOT}/.omp/artifacts/discovery16/bootstrap-seed-r3.json`,JSON.stringify(seed,null,1));
+console.log('seed16 r2 ok packet',st.packet.digest.slice(0,12),'readset',rs.length);

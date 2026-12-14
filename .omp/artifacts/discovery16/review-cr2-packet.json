@@ -1,0 +1,113 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "discovery-filters-kind-r2",
+ "revision": "r2",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-S5-R1",
+   "class": "test-oracle",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec:118,30",
+   "summary": "CR-S5 wrong-type oracle payloads invalid JSON: [tool,1] malformed, decoder rejects at syntax not element type; oracle passes for wrong reason.",
+   "fix": "Pin valid JSON payloads for read_only_only string, exclude_servers scalar, exclude_servers [1], kind [\"tool\",1]."
+  },
+  {
+   "id": "CR-R2-2",
+   "class": "spec-contradiction",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec:53,71",
+   "summary": "'byte-identical' policy-disabled wording contradicts R4 additive kind field on same path.",
+   "fix": "Qualify as authorization/filtering behavior unchanged apart from mandated additive kind and new accepted inputs."
+  },
+  {
+   "id": "CR-R2-3",
+   "class": "evidence-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "spec:71,121,143; discovery_paging_test.go:116; tools_test.go:1252-1258",
+   "summary": "Stale paging golden citation (:115 vs :116) and incomplete exact-field pin scope (omits four-key allowlist loop :1252-1258).",
+   "fix": "Correct anchors; name :1252-1258 in T2."
+  },
+  {
+   "id": "CR-R2-4",
+   "class": "test-coverage",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec:37,118",
+   "summary": "No named direct-Go oracle for non-nil-empty ExcludeServers admit rejection (only Kinds named).",
+   "fix": "Extend oracle covering both lists."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery16/review-cr2-output.md",
+ "recordedAt": "2026-12-15T00:05:00Z",
+ "output": "## Code Review Summary\n\n**Mode:** specification, repair pass. Candidate `.omp/artifacts/discovery-filters-kind-r2-spec-r2.md` (r2). Read-only; no builds/tests/git run; source anchors checked in working tree.\n\n**Files Reviewed:** 15 (candidate, ticket, refiner, prior CR, cited sources/tests)\n**Verdict (PASS/REVISE/FAIL):** REVISE\n**Total Issues:** 4 (CRITICAL 0, HIGH 0, MEDIUM 2, LOW 2)\n\n### Issues\n\n[MEDIUM][test-oracle] CR-S5 wrong-type payloads are not valid JSON\nFile: `.omp/artifacts/discovery-filters-kind-r2-spec-r2.md:118` (also `:30`)\nID: CR-S5-R1\nConfidence: HIGH\nIssue: AC1 specifies non-string `kind` element \u201cas in `[tool,1]`\u201d (and prose `alpha` for `exclude_servers`). Literal `[tool,1]` is malformed JSON, so the decoder rejects at JSON syntax, not the `*[]string` element type check; the intended wrong-type oracle passes for the wrong reason.\nFix: Pin valid JSON payloads: `{\"query\":\"x\",\"read_only_only\":\"true\"}`, `{\"query\":\"x\",\"exclude_servers\":\"alpha\"}`, `{\"query\":\"x\",\"exclude_servers\":[1]}`, `{\"query\":\"x\",\"kind\":[\"tool\",1]}`.\n\n[MEDIUM][spec-contradiction] \u201cbyte-identical\u201d policy-disabled wording contradicts R4\nFile: `.omp/artifacts/discovery-filters-kind-r2-spec-r2.md:53`, `:71`\nID: CR-R2-2\nConfidence: HIGH\nIssue: Design says with policy disabled behavior is \u201cbyte-identical to today\u201d, and T2 prohibits \u201cchanging the policy-disabled path in any observable way\u201d, while R4/AC4 and T2 themselves add `kind` to every result (and R1 accepts new fields) on that same path. Verification could treat the mandated change as a violation.\nFix: Qualify both statements as authorization/filtering behavior unchanged apart from the mandated additive `kind` field and new accepted inputs.\n\n[LOW][evidence-accuracy] Stale paging golden citation and incomplete exact-field pin scope\nFile: `.omp/artifacts/discovery-filters-kind-r2-spec-r2.md:71,121,143`\nID: CR-R2-3\nConfidence: HIGH\nIssue: Golden hit row is `internal/service/discovery_paging_test.go:116` (payload `:119`), not `:115`. T2 names `tools_test.go:1249-1250` but omits the four-key allowlist loop at `:1252-1258`, which must include `kind`.\nFix: Correct line anchors and name `:1252-1258` in T2.\n\n[LOW][test-coverage] No named direct-Go oracle for non-nil-empty `ExcludeServers`\nFile: `.omp/artifacts/discovery-filters-kind-r2-spec-r2.md:37,118`\nID: CR-R2-4\nConfidence: MEDIUM\nIssue: Design pins `admit` rejection of non-nil-empty `ExcludeServers`, but AC1/R6 only name an oracle for `Kinds` (`TestAdmitRejectsNonNilEmptyKinds`).\nFix: Extend that oracle (or name a test) covering both lists.\n\n### Closure Evidence\n- CR-S1 CLOSED: schema files in T2 write set; AC1/T2 pin property shapes; `catalog_test.go` oracle. Failure-property absence verified (`schema.go:35-61`).\n- CR-S2 CLOSED except LOW citation detail above: both exact-shape pins are in T2 and `kind:tool` alphabetical ordering is correct (`tools.go:1815`, `discovery_paging_test.go:116`).\n- CR-S3 CLOSED: R5 exception, Design and AC5 align with `search.go:592` and `tools.go:766-782`.\n- CR-S4 CLOSED for `Kinds`: decoder normalization vs `admit` rejection pinned (`:30,:37,:118`); LOW oracle gap for `ExcludeServers` above.\n- CR-S5 NOT CLOSED: see CR-S5-R1 invalid JSON oracle payloads.\n- CR-S6 CLOSED: `embedding.go:45` correctly classified non-indexed; other indexed construction is `tools.go:684`.\n- CR-S7 CLOSED: decoder/admit order consistent with HEAD checks and compound oracles.\n\n### Positive Observations\n- Validation precedence is now total and consistent across decoder and `admit`.\n- Authorization predicate placement is pinned with schema/eligibility checks and preserves backend visibility semantics.\n- `kind` effective-default (`\"\"`\u2192`tool`) preserves existing direct-Go fixtures.\n\n### Review Limits\nSpecification-only; no implementation exists to test. Cited working-tree files were inspected; git revision identity and test execution were not independently run.\n\n### Recommendation\nREQUEST CHANGES",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery-filters-kind-r2-spec-r2.md",
+   "sha256": "681145dfa031bef57c441caff3492867de757afe72bc36a039b264d6964a9c62"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery16/review-scope-r2.json",
+   "sha256": "1e6ebd6759db6f1ab5670f9919e0ebf76bdc20c4577a87eb222f70dc01afadcd"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewFiltersKindR2",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "discovery-filters-kind-r2",
+   "targetRevision": "r2",
+   "taskSha256": "d75b182c614fe5df0db805e7421484dbdf57038815f75406431a71c3625a320f",
+   "instructionsSha256": "92a3f25ba22a5d323391a233f4e7bec76136a7147969393ae64a9385be63cae6",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/serve_hybrid_metadata_test.go",
+     "internal/catalog/catalog_test.go",
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/authorization_test.go",
+     "internal/service/discovery_paging_test.go",
+     "internal/service/embedding.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticFiltersKindR2",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "discovery-filters-kind-r2",
+   "targetRevision": "r2",
+   "taskSha256": "2ba38fe8f0e92b4e8a398075a28b5b60330e8e4c47e6e8fce97360acacd12afa",
+   "instructionsSha256": "79194e33fb8ee5b78e07ff94894cd93564c522312ecc5c4ea249074139881b54",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/serve_hybrid_metadata_test.go",
+     "internal/catalog/catalog_test.go",
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/authorization_test.go",
+     "internal/service/discovery_paging_test.go",
+     "internal/service/embedding.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "96960d9f-744d-4e3e-8a52-6618ae6c5b84"
+}

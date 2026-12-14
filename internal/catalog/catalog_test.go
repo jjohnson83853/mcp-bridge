@@ -66,6 +66,36 @@ func TestSearchToolsSchemaMatchesContract(t *testing.T) {
 	if !ok || readOnly["type"] != "boolean" {
 		t.Fatalf("search_tools read_only = %v; want boolean property", properties["read_only"])
 	}
+	readOnlyOnly, ok := properties["read_only_only"].(map[string]any)
+	if !ok || readOnlyOnly["type"] != "boolean" {
+		t.Fatalf("search_tools read_only_only = %v; want boolean property", properties["read_only_only"])
+	}
+	excludeServers, ok := properties["exclude_servers"].(map[string]any)
+	if !ok || excludeServers["type"] != "array" || excludeServers["uniqueItems"] != true || excludeServers["maxItems"] != 32 {
+		t.Fatalf("search_tools exclude_servers = %v; want unique array with maxItems 32", properties["exclude_servers"])
+	}
+	if _, hasMin := excludeServers["minItems"]; hasMin {
+		t.Fatalf("search_tools exclude_servers has unexpected minItems: %v", excludeServers["minItems"])
+	}
+	excludeItems := excludeServers["items"].(map[string]any)
+	if excludeItems["type"] != "string" || excludeItems["pattern"] != catalog.ServerIDPattern {
+		t.Fatalf("search_tools exclude_servers items = %v; want string matching %s", excludeItems, catalog.ServerIDPattern)
+	}
+	kindProp, ok := properties["kind"].(map[string]any)
+	if !ok || kindProp["type"] != "array" || kindProp["uniqueItems"] != true || kindProp["maxItems"] != 32 {
+		t.Fatalf("search_tools kind = %v; want unique array with maxItems 32", properties["kind"])
+	}
+	if _, hasMin := kindProp["minItems"]; hasMin {
+		t.Fatalf("search_tools kind has unexpected minItems: %v", kindProp["minItems"])
+	}
+	kindItems := kindProp["items"].(map[string]any)
+	if kindItems["type"] != "string" {
+		t.Fatalf("search_tools kind items = %v; want string items", kindItems)
+	}
+	enum, ok := kindItems["enum"].([]string)
+	if !ok || len(enum) != 3 || enum[0] != "tool" || enum[1] != "prompt" || enum[2] != "resource" {
+		t.Fatalf("search_tools kind items enum = %v; want [tool prompt resource]", kindItems["enum"])
+	}
 	// The removed namespace field must never reappear.
 	if _, present := properties["namespace"]; present {
 		t.Fatalf("search_tools advertises a namespace field: %v", properties)

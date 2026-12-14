@@ -1,0 +1,12 @@
+{
+ "i": "Critic GH #16 spec r2",
+ "context": "{\"instructions\": \"# Shared review packet \\u2014 GH #16 discovery-enrichment ticket 03 search filters + result kind (Critic gate, repair pass)\\n\\nRepo: /home/opencode/projects/default/mcp-bridge (Go MCP bridge) at HEAD b30c3222. Read-only; no edits, no mutating commands.\\n\\nCandidate: .omp/artifacts/discovery-filters-kind-r2-spec-r2.md (assembled r2 from r1 sha256 27954d4f5a8422bc4dacc467a11c16502df25e616d9c537436d3b4896969907b), candidateId discovery-filters-kind-r2, revision r2, author planner. Mode: specification, repair pass. Recorded: CR r1 REQUEST CHANGES (CR-S1..S7).\\nStaged ticket: .omp/artifacts/discovery16/tickets/03-search-filters-and-kind.md. Refiner: .omp/artifacts/discovery16/refiner-assessment.md.\\nGate-check: every ticket AC retained with anchors; sections complete; task ids CR1/CT1/T1/T2; no scope beyond ticket 03; AC oracles discriminate and run at owner tasks; CR-S repairs complete incl. advertised-schema completeness. Return verdict per your role contract with evidence-backed findings.\\n\\nReturn verdict per your role contract with evidence-backed findings.\\n\\n\\nReturn verdict per your role contract with evidence-backed findings.\\n\\n```review-read-set\\n{\\\"paths\\\": [\\\"cmd/mcp-bridge/serve_hybrid_metadata_test.go\\\", \\\"internal/catalog/catalog_test.go\\\", \\\"internal/catalog/schema.go\\\", \\\"internal/search/search.go\\\", \\\"internal/search/search_test.go\\\", \\\"internal/service/authorization_test.go\\\", \\\"internal/service/discovery_paging_test.go\\\", \\\"internal/service/embedding.go\\\", \\\"internal/service/tool_metadata.go\\\", \\\"internal/service/tools.go\\\", \\\"internal/service/tools_test.go\\\"]}\\n```\"}",
+ "tasks": [
+  {
+   "name": "CriticFiltersKindR2",
+   "agent": "critic",
+   "task": "Independent SpecDD gate review of candidate discovery-filters-kind-r2 for GH #16. Check AC retention, section completeness, scope containment, oracle discrimination, CR-S repair completeness. Return structured verdict with evidence.",
+   "solutionSpace": "several design shapes; independent feasibility review of planner spec against HEAD sources, no prescribed verdict"
+  }
+ ]
+}

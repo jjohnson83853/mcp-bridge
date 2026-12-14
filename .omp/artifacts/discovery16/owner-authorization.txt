@@ -1,0 +1,2 @@
+Owner authorization (2026-12-14 chat, verbatim): "start with #14 then pr://19", then sequencing answer "do16first".
+Scope: implement GH #16 [discovery-enrichment] 03 — search_tools filters and result kind (read_only_only, exclude_servers, kind param + kind on every result), full SpecDD cycle: planner spec -> independent CodeReviewer+Critic PASS -> engineer -> verify -> push main. GH #19 resumes after #16 lands (owner sequencing decision).

@@ -1,0 +1,12 @@
+{
+ "i": "Review GH #16 spec r2 (repair pass)",
+ "context": "{\"instructions\": \"# Shared review packet \\u2014 GH #16 discovery-enrichment ticket 03 search filters + result kind (specification review, CodeReviewer, repair pass)\\n\\nRepo: /home/opencode/projects/default/mcp-bridge (Go MCP bridge) at HEAD b30c3222. Read-only; no edits, no mutating commands.\\n\\nCandidate: .omp/artifacts/discovery-filters-kind-r2-spec-r2.md (assembled r2 from r1 sha256 27954d4f5a8422bc4dacc467a11c16502df25e616d9c537436d3b4896969907b), candidateId discovery-filters-kind-r2, revision r2, author planner. Mode: specification, repair pass answering CR-S1..CR-S7 (.omp/artifacts/discovery16/review-cr1-output.md, verdict REQUEST CHANGES, recorded).\\nStaged ticket: .omp/artifacts/discovery16/tickets/03-search-filters-and-kind.md. Refiner: .omp/artifacts/discovery16/refiner-assessment.md.\\nVerify at HEAD: catalog SearchToolsInputSchema declaration feasibility, discovery_paging golden impact, R5 servers[].tools qualification, Kinds empty-admit pin, wrong-type oracles, embedding.go:45 note, validation-order pin. Attack remaining breaks or scope creep beyond ticket 03. Return verdict per your role contract with evidence-backed findings.\\n\\nReturn verdict per your role contract with evidence-backed findings.\\n\\n\\nReturn verdict per your role contract with evidence-backed findings.\\n\\n```review-read-set\\n{\\\"paths\\\": [\\\"cmd/mcp-bridge/serve_hybrid_metadata_test.go\\\", \\\"internal/catalog/catalog_test.go\\\", \\\"internal/catalog/schema.go\\\", \\\"internal/search/search.go\\\", \\\"internal/search/search_test.go\\\", \\\"internal/service/authorization_test.go\\\", \\\"internal/service/discovery_paging_test.go\\\", \\\"internal/service/embedding.go\\\", \\\"internal/service/tool_metadata.go\\\", \\\"internal/service/tools.go\\\", \\\"internal/service/tools_test.go\\\"]}\\n```\"}",
+ "tasks": [
+  {
+   "name": "ReviewFiltersKindR2",
+   "agent": "code-reviewer",
+   "task": "Independent specification review (repair pass) of candidate discovery-filters-kind-r2 for GH #16. Verify CR-S1..S7 repairs against HEAD sources cited in instructions. Report findings with file:line evidence; verdict PASS/REVISE/FAIL per your schema.",
+   "solutionSpace": "several design shapes; independent feasibility review of planner spec against HEAD sources, no prescribed verdict"
+  }
+ ]
+}

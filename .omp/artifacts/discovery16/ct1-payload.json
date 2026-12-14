@@ -1,0 +1,12 @@
+{
+ "i": "Critic GH #16 spec r1",
+ "context": "{\"instructions\": \"# Shared review packet \\u2014 GH #16 discovery-enrichment ticket 03 search filters + result kind (Critic gate)\\n\\nRepo: /home/opencode/projects/default/mcp-bridge (Go MCP bridge) at HEAD b30c3222. Read-only; no edits, no mutating commands.\\n\\nCandidate: .omp/artifacts/discovery16/spec-r1.md sha256 27954d4f5a8422bc4dacc467a11c16502df25e616d9c537436d3b4896969907b, candidateId discovery-filters-kind, revision r1, author planner.\\nStaged ticket: .omp/artifacts/discovery16/tickets/03-search-filters-and-kind.md (AC-1..AC-6). Refiner: .omp/artifacts/discovery16/refiner-assessment.md.\\nGate-check: every ticket AC retained as spec AC with ticket-correspondence anchors; sections requirements/design/tasks/envelope/acceptance complete; task ids CR1/CT1/T1/T2; no scope beyond ticket 03 (prompt/resource ingestion excluded, #19 downstream); AC oracles discriminate pre/post behavior and run at owner tasks; authorization never weakened. Return verdict per your role contract with evidence-backed findings.\\n\\nReturn verdict per your role contract with evidence-backed findings.\\n\\n```review-read-set\\n{\\\"paths\\\": [\\\"internal/search/search.go\\\", \\\"internal/search/search_test.go\\\", \\\"internal/service/authorization_test.go\\\", \\\"internal/service/tool_metadata.go\\\", \\\"internal/service/tools.go\\\", \\\"internal/service/tools_test.go\\\"]}\\n```\"}",
+ "tasks": [
+  {
+   "name": "CriticFiltersKindR1",
+   "agent": "critic",
+   "task": "Independent SpecDD gate review of candidate discovery-filters-kind r1 for GH #16. Check AC retention, section completeness, scope containment (#19 ingestion excluded), oracle discrimination, authorization safety. Return structured verdict with evidence.",
+   "solutionSpace": "several design shapes; independent feasibility review of planner spec against HEAD sources, no prescribed verdict"
+  }
+ ]
+}

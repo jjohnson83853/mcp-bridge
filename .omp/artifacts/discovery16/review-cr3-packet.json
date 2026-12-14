@@ -1,0 +1,86 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "discovery-filters-kind-r3",
+ "revision": "r3",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "CR-R3-0",
+   "class": "none",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "review-cr3-output.md (Total Issues: 0)",
+   "summary": "CodeReviewer APPROVE with zero issues (CRITICAL 0, HIGH 0, MEDIUM 0, LOW 0); marker recorded because round recorder requires non-empty findings.",
+   "fix": "None required."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery16/review-cr3-output.md",
+ "recordedAt": "2026-12-15T00:35:00Z",
+ "output": "## Code Review Summary\n\n**Mode:** specification, repair pass 2. Candidate `.omp/artifacts/discovery-filters-kind-r3-spec-r3.md` (r3, discovery-filters-kind). Read-only; no edits, mutating commands, builds, or tests; anchors verified against working-tree HEAD sources.\n\n**Files Reviewed:** 15 (candidate r3, staged ticket 03, refiner/prior CR, cited source and test anchors)\n**Total Issues:** 0 (CRITICAL 0, HIGH 0, MEDIUM 0, LOW 0)\n\n### Closure Evidence\n- **CR-S5-R1 CLOSED:** R1 (`:6`), Design (`:29-30`), AC1 (`:118`), and Evidence (`:161`) pin the four syntactically valid JSON payloads `{\"query\":\"x\",\"read_only_only\":\"true\"}`, `{\"query\":\"x\",\"exclude_servers\":\"alpha\"}`, `{\"query\":\"x\",\"exclude_servers\":[1]}`, and `{\"query\":\"x\",\"kind\":[\"tool\",1]}`. All parse as JSON and fail Go's struct/`*[]string` type decode, not JSON syntax (`internal/search/search.go:203-220`).\n- **CR-R2-2 CLOSED:** Design (`:53`) and T2 (`:71`) qualify policy-disabled behavior as unchanged \u201capart from the mandated additive `kind` result field and the newly accepted request inputs\u201d; Decision log (`:152`) matches.\n- **CR-R2-3 CLOSED:** Verified anchors: golden hit row `internal/service/discovery_paging_test.go:116`, assembled exact payload `:119`; exact-field pin `internal/service/tools_test.go:1249-1250` and allowlist/assertion block `:1252-1258` (loop at `:1252-1256`). Cited in T2 (`:71`), AC4 (`:121`), and Evidence (`:161`).\n- **CR-R2-4 CLOSED:** AC1 (`:118`), R6 (`:11`), T1 (`:70`), and Evidence (`:161`) all extend the single named `TestAdmitRejectsNonNilEmptyKinds` oracle to cover non-nil-empty `ExcludeServers` (`invalid_filter` / `exclude_servers must not be empty when provided`) alongside `Kinds`, with nil admitting. Consistent with HEAD `admit` non-nil-empty `Servers` precedent (`internal/search/search.go:714-721`).\n\n### Other Delta Checks\n- No scope creep beyond ticket 03 / refiner envelope; write sets unchanged.\n- Advertised schema anchor (`internal/catalog/schema.go:35-61`) and test anchor (`internal/catalog/catalog_test.go:39-70`) match HEAD; guidance-description pins (`cmd/mcp-bridge/serve_hybrid_metadata_test.go:149`) remain outside the write set.\n- Validation wording (\u201ccount zero\u201d in AC2, decoder/admit precedence) remains consistent with `internal/search/search.go:699-721` and existing payload rendering (`internal/service/tools.go:1815-1857`).\n\n### Positive Observations\n- Repair precisely addresses r2 findings without widening the design; wrong-type oracles now test the intended type-check layer.\n- Exact-pin scope includes both paging and compact-hit tests, with correct alphabetical `kind` placement.\n\n### Review Limits\nSpecification-only; no implementation exists to execute. Git revision identity was not independently checked; cited files were inspected in the working tree.\n\n### Recommendation\nAPPROVE",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery-filters-kind-r3-spec-r3.md",
+   "sha256": "aae6c36232b4156bf14aa1a538c3f17c88a6eb8609c6b2d031ef609dc81c85aa"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery16/review-scope-r3.json",
+   "sha256": "c176673c16476d5798a94b755662c1c59229f0164cfccbe7fdd377cc465dd21a"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewFiltersKindR3",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "discovery-filters-kind-r3",
+   "targetRevision": "r3",
+   "taskSha256": "b67dc68aeab50f146269a8b13dc947683a8c6a27313b2b66216832e3d36634ba",
+   "instructionsSha256": "5b4610a7a58c6ff8819b595391015eee64de5beda06017985578a4d3f43468a3",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/serve_hybrid_metadata_test.go",
+     "internal/catalog/catalog_test.go",
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/authorization_test.go",
+     "internal/service/discovery_paging_test.go",
+     "internal/service/embedding.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticFiltersKindR3",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "discovery-filters-kind-r3",
+   "targetRevision": "r3",
+   "taskSha256": "799034c7aefe855428f2f9f0e54e494443d72bedf071abb0cfc50e116c7d5e1f",
+   "instructionsSha256": "f79909d4bfd660e124b1d5c7f41a648aa629dd10edd6cf2808ca553ead389535",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/serve_hybrid_metadata_test.go",
+     "internal/catalog/catalog_test.go",
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/authorization_test.go",
+     "internal/service/discovery_paging_test.go",
+     "internal/service/embedding.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "ab98179d-946f-489b-9f5f-338f5d41cbe1"
+}

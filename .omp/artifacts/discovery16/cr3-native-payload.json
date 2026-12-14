@@ -1,0 +1,12 @@
+{
+ "i": "Review GH #16 spec r3 (repair pass 2)",
+ "context": "{\"instructions\": \"# Shared review packet \\u2014 GH #16 discovery-enrichment ticket 03 search filters + result kind (specification review, CodeReviewer, repair pass 2)\\n\\nRepo: /home/opencode/projects/default/mcp-bridge (Go MCP bridge) at HEAD b30c3222. Read-only; no edits, no mutating commands.\\n\\nCandidate: .omp/artifacts/discovery-filters-kind-r3-spec-r3.md (assembled r3 from r2 sha256 681145dfa031bef57c441caff3492867de757afe72bc36a039b264d6964a9c62), candidateId discovery-filters-kind-r3, revision r3, author planner. Mode: specification, repair pass answering CR-S5-R1, CR-R2-2, CR-R2-3, CR-R2-4 (.omp/artifacts/discovery16/review-cr2-output.md; CR-S1..S4,S6,S7 closed).\\nStaged ticket: .omp/artifacts/discovery16/tickets/03-search-filters-and-kind.md. Refiner: .omp/artifacts/discovery16/refiner-assessment.md.\\nVerify at HEAD: valid-JSON wrong-type oracle payloads, byte-identical qualification, paging golden :116 + tools_test allowlist :1252-1258 anchors, ExcludeServers admit oracle. Attack remaining breaks or scope creep beyond ticket 03. Return verdict per your role contract with evidence-backed findings.\\n\\nReturn verdict per your role contract with evidence-backed findings.\\n\\n```review-read-set\\n{\\\"paths\\\": [\\\"cmd/mcp-bridge/serve_hybrid_metadata_test.go\\\", \\\"internal/catalog/catalog_test.go\\\", \\\"internal/catalog/schema.go\\\", \\\"internal/search/search.go\\\", \\\"internal/search/search_test.go\\\", \\\"internal/service/authorization_test.go\\\", \\\"internal/service/discovery_paging_test.go\\\", \\\"internal/service/embedding.go\\\", \\\"internal/service/tool_metadata.go\\\", \\\"internal/service/tools.go\\\", \\\"internal/service/tools_test.go\\\"]}\\n```\"}",
+ "tasks": [
+  {
+   "name": "ReviewFiltersKindR3",
+   "agent": "code-reviewer",
+   "task": "Independent specification review (repair pass 2) of candidate discovery-filters-kind-r3 for GH #16. Verify CR-S5-R1/CR-R2-2/CR-R2-3/CR-R2-4 repairs against HEAD sources cited in instructions. Report findings with file:line evidence; verdict PASS/REVISE/FAIL per your schema.",
+   "solutionSpace": "several design shapes; independent feasibility review of planner spec against HEAD sources, no prescribed verdict"
+  }
+ ]
+}

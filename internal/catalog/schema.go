@@ -57,6 +57,21 @@ func SearchToolsInputSchema(topKDefault, topKMax int) map[string]any {
 			"read_only": map[string]any{
 				"type": "boolean",
 			},
+			"read_only_only": map[string]any{
+				"type": "boolean",
+			},
+			"exclude_servers": map[string]any{
+				"type":        "array",
+				"uniqueItems": true,
+				"maxItems":    32,
+				"items":       map[string]any{"type": "string", "pattern": ServerIDPattern},
+			},
+			"kind": map[string]any{
+				"type":        "array",
+				"uniqueItems": true,
+				"maxItems":    32,
+				"items":       map[string]any{"type": "string", "enum": []string{"tool", "prompt", "resource"}},
+			},
 		},
 	}
 }

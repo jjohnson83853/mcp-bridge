@@ -1,0 +1,12 @@
+{
+ "intent": "Repairing GH #16 specification r2 per CR residuals",
+ "instructions": "You are the SpecDD planner repairing GH #16 candidate discovery-filters-kind-r2 spec .omp/artifacts/discovery-filters-kind-r2-spec-r2.md sha256 681145dfa031bef57c441caff3492867de757afe72bc36a039b264d6964a9c62 per CodeReviewer findings CR-S5-R1, CR-R2-2, CR-R2-3, CR-R2-4 in .omp/artifacts/discovery16/review-cr2-output.md (verdict REQUEST CHANGES, recorded; CR-S1..S4,S6,S7 closed). Return spec-revision-delta JSON only: candidateId discovery-filters-kind-r3, revision r3, priorRevision r2 (path .omp/artifacts/discovery-filters-kind-r2-spec-r2.md sha256 681145dfa031bef57c441caff3492867de757afe72bc36a039b264d6964a9c62), suppliedFindingIds [CR-S5-R1,CR-R2-2,CR-R2-3,CR-R2-4], claim changed sections only, task ledger ids CR1/CT1/T1/T2. Repairs: CR-S5-R1 pin valid-JSON wrong-type payloads exactly (read_only_only string, exclude_servers scalar, exclude_servers [1], kind [tool,1] quoted); CR-R2-2 qualify byte-identical/policy-disabled wording as authorization/filtering unchanged apart from additive kind + new inputs; CR-R2-3 correct discovery_paging_test.go:116 anchor and name tools_test.go:1252-1258 allowlist loop in T2; CR-R2-4 extend non-nil-empty admit oracle to ExcludeServers too. Verify anchors at HEAD. Structured yield only, valid JSON.",
+ "tasks": [
+  {
+   "name": "RepairIssue16R3",
+   "agent": "planner",
+   "task": "Return spec-revision-delta JSON only repairing GH #16 candidate spec r2 per CR-S5-R1/CR-R2-2/CR-R2-3/CR-R2-4 in instructions. Delta candidateId discovery-filters-kind-r3, revision r3, priorRevision r2. Task ids CR1/CT1/T1/T2. Verify anchors at HEAD. Structured yield only.",
+   "solutionSpace": "one bounded repair delta: 4 small precise residuals, no new scope"
+  }
+ ]
+}

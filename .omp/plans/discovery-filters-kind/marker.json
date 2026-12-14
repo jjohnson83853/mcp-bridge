@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "feature": "discovery-filters-kind",
+  "revision": "r3",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "authorizationId": "owner-authorization:f367da3fea8c82b16a58598bbe5dd91c",
+  "envelopeId": "env-discovery-filters-kind-r3",
+  "packetDigest": "68e161acf6b259f71d7aaeeaf0ad4d3d8a9f505779e35363cce9f99179feadb4",
+  "selectedBranchId": "discovery-filters-kind-r3"
+}

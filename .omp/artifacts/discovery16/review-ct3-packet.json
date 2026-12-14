@@ -1,0 +1,86 @@
+{
+ "role": "critic",
+ "reviewerId": "critic",
+ "candidateId": "discovery-filters-kind-r3",
+ "revision": "r3",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "PASS",
+ "findings": [
+  {
+   "id": "CT3-0",
+   "class": "none",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "review-ct3-output.md (Findings by ID: none)",
+   "summary": "Critic PASS with no findings; marker recorded for packet completeness.",
+   "fix": "None required."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery16/review-ct3-output.md",
+ "recordedAt": "2026-12-15T00:45:00Z",
+ "output": "### Verdict\nPASS\n\nSpec ID: discovery-filters-kind (candidate discovery-filters-kind-r3)\nRevision: r3\nFindings by ID: none\n\n**Coverage**\n- All six ticket anchors remain represented by R1\u2013R6 \u2192 AC1\u2013AC6 \u2192 T1/T2; task dependencies, write sets, negative cases and verification commands are explicit.\n- Scope remains ticket 03: no ingestion, configuration, ranking algorithm or dispatch-authorization changes.\n- Oracles discriminate post-limit filtering from pre-limit eligibility, malformed JSON from wrong field types, and nil/wire-empty/direct-Go-empty inputs.\n- Section 7 documents proportionate observability exceptions, consequences and AC/T-linked failure visibility. Section 8 provides ordered rollback without persistent-data migration.\n\n**Closures independently verified**\n- **CR-S5-R1:** valid-JSON wrong-type payloads consistently pinned in R1, Design and AC1; strict decoding confirmed at `internal/search/search.go:203-220`.\n- **CR-R2-2:** Design/T2 compatibility wording explicitly permits the additive field and inputs.\n- **CR-R2-3:** paging golden and compact-field loop anchors confirmed at `internal/service/discovery_paging_test.go:116-119` and `internal/service/tools_test.go:1249-1258`.\n- **CR-R2-4:** AC1/T1 require both direct-Go empty-list rejection cases and nil controls.\n\n**Risk checks**\nAuthorization remains per-call rather than cached principal state; the existing post-filter guard and server visibility intersection remain required. Confirmed current boundary at `internal/service/tools.go:725-790`, silent-filter assertions at `internal/service/authorization_test.go:263-292`, and renderer semantics at `internal/service/tools.go:1815-1857`. The retained visible-server aggregate count is explicitly reconciled rather than silently weakened.\n\nReviewed changed sections and dispositions recorded in `.omp/artifacts/discovery16/review-scope-r3.json`, plus unchanged observability/release sections to verify visibility and recovery invariants. No third-party dependency additions are proposed.\n\n**Limits**\nSpecification review only: no mutations, tests or builds executed; commit identity and artifact hashes were not independently recomputed. No implementation/runtime success claimed. No tasks or approvals invalidated. PASS is technical only; user checkpoints still govern execution.",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery-filters-kind-r3-spec-r3.md",
+   "sha256": "aae6c36232b4156bf14aa1a538c3f17c88a6eb8609c6b2d031ef609dc81c85aa"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery16/review-scope-r3.json",
+   "sha256": "c176673c16476d5798a94b755662c1c59229f0164cfccbe7fdd377cc465dd21a"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewFiltersKindR3",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "discovery-filters-kind-r3",
+   "targetRevision": "r3",
+   "taskSha256": "b67dc68aeab50f146269a8b13dc947683a8c6a27313b2b66216832e3d36634ba",
+   "instructionsSha256": "5b4610a7a58c6ff8819b595391015eee64de5beda06017985578a4d3f43468a3",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/serve_hybrid_metadata_test.go",
+     "internal/catalog/catalog_test.go",
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/authorization_test.go",
+     "internal/service/discovery_paging_test.go",
+     "internal/service/embedding.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticFiltersKindR3",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "discovery-filters-kind-r3",
+   "targetRevision": "r3",
+   "taskSha256": "799034c7aefe855428f2f9f0e54e494443d72bedf071abb0cfc50e116c7d5e1f",
+   "instructionsSha256": "f79909d4bfd660e124b1d5c7f41a648aa629dd10edd6cf2808ca553ead389535",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/serve_hybrid_metadata_test.go",
+     "internal/catalog/catalog_test.go",
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/authorization_test.go",
+     "internal/service/discovery_paging_test.go",
+     "internal/service/embedding.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "033e7400-123d-4e9c-b8e7-e8d2787927d2"
+}

@@ -1,0 +1,47 @@
+{
+ "candidateId": "discovery-filters-kind-r2",
+ "revision": "r2",
+ "reviewerId": "code-reviewer",
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-S5-R1",
+   "class": "test-oracle",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec:118,30",
+   "summary": "CR-S5 wrong-type oracle payloads invalid JSON: [tool,1] malformed, decoder rejects at syntax not element type; oracle passes for wrong reason.",
+   "fix": "Pin valid JSON payloads for read_only_only string, exclude_servers scalar, exclude_servers [1], kind [\"tool\",1]."
+  },
+  {
+   "id": "CR-R2-2",
+   "class": "spec-contradiction",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec:53,71",
+   "summary": "'byte-identical' policy-disabled wording contradicts R4 additive kind field on same path.",
+   "fix": "Qualify as authorization/filtering behavior unchanged apart from mandated additive kind and new accepted inputs."
+  },
+  {
+   "id": "CR-R2-3",
+   "class": "evidence-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "spec:71,121,143; discovery_paging_test.go:116; tools_test.go:1252-1258",
+   "summary": "Stale paging golden citation (:115 vs :116) and incomplete exact-field pin scope (omits four-key allowlist loop :1252-1258).",
+   "fix": "Correct anchors; name :1252-1258 in T2."
+  },
+  {
+   "id": "CR-R2-4",
+   "class": "test-coverage",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec:37,118",
+   "summary": "No named direct-Go oracle for non-nil-empty ExcludeServers admit rejection (only Kinds named).",
+   "fix": "Extend oracle covering both lists."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/discovery16/review-cr2-packet.json",
+ "dispatchName": "ReviewFiltersKindR2",
+ "recordedAt": "2026-12-15T00:05:00Z"
+}

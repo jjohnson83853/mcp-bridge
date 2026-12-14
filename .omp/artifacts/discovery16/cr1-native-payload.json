@@ -1,0 +1,12 @@
+{
+ "i": "Review GH #16 spec r1 search filters",
+ "context": "{\"instructions\": \"# Shared review packet \\u2014 GH #16 discovery-enrichment ticket 03 search filters + result kind (specification review, CodeReviewer)\\n\\nRepo: /home/opencode/projects/default/mcp-bridge (Go MCP bridge) at HEAD b30c3222. Read-only; no edits, no mutating commands.\\n\\nCandidate: .omp/artifacts/discovery16/spec-r1.md sha256 27954d4f5a8422bc4dacc467a11c16502df25e616d9c537436d3b4896969907b, candidateId discovery-filters-kind, revision r1, author planner.\\nStaged ticket: .omp/artifacts/discovery16/tickets/03-search-filters-and-kind.md (AC-1..AC-6). Refiner: .omp/artifacts/discovery16/refiner-assessment.md.\\nVerify at HEAD: internal/search/search.go DecodeRequest pointer decoding/bounds and eligible-before-topk, internal/service/tools.go result rendering + authorization (allowsTool), tool_metadata.go effectiveReadOnlyHint. Attack: wire-shape/bounds coherence, read_only_only vs read_only conjunction semantics, kind defaults for absent kinds, full-page vs authorization reconciliation (AC-5), contradictory-input rejection determinism, AC oracle placement. Return verdict per your role contract with evidence-backed findings.\\n\\nReturn verdict per your role contract with evidence-backed findings.\\n\\n```review-read-set\\n{\\\"paths\\\": [\\\"internal/search/search.go\\\", \\\"internal/search/search_test.go\\\", \\\"internal/service/authorization_test.go\\\", \\\"internal/service/tool_metadata.go\\\", \\\"internal/service/tools.go\\\", \\\"internal/service/tools_test.go\\\"]}\\n```\"}",
+ "tasks": [
+  {
+   "name": "ReviewFiltersKindR1",
+   "agent": "code-reviewer",
+   "task": "Independent specification review of candidate discovery-filters-kind r1 for GH #16. Verify wire contract, filter conjunction, kind defaults, full-page/authorization reconciliation against HEAD sources cited in instructions. Report findings with file:line evidence; verdict PASS/REVISE/FAIL per your schema.",
+   "solutionSpace": "several design shapes; independent feasibility review of planner spec against HEAD sources, no prescribed verdict"
+  }
+ ]
+}

@@ -14,6 +14,8 @@ import (
 
 	"github.com/jjohnson83853/mcp-bridge/internal/auth"
 	"github.com/jjohnson83853/mcp-bridge/internal/catalog"
+	"github.com/jjohnson83853/mcp-bridge/internal/config"
+	"github.com/jjohnson83853/mcp-bridge/internal/core"
 	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 	"github.com/jjohnson83853/mcp-bridge/internal/search"
 )
@@ -125,6 +127,89 @@ func newAuthzHarness(t *testing.T) *authzHarness {
 		surface: surface, client: client, upstream: upstream, assembly: assembly,
 		resolver: resolver, metrics: metrics, out: out, errOut: errOut,
 	}
+}
+
+// newAuthzBackfillHarness builds a policy-enabled harness with two
+// unauthorized and two authorized apple tools: identical descriptions
+// tie on BM25, and at least one unauthorized tool ranks inside an
+// unfiltered top-2 page, so post-truncation filtering would return a
+// short page while eligibility filtering backfills both authorized hits.
+func newAuthzBackfillHarness(t *testing.T) *authzHarness {
+	t.Helper()
+	definitions := []core.ToolDefinition{
+		{RawName: "aaa_hidden", Description: "apple", InputSchema: json.RawMessage(`{"type":"object"}`)},
+		{RawName: "aab_hidden", Description: "apple", InputSchema: json.RawMessage(`{"type":"object"}`)},
+		{RawName: "zza_allowed", Description: "apple", InputSchema: json.RawMessage(`{"type":"object"}`)},
+		{RawName: "zzb_allowed", Description: "apple", InputSchema: json.RawMessage(`{"type":"object"}`)},
+	}
+	upstream := &progressiveTestUpstream{}
+	deps := progressiveTestDeps(upstream)
+	deps.Discover = func(config.Server) ([]core.ToolDefinition, error) {
+		return definitions, nil
+	}
+	runtime := NewRuntime()
+	assembly, err := runtime.Reload(progressiveTestConfig(t, "aaa_hidden"), deps)
+	if err != nil {
+		t.Fatalf("admit authz backfill generation: %v", err)
+	}
+	server := NewMCPServer()
+	out := &bytes.Buffer{}
+	errOut := &bytes.Buffer{}
+	logger := observe.NewLogger(out, errOut)
+	metrics := observe.NewMetrics(nil)
+	resolver := &authzResolverStub{principal: readerPrincipal()}
+	policy := auth.Policy{
+		Enabled:     true,
+		SystemScope: "mcp-system",
+		Scopes: map[string]auth.Grant{
+			"notes:read": {Tools: []auth.ToolGrant{
+				{Server: "alpha", Tool: "zza_allowed"},
+				{Server: "alpha", Tool: "zzb_allowed"},
+			}},
+		},
+	}
+	surface, err := NewToolSurface(runtime, ToolSurfaceConfig{
+		Model:    search.ModelIdentity{Provider: "test", Model: "authz", Dimensions: 1, FormatVersion: "v1"},
+		Logger:   logger,
+		Metrics:  metrics,
+		Policy:   policy,
+		Resolver: resolver,
+	})
+	if err != nil {
+		t.Fatalf("NewToolSurface: %v", err)
+	}
+	if err := surface.Register(server); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if err := surface.Published(assembly); err != nil {
+		t.Fatalf("Published: %v", err)
+	}
+	token := "client-token"
+	inbound := NewInboundHandler(
+		NewStreamableHandler(server),
+		[][32]byte{sha256.Sum256([]byte(token))},
+		InboundOptions{ToolSurface: surface},
+	)
+	httpServer := httptest.NewServer(inbound)
+	t.Cleanup(httpServer.Close)
+	client := connectProgressiveDiscoveryClient(t, httpServer, token)
+	return &authzHarness{
+		surface: surface, client: client, upstream: upstream, assembly: assembly,
+		resolver: resolver, metrics: metrics, out: out, errOut: errOut,
+	}
+}
+
+func authzDecodeRows(t *testing.T, value any) []map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatalf("marshal structured rows: %v", err)
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatalf("decode structured rows %s: %v", raw, err)
+	}
+	return rows
 }
 
 func (h *authzHarness) logLines() int {
@@ -286,6 +371,61 @@ func TestAuthorizationSearchFiltersSilently(t *testing.T) {
 		if name != effectiveWireName("alpha", "new") {
 			t.Fatalf("search leaked unauthorized result %q in %#v", name, sc["results"])
 		}
+	}
+	if got := h.authzLines() - before; got != 0 {
+		t.Fatalf("search hiding emitted %d authorization records, want 0", got)
+	}
+}
+
+func TestAuthorizationSearchBackfillsAuthorizedPage(t *testing.T) {
+	h := newAuthzBackfillHarness(t)
+	before := h.authzLines()
+	res, err := h.client.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: catalog.ToolSearchTools, Arguments: json.RawMessage(`{"query":"apple","top_k":2}`),
+	})
+	if err != nil || res == nil || res.IsError {
+		t.Fatalf("search_tools: err=%v res=%#v", err, structuredResult(res))
+	}
+	sc, ok := res.StructuredContent.(map[string]any)
+	if !ok {
+		raw, _ := json.Marshal(res.StructuredContent)
+		if err := json.Unmarshal(raw, &sc); err != nil {
+			t.Fatalf("decode search structured content: %v", err)
+		}
+	}
+	if _, present := sc["match_count"]; present {
+		t.Fatalf("match_count present when Enabled: %#v", sc)
+	}
+	results := authzDecodeRows(t, sc["results"])
+	if len(results) != 2 {
+		t.Fatalf("search results = %#v; want a full authorized page of 2 (backfilled past unauthorized top hits)", sc["results"])
+	}
+	wantNames := map[string]bool{
+		effectiveWireName("alpha", "zza_allowed"): true,
+		effectiveWireName("alpha", "zzb_allowed"): true,
+	}
+	for _, r := range results {
+		name, _ := r["tool_name"].(string)
+		if !wantNames[name] {
+			t.Fatalf("search result %q is not an authorized backfill hit: %#v", name, results)
+		}
+		if r["kind"] != "tool" {
+			t.Fatalf("search result kind = %v; want tool", r["kind"])
+		}
+	}
+	// A visible server row keeps its full-snapshot tools count under policy.
+	servers := authzDecodeRows(t, sc["servers"])
+	found := false
+	for _, row := range servers {
+		if row["server"] == "alpha" {
+			found = true
+			if row["tools"] != float64(4) {
+				t.Fatalf("visible alpha row tools = %v; want full-snapshot count 4", row["tools"])
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("servers block missing visible alpha row: %#v", sc["servers"])
 	}
 	if got := h.authzLines() - before; got != 0 {
 		t.Fatalf("search hiding emitted %d authorization records, want 0", got)

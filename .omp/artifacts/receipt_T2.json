@@ -1,15 +1,7 @@
-{
- "task_id": "T2",
- "status": "COMPLETED",
- "artifact_receipt": ".omp/artifacts/receipt_T2.json",
- "telemetry_ref": null,
  "summary": "AD1 search-side: Document/Result/Request.ReadOnly *bool, DecodeRequest read_only (null/absent=nil unfiltered, string=invalid_arguments), eligible pre-ranking tri-state filter so match_count post-filter and filter precedes top_k, SearchToolsInputSchema read_only boolean. Compile RED pre-fix; search+catalog suites pass (coordinator re-ran exit 0).",
- "error_code": null,
  "spec": "search-readonly-hint",
  "revision": "r1",
  "spec_sha256": "7f9f01056d29766317fe1647bf4901e5369b09438d9e2f6f18a7aea8b28d35ba",
- "summary": "Spec r6 T2: search.indexed_text_max_chars config plumbing (fields+integerFields, bounds {256,16384}, SearchSettings.IndexedTextMaxChars, readOptionalSetting absent->zero/wrong-type setting_type, Command() reads it optionally), FormatVersion v1->v2 atomically with production embedder rendering via search.FormatIndexedText at passed budget + 4-arg ContentHash at passed budget, searchSettings raw mapping, serve.go Embed arg only. RED first: config build-fail (undefined readOptionalSetting/field) and cmd build-fail (3-arg embedder/unknown field), then GREEN.",
- "commands": [
   {
    "command": "go test ./internal/search/ ./internal/catalog/ -count=1",
    "exit_code": 1,
@@ -18,33 +10,11 @@
    "command": "go test ./internal/search/ ./internal/catalog/ -count=1",
    "exit_code": 0,
    "step": "GREEN: ok internal/search; ok internal/catalog"
-  {"command": "go test ./internal/config/ -count=1 -run 'TestIndexedTextMaxCharsConfig'", "exit_code": 0, "result": "RED before impl: build failed undefined readOptionalSetting + IndexedTextMaxChars; GREEN PASS (absent/wrong-type/present subcases, bounds 255/256/16384/16385, valid-YAML Parse->Command 1024 CT-C1, absent Command raw 0)"},
-  {"command": "go test ./cmd/mcp-bridge/ -count=1 -run 'TestSearchSettingsPropagatesIndexedTextMaxChars|TestProductionEmbedderUsesIndexedTextBudgetV2'", "exit_code": 0, "result": "RED before impl: build failed too-many-args embedder/unknown field; GREEN PASS (raw 777/0 mapping; provider input = FormatIndexedText@256 != default, hash@256, FormatVersion literal v2)"},
-  {"command": "go test ./internal/config/ ./cmd/mcp-bridge/ -count=1", "exit_code": 0, "result": "ok internal/config 0.223s; ok cmd/mcp-bridge 9.210s"},
-  {"command": "go build ./...", "exit_code": 0, "result": "exit 0"},
-  {"command": "go test ./internal/search/ -count=1 (supplemental, FormatVersion bump)", "exit_code": 0, "result": "ok internal/search 0.163s"}
- ],
- "acs": {
-  "AC3": "TestIndexedTextMaxCharsConfig (a1 raw bounds + readOptionalSetting absent/setting_type + valid-YAML Parse->Command 1024) + TestSearchSettingsPropagatesIndexedTextMaxChars (a2 cmd mapping raw pass-through)",
-  "AC5_cmd_half": "TestProductionEmbedderUsesIndexedTextBudgetV2: FormatIndexedText rendering + ContentHash at settings budget 256, returned row FormatVersion==\"v2\""
- },
- "files_edited": [
-  "internal/config/config.go",
-  "internal/config/bounds.go",
-  "internal/config/command.go",
-  "internal/config/bounds_edge_test.go",
  "red_evidence": "compile RED: unknown field ReadOnly in search.Document/search.Request, undefined search.Result.ReadOnly; catalog FAIL: TestSearchToolsSchemaMatchesContract read_only missing",
  "green_evidence": "ok internal/search; ok internal/catalog",
-  "internal/search/search.go",
-  "cmd/mcp-bridge/wiring.go",
-  "cmd/mcp-bridge/serve.go",
-  "cmd/mcp-bridge/serve_oauth_test.go",
-  "cmd/mcp-bridge/embedding_env_durable_test.go",
   "internal/search/search_test.go",
   "internal/catalog/schema.go",
   "internal/catalog/catalog_test.go",
-  ".omp/artifacts/receipt_T2.json"
- ]
  "unchanged_effect_path": "internal/search/edge_test.go",
  "notes": "AD1 search-side only: Document/Result/Request.ReadOnly *bool, DecodeRequest read_only (null/absent=nil, string=invalid_arguments), eligible(servers,readOnly) pre-ranking tri-state filter so match_count is post-filter and filter precedes top_k limit, result() copies ReadOnly, SearchToolsInputSchema read_only boolean property. edge_test.go unchanged (no edit needed)."
-}
+{"task_id":"T2","status":"COMPLETED","artifact_receipt":".omp/artifacts/receipt_T2.json","telemetry_ref":null,"error_code":null,"summary":"GH16 ticket03 T2 per spec r3: SearchToolsInputSchema declares read_only_only boolean and exclude_servers/kind uniqueItems:true maxItems:32 no-minItems arrays (ServerIDPattern items / enum tool,prompt,resource); snapshot stamps search.KindTool; searchPayloadForCaller adds only kind=result.Kind; searchTools passes WithEligibleFilter(allowsTool) only when Policy.Enabled, guard loop and backend/degraded intersection retained, stale comment rewritten; searchDescription text unchanged, no guidance-description test edited. RED: schema pin failed (read_only_only nil), hit-field pins failed (4 fields, no kind), backfill returned short 1-of-2 authorized page. GREEN below. [AUTO-DECISION] ByteBudget fixture (tools_test.go, in write set): filler wire names shrunk 32->15 chars so the <=2048 invariant holds with mandated kind field; exact-max description and clipped-mode assertions unchanged.","commands":[{"c":"go test ./internal/catalog/ -count=1 -run TestSearchToolsSchemaMatchesContract","exit":0},{"c":"go test ./internal/service/ -count=1 -run TestSearchToolsResultKindAndShape|TestAuthorizationSearchBackfillsAuthorizedPage|TestAuthorizationSearchFiltersSilently","exit":0},{"c":"go test ./internal/service/ -count=1","exit":0},{"c":"go test ./internal/catalog/ -count=1 (full touched pkg)","exit":0},{"c":"go build ./...","exit":0}],"files":["internal/catalog/schema.go","internal/catalog/catalog_test.go","internal/service/tools.go","internal/service/tools_test.go","internal/service/discovery_paging_test.go","internal/service/authorization_test.go",".omp/artifacts/receipt_T2.json"]}

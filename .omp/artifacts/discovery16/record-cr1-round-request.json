@@ -1,0 +1,74 @@
+{
+ "candidateId": "discovery-filters-kind",
+ "revision": "r1",
+ "reviewerId": "code-reviewer",
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-S1",
+   "class": "contract-completeness",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": "internal/catalog/schema.go:35-61; internal/service/tools.go:309",
+   "summary": "Advertised SearchToolsInputSchema omits new inputs; additionalProperties:false with only query/top_k/servers/read_only; write set excludes schema.go+catalog_test.go.",
+   "fix": "Add schema.go+catalog_test.go to write set; declare read_only_only boolean, exclude_servers/kind bounded arrays; reconcile uniqueItems with duplicate tolerance; guidance tests only if description changes."
+  },
+  {
+   "id": "CR-S2",
+   "class": "test-impact",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": "internal/service/discovery_paging_test.go:109-118; internal/service/tools_test.go:1249",
+   "summary": "Exact paging golden 4-field rows break when kind added; discovery_paging_test.go outside write set; T2 validation go test ./internal/service/ fails.",
+   "fix": "Add discovery_paging_test.go to T2 write set; pin golden rows with kind:tool; name tools_test.go:1249 pin in T2."
+  },
+  {
+   "id": "CR-S3",
+   "class": "spec-contradiction",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec R5/Authorization vs Design tools count; tools.go:766-782",
+   "summary": "R5 'no unauthorized count visible' contradicts servers[].tools full-snapshot count under policy filtering.",
+   "fix": "Qualify R5 to exclude pre-existing servers[].tools counts, or suppress/recompute with oracle; record choice."
+  },
+  {
+   "id": "CR-S4",
+   "class": "contract-ambiguity",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec wire/eligibility/T1; internal/search/search.go:203-247,699-731",
+   "summary": "Direct-Go non-nil empty Kinds unpinned (wire kind:[] normalizes nil=all; eligible filters when non-nil).",
+   "fix": "Pin admit behavior for non-nil-empty Kinds (invalid_filter mirroring Servers, or normalize) + oracle."
+  },
+  {
+   "id": "CR-S5",
+   "class": "test-coverage",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec R1/AC1",
+   "summary": "AC1 oracle omits non-bool read_only_only and wrong-type exclude_servers rejections.",
+   "fix": "Add decoder assertions: read_only_only string, exclude_servers scalar, exclude_servers [1], non-string kind element."
+  },
+  {
+   "id": "CR-S6",
+   "class": "evidence-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "internal/service/embedding.go:45",
+   "summary": "Second production search.Document site in missingVectors; spec premise inaccurate (benign, non-indexed).",
+   "fix": "Note embedding.go:45 non-indexed, no Kind stamp needed."
+  },
+  {
+   "id": "CR-S7",
+   "class": "determinism",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec wire contract/admit",
+   "summary": "Compound invalid kind/overlap precedence unpinned (kind bound/value vs overlap/configured-name order).",
+   "fix": "Pin full decoder+admit validation order with compound-invalid oracle."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/discovery16/review-cr1-packet.json",
+ "dispatchName": "ReviewFiltersKindR1",
+ "recordedAt": "2026-12-14T23:35:00Z"
+}

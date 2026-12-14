@@ -1,0 +1,134 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "discovery-filters-kind",
+ "revision": "r1",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-S1",
+   "class": "contract-completeness",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": "internal/catalog/schema.go:35-61; internal/service/tools.go:309",
+   "summary": "Advertised SearchToolsInputSchema omits new inputs; additionalProperties:false with only query/top_k/servers/read_only; write set excludes schema.go+catalog_test.go.",
+   "fix": "Add schema.go+catalog_test.go to write set; declare read_only_only boolean, exclude_servers/kind bounded arrays; reconcile uniqueItems with duplicate tolerance; guidance tests only if description changes."
+  },
+  {
+   "id": "CR-S2",
+   "class": "test-impact",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": "internal/service/discovery_paging_test.go:109-118; internal/service/tools_test.go:1249",
+   "summary": "Exact paging golden 4-field rows break when kind added; discovery_paging_test.go outside write set; T2 validation go test ./internal/service/ fails.",
+   "fix": "Add discovery_paging_test.go to T2 write set; pin golden rows with kind:tool; name tools_test.go:1249 pin in T2."
+  },
+  {
+   "id": "CR-S3",
+   "class": "spec-contradiction",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec R5/Authorization vs Design tools count; tools.go:766-782",
+   "summary": "R5 'no unauthorized count visible' contradicts servers[].tools full-snapshot count under policy filtering.",
+   "fix": "Qualify R5 to exclude pre-existing servers[].tools counts, or suppress/recompute with oracle; record choice."
+  },
+  {
+   "id": "CR-S4",
+   "class": "contract-ambiguity",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec wire/eligibility/T1; internal/search/search.go:203-247,699-731",
+   "summary": "Direct-Go non-nil empty Kinds unpinned (wire kind:[] normalizes nil=all; eligible filters when non-nil).",
+   "fix": "Pin admit behavior for non-nil-empty Kinds (invalid_filter mirroring Servers, or normalize) + oracle."
+  },
+  {
+   "id": "CR-S5",
+   "class": "test-coverage",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec R1/AC1",
+   "summary": "AC1 oracle omits non-bool read_only_only and wrong-type exclude_servers rejections.",
+   "fix": "Add decoder assertions: read_only_only string, exclude_servers scalar, exclude_servers [1], non-string kind element."
+  },
+  {
+   "id": "CR-S6",
+   "class": "evidence-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "internal/service/embedding.go:45",
+   "summary": "Second production search.Document site in missingVectors; spec premise inaccurate (benign, non-indexed).",
+   "fix": "Note embedding.go:45 non-indexed, no Kind stamp needed."
+  },
+  {
+   "id": "CR-S7",
+   "class": "determinism",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec wire contract/admit",
+   "summary": "Compound invalid kind/overlap precedence unpinned (kind bound/value vs overlap/configured-name order).",
+   "fix": "Pin full decoder+admit validation order with compound-invalid oracle."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery16/review-cr1-output.md",
+ "recordedAt": "2026-12-14T23:35:00Z",
+ "output": "## Code Review Summary\n\n**Mode:** specification, initial. Candidate: `.omp/artifacts/discovery16/spec-r1.md` (r1, sha256 `27954d4f\u20269907b`). Source verified against cited HEAD anchors in working tree (`b30c3222`); no tests/builds/git run (read-only review).\n\n**Files Reviewed:** 8 (spec, ticket, refiner, search.go, tools.go, tool_metadata.go, catalog/schema.go, carrying tests)\n**Verdict (PASS/REVISE/FAIL):** REVISE\n**Total Issues:** 7\n\n### By Severity\n- CRITICAL: 0\n- HIGH: 2\n- MEDIUM: 3\n- LOW: 2\n\n### Issues\n\n[HIGH][contract-completeness] Advertised `search_tools` schema omits new inputs\nFile: `internal/catalog/schema.go:35-61`, `internal/service/tools.go:309`; spec write set\nID: CR-S1\nConfidence: HIGH\nIssue: `SearchToolsInputSchema` declares `additionalProperties:false` with only `query/top_k/servers/read_only`. The spec adds `read_only_only`, `exclude_servers`, `kind` as wire inputs but its write set excludes `internal/catalog/schema.go` and `catalog_test.go`. Clients/LLMs using the advertised MCP tool schema cannot discover or validate the new fields.\nFix: Add `schema.go` + `catalog_test.go` to the write set; declare `read_only_only` (boolean), `exclude_servers`/`kind` (bounded string arrays, `ServerIDPattern`/enum), reconcile `uniqueItems` with duplicate tolerance. If description changes, include pinned tests `builtin_guidance_test.go:18,56,65` and `cmd/mcp-bridge/serve_hybrid_metadata_test.go:149,449,453,456`.\n\n[HIGH][test-impact] Exact paging golden breaks outside write set\nFile: `internal/service/discovery_paging_test.go:109-118`; `internal/service/tools_test.go:1249`\nID: CR-S2\nConfidence: HIGH\nIssue: Adding required `kind` to each result changes the exact 4-field golden rows. Planned T2 validation `go test ./internal/service/ -count=1` will fail, and `discovery_paging_test.go` is not in the write set (so the engineer cannot fix it without exceeding scope).\nFix: Add `discovery_paging_test.go` to T2/write set; pin golden rows to include `\"kind\":\"tool\"`. Also name the `tools_test.go:1249` exact-field pin in T2 (it is in write set).\n\n[MEDIUM][spec-contradiction] R5 \"no unauthorized count\" vs full-snapshot `servers[].tools`\nFile: spec R5 + Authorization reconciliation (\"no unauthorized \u2026 count \u2026 becomes visible\"; \"counts exposed to the principal\") vs Design \"tools count keeps full-snapshot count\"\nID: CR-S3\nConfidence: HIGH\nIssue: Under policy-enabled filtering, a visible server row (`tools.go:766-782`) still reports the snapshot `Tools` count including unauthorized tools, contradicting R5's no-unauthorized-count statement.\nFix: Qualify R5 to exclude pre-existing `servers[].tools` counts (consistent with AC-4 unchanged field meaning), or decide to suppress/recompute them and add an oracle; record the choice explicitly.\n\n[MEDIUM][contract-ambiguity] Direct-Go non-nil empty `Kinds` unpinned\nFile: spec wire/eligibility/T1; `internal/search/search.go:203-247,699-731`\nID: CR-S4\nConfidence: HIGH\nIssue: Wire `kind:[]` normalizes to nil (\"all kinds\"), and `eligible` filters \"when `Kinds` non-nil\", so direct-Go `Request{Kinds: []string{}}` could mean empty set or all kinds. Spec pins non-nil-empty rejection for `ExcludeServers` (mirroring `Servers` in `admit`) but is silent for `Kinds`.\nFix: Pin `admit` behavior for non-nil-empty `Kinds` (e.g. `invalid_filter`, mirroring `Servers`) or normalize, and add an oracle.\n\n[MEDIUM][test-coverage] AC1 oracle omits some R1 wrong-type rejections\nFile: spec R1/AC1; refiner missing-coverage watchpoints\nID: CR-S5\nConfidence: HIGH\nIssue: R1 requires wrong JSON types rejected as `invalid_arguments`; AC1 enumerates only scalar-`kind` type rejection. Non-bool `read_only_only` and wrong-type `exclude_servers` (non-array / non-string element) are not oracled.\nFix: Add decoder assertions for `\"read_only_only\":\"true\"`, `\"exclude_servers\":\"alpha\"`, `\"exclude_servers\":[1]`, and non-string `kind` element.\n\n[LOW][evidence-accuracy] Second production `search.Document` construction site\nFile: `internal/service/embedding.go:45`; spec Evidence/T1\nID: CR-S6\nConfidence: HIGH\nIssue: Spec says production documents are built only in the service snapshot; `missingVectors` also builds `search.Document` (for embedding input). Benign (not indexed; `\"\"` reads as tool) but T1's blocked-reporting premise is inaccurate.\nFix: Note `embedding.go:45` as non-indexed and needing no `Kind` stamp.\n\n[LOW][determinism] Compound invalid `kind`/overlap precedence unpinned\nFile: spec wire contract / `admit`\nID: CR-S7\nConfidence: MEDIUM\nIssue: Bounds-before-overlap is pinned only for server lists; ordering of `kind` bound/value checks versus overlap/configured-name checks is unspecified, so error messages for multi-invalid requests can vary.\nFix: Pin full decoder and `admit` validation order with a compound-invalid oracle.\n\n### Positive Observations\n- Pointer/null/absent semantics, bounds rejection, and overlap-before-configured-name ordering mirror the existing strict decoder and `admit` cleanly.\n- `read_only_only` tri-state conjunction avoids null-document ambiguity; `\"\"`\u2192`tool` default preserves existing fixtures; per-call authorization predicate avoids shared-searcher cross-principal leakage.\n\n### Open Questions\n- Whether `search_tools` guidance text should be updated is unresolved because it triggers multiple pinned-description tests outside the write set (see CR-S1).\n\n### Recommendation\nREQUEST CHANGES",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery16/spec-r1.md",
+   "sha256": "27954d4f5a8422bc4dacc467a11c16502df25e616d9c537436d3b4896969907b"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery16/tickets/03-search-filters-and-kind.md",
+   "sha256": "5eff07bb67f9ce1ba33637eece4f61481d3489fb29fb5e976c8f34054a19dcef"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery16/refiner-assessment.md",
+   "sha256": "053cb71c1821f39223a8b0701967870ea4c462c251e24bd697c39e86c5b84336"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewFiltersKindR1",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "discovery-filters-kind",
+   "targetRevision": "r1",
+   "taskSha256": "4ef69bff610a6ac528798a64ca67bf13d3f75c8e4d5bc05d50348028109d67a3",
+   "instructionsSha256": "dabd1009466f7d8dc126b08dd9318d068aeb2de9e58cc35ffe4843a7df8c41b8",
+   "readSet": {
+    "paths": [
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/authorization_test.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticFiltersKindR1",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "discovery-filters-kind",
+   "targetRevision": "r1",
+   "taskSha256": "3b25fe6e19edaf3673877b664195d0a4c6f8aabd29b64097fad73441b657b9fd",
+   "instructionsSha256": "932955146e85db5c82bb4c17561a1c4a039f71ddd77c6a027adbfeac03aa8399",
+   "readSet": {
+    "paths": [
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/authorization_test.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "df873ddd-5d7c-423d-aad1-d27d5702bce3"
+}

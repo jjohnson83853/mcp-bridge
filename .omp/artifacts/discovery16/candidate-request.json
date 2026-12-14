@@ -1,0 +1,38 @@
+{
+ "candidateId": "discovery-filters-kind",
+ "revision": "r1",
+ "feature": "discovery-filters-kind",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": ".omp/artifacts/discovery16/spec-r1.md",
+   "sha256": "27954d4f5a8422bc4dacc467a11c16502df25e616d9c537436d3b4896969907b"
+  },
+  {
+   "path": ".omp/artifacts/discovery16/tickets/03-search-filters-and-kind.md",
+   "sha256": "5eff07bb67f9ce1ba33637eece4f61481d3489fb29fb5e976c8f34054a19dcef"
+  },
+  {
+   "path": ".omp/artifacts/discovery16/refiner-assessment.md",
+   "sha256": "053cb71c1821f39223a8b0701967870ea4c462c251e24bd697c39e86c5b84336"
+  }
+ ],
+ "reviewers": [
+  {
+   "name": "ReviewFiltersKindR1",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "native": true,
+   "payloadPath": ".omp/artifacts/discovery16/cr1-payload.json"
+  },
+  {
+   "name": "CriticFiltersKindR1",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "native": true,
+   "payloadPath": ".omp/artifacts/discovery16/ct1-payload.json"
+  }
+ ]
+}

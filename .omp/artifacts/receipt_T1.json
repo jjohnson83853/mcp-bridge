@@ -4,53 +4,21 @@
  "artifact_receipt": ".omp/artifacts/receipt_T1.json",
  "telemetry_ref": null,
  "error_code": null,
- "summary": "Spec r6 T1: FormatIndexedText (+262144 pre-decode cap, rune budget, byte-exact numbers), EffectiveIndexedTextMaxChars + accessor, Config.IndexedTextMaxChars default/validate, 4-arg ContentHash, Document.InputSchema, newBM25Index(maxChars) via formatter; interim caller migration index.go/tools.go/wiring.go:329 + embedding.go missingVectors InputSchema. FormatVersion stays v1; wiring.go:314 unchanged. RED: targeted tests build-failed on v1 (undefined symbols).",
+ "summary": "GH16 ticket03 T1 spec r3: search decode/eligibility/kind. Wire read_only_only *bool, exclude_servers *[]string, kind *[]string; 32 bounds pinned messages, kind values, overlap, empty->nil wire, pinned decoder order. Request.ReadOnlyOnly/ExcludeServers/Kinds. admit: non-nil-empty exclude/kind invalid_filter, kind values+overlap invalid_arguments before configured checks (servers then exclude). KindTool/Prompt/Resource, Document.Kind, Result.Kind, ''=tool, NewSearcher rejects unknown kinds. eligible conjunction: selected-minus-excluded docs/backends (hence upstream reasons), read_only tri-state, read_only_only:true needs non-nil true, kind set, allow predicate. Variadic Search(...SearchOption) WithEligibleFilter (nil ignored). result stamps effective kind. No ranking/cache-key change.",
  "commands": [
-  {
-   "command": "go test ./internal/search/ -count=1 -run 'TestFormatIndexedText|TestEffectiveIndexedTextMaxChars|TestSearchRespectsIndexedTextBudgetV2At256|TestSearchByPropertyNameOnlyV2|TestSearchByEnumValueOnlyV2|TestSearchResultDescriptorNotGrownV2'",
-   "exit_code": 0,
-   "result": "ok internal/search 0.022s (RED before impl: build failed, undefined new symbols on v1)"
-  },
-  {
-   "command": "go test ./internal/search/ -count=1",
-   "exit_code": 0,
-   "result": "ok internal/search 0.159s"
-  },
-  {
-   "command": "go build ./...",
-   "exit_code": 0,
-   "result": "whole-repo non-test compilation; no 2-arg ContentHash caller in internal/cmd non-test code (grep-verified)"
-  },
-  {
-   "command": "go test ./cmd/mcp-bridge/ -count=1",
-   "exit_code": 0,
-   "result": "ok cmd/mcp-bridge 9.252s"
-  },
-  {
-   "command": "go test ./internal/service/ -count=1",
-   "exit_code": 1,
-   "result": "KNOWN T1-boundary: compile fails only in T3-owned test files (durable_test.go:114, embedding_test.go 2-arg ContentHash callers); spec assigns those to T3, T1 gate is go build ./..."
-  }
+  {"command": "go test ./internal/search/ -count=1 -run 'TestDecodeRequestDiscoveryFilters|TestReadOnlyOnlyFilterExcludesDestructiveAndNull|TestExcludeServersFilterAndContradiction|TestKindFilterAndResultKind|TestDiscoveryFiltersBeforeTopKFullPage|TestAdmitRejectsNonNilEmptyKinds|TestCompoundInvalidDiscoveryFilterPrecedence' (RED before impl)", "exit_code": 1, "result": "build failed: ReadOnlyOnly/ExcludeServers/Kinds undefined"},
+  {"command": "go test ./internal/search/ -count=1 -run 'TestDecodeRequestDiscoveryFilters|TestReadOnlyOnlyFilterExcludesDestructiveAndNull|TestExcludeServersFilterAndContradiction|TestKindFilterAndResultKind|TestDiscoveryFiltersBeforeTopKFullPage|TestAdmitRejectsNonNilEmptyKinds|TestCompoundInvalidDiscoveryFilterPrecedence'", "exit_code": 0, "result": "ok internal/search"},
+  {"command": "go test ./internal/search/ -count=1", "exit_code": 0, "result": "ok internal/search"},
+  {"command": "go build ./...", "exit_code": 0, "result": "exit 0"}
  ],
  "acs": {
-  "AC1": "TestFormatIndexedTextIncludesSchemaSurface golden incl literal 9007199254740993",
-  "AC2": "TestFormatIndexedTextRespectsCharacterBudget + TestSearchRespectsIndexedTextBudgetV2At256",
-  "AC3_search_half": "TestEffectiveIndexedTextMaxChars: table -1/0->4096, 1/255->256, identity 256..16384, >16384->16384; accessor 4096/1024; NewSearcher rejects 255/16385",
-  "AC7": "TestFormatIndexedTextPathologicalSchemasBounded: 10k-deep, 100k enum, invalid/non-object, enum kinds, >262144 schema name+desc only",
-  "AC8": "TestSearchByPropertyNameOnlyV2 (logql)",
-  "AC9": "TestSearchByEnumValueOnlyV2 (enum-only token)",
-  "AC10a": "TestSearchResultDescriptorNotGrownV2: Result.Description verbatim upstream, no schema tokens"
+  "AC1": "TestDecodeRequestDiscoveryFilters + TestAdmitRejectsNonNilEmptyKinds + TestCompoundInvalidDiscoveryFilterPrecedence",
+  "AC2": "TestReadOnlyOnlyFilterExcludesDestructiveAndNull",
+  "AC3": "TestExcludeServersFilterAndContradiction",
+  "AC4": "TestKindFilterAndResultKind (Result.Kind, ''->tool, absent-kind empty, unknown-kind rejection)",
+  "AC5": "TestDiscoveryFiltersBeforeTopKFullPage (incl allow predicate)",
+  "AC6": "Named oracles pass; existing search tests pass unmodified"
  },
- "files_edited": [
-  "internal/search/search.go",
-  "internal/search/bm25.go",
-  "internal/search/formatter_test.go (new)",
-  "internal/search/search_test.go",
-  "internal/search/edge_test.go",
-  "internal/service/index.go",
-  "internal/service/tools.go",
-  "internal/service/embedding.go",
-  "cmd/mcp-bridge/wiring.go",
-  ".omp/artifacts/receipt_T1.json"
- ]
+ "blocked_reporting": "No additional production indexed Document site outside service snapshot (grep: internal/service/tools.go:684 snapshot=T2 site; internal/service/embedding.go:45 missingVectors non-indexed excluded/not stamped). No kinds fabricated elsewhere.",
+ "files": ["internal/search/search.go", "internal/search/search_test.go", ".omp/artifacts/receipt_T1.json"]
 }

@@ -689,6 +689,7 @@ func (t *ToolSurface) snapshot(assembly *Assembly) search.Snapshot {
 			InputSchema: binding.Def.InputSchema,
 			Pinned:      pinned[core.PublicName(binding.ServerID, binding.RawName)],
 			ReadOnly:    effectiveReadOnlyHint(assembly, &binding),
+			Kind:        search.KindTool,
 		}
 		identity := storage.ToolIdentity(binding.ServerID, binding.RawName)
 		if embedding, ok := embeddings[identity]; ok &&
@@ -743,15 +744,23 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 	if err != nil {
 		return failureResult(err), nil
 	}
-	response, err := searcher.Search(ctx, request)
+	var searchOpts []search.SearchOption
+	if t.cfg.Policy.Enabled {
+		searchOpts = append(searchOpts, search.WithEligibleFilter(func(serverID, rawName string) bool {
+			return t.allowsTool(principal, serverID, rawName)
+		}))
+	}
+	response, err := searcher.Search(ctx, request, searchOpts...)
 	if err != nil {
 		return failureResult(err), nil
 	}
 	if response.CatalogRevision != assembly.CatalogRevision() {
 		return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
 	}
-	// Silent discovery filtering after ranking/truncation: no re-query,
-	// no denial record/metric.
+	// Authorization already applied silently in eligibility before
+	// ranking/truncation, so the authorized page backfills; the guard
+	// loop below is defense-in-depth only, and no denial record/metric
+	// is emitted for hidden entries.
 	filtered := response
 	if t.cfg.Policy.Enabled {
 		filtered.Results = make([]search.Result, 0, len(response.Results))
@@ -1822,6 +1831,7 @@ func searchPayloadForCaller(response, preFilter search.Response, enabled bool) m
 			"description": description,
 			"score":       result.Score,
 			"read_only":   result.ReadOnly,
+			"kind":        result.Kind,
 		})
 	}
 	reasons := make([]string, 0, len(response.DegradedReasons))
