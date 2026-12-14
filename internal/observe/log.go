@@ -488,6 +488,8 @@ func eventMessage(event string) string {
 		return "tool result projection rejected"
 	case "log_vocabulary_violation":
 		return "log vocabulary violation"
+	case "exposure_admission_rejected":
+		return "exposure admission rejected"
 	case "authorization_reload_ignored":
 		return "authorization reload ignored"
 	case "authorization_grant_dormant":

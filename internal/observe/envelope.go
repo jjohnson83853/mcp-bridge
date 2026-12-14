@@ -400,6 +400,23 @@ func addEnvelopeFields(record map[string]any, fields map[string]any) bool {
 				return false
 			}
 			record[key] = class
+		case "classification":
+			class, ok := value.(string)
+			if !ok || (class != "missing_carrier" && class != "invalid_carrier" && class != "tuple_mismatch" && class != "owner_projection_error" && class != "other") {
+				return false
+			}
+			record[key] = class
+		case "sdk_id_present":
+			present, ok := value.(bool)
+			if !ok {
+				return false
+			}
+			record[key] = present
+		case "epoch_count":
+			if !nonNegativeIntegerField(value) {
+				return false
+			}
+			record[key] = value
 		case "endpoint":
 			text, ok := value.(string)
 			if !ok {
@@ -742,6 +759,7 @@ var envelopeFieldNames = [...]string{
 	"challenge_target",
 	"chunk_count",
 	"chunk_index",
+	"classification",
 	"client_family",
 	"clock_skew_seconds",
 	"config",
@@ -779,6 +797,7 @@ var envelopeFieldNames = [...]string{
 	"effective_policy_revision",
 	"effective_policy_revision_state",
 	"endpoint",
+	"epoch_count",
 	"error",
 	"error.code",
 	"error.kind",
@@ -841,6 +860,7 @@ var envelopeFieldNames = [...]string{
 	"schema_version",
 	"scope_required",
 	"scope_state",
+	"sdk_id_present",
 	"server",
 	"servers_discovered",
 	"service",

@@ -103,6 +103,7 @@ object.
 | `projection_skipped` | `call_tool` | `warn` / `degraded` |
 | `projection_rejected` | `call_tool` | `warn` / `denied` |
 | `log_vocabulary_violation` | `logging` | `warn` / `failure` |
+| `exposure_admission_rejected` | `tools_list`, `call_tool` | `warn` / `denied` |
 | `authorization_reload_ignored` | `reload` | `warn` / `failure` |
 | `authorization_grant_dormant` | `publish` | `warn` / `failure` |
 
@@ -149,6 +150,7 @@ auth_mode
  challenge_target
  chunk_count
  chunk_index
+ classification
  client_family
  clock_skew_seconds
  config
@@ -186,6 +188,7 @@ auth_mode
  effective_policy_revision
  effective_policy_revision_state
  endpoint
+ epoch_count
  error
  error.code
  error.kind
@@ -248,6 +251,7 @@ projection_reason
  schema_version
  scope_required
  scope_state
+ sdk_id_present
  server
  servers_discovered
  service
@@ -625,6 +629,7 @@ of an existing field, so there is no schema-version change and
 | `pin_blocker_detail` | `refresh` | per-pin: `refresh_id`, `server`, `config.pin_tool`, `config.property_path`, `blocker_class`, applicable `failure_reason`, `publication_impact`; tool-list chunk: `refresh_id`, `server`, `blocker_class`, `discovered_tools`, `chunk_index`, `chunk_count`, `publication_impact` | optional event-specific addition; no schema-version change (`schema_version` remains 1) |
 | `config_reload_applied` | `reload` | `config_revision`, `trigger` | optional event-specific addition; no schema-version change (`schema_version` remains 1) |
 | `logging_write_failed` | `logging` | none beyond the common envelope | optional event-specific addition; no schema-version change (`schema_version` remains 1) |
+| `exposure_admission_rejected` | `tools_list`, `call_tool` | `classification`, `sdk_id_present`, `epoch_count`, `request_id` | optional event-specific addition; no schema-version change (`schema_version` remains 1) |
 
 The three `catalog_refresh_*` events describe one pass: `started` includes the
 correlation ID, configuration revision, trigger, and next-attempt interval;
@@ -651,6 +656,15 @@ as `server_unverified`, not `tool_absent`.
 `trigger`. `logging_write_failed` is the fixed, credential-free fallback
 record: it carries no fields beyond the common envelope and is written as one
 JSON line to the severity lane opposite the failed record's lane.
+
+`exposure_admission_rejected` is a `warn` / `denied` record emitted for each
+production-reachable exposure-admission rejection (operations `tools_list`
+and `call_tool`): `classification` is the closed class token only
+(`missing_carrier`, `invalid_carrier`, `tuple_mismatch`,
+`owner_projection_error`, or `other`; never a site token), `sdk_id_present`
+is a bool, `epoch_count` is a non-negative int, and `request_id` is the
+server-owned correlation ID when established. It carries no `error` object
+and never logs session IDs, epoch values, or credentials.
 
 ### Loki query examples for refresh diagnostics
 

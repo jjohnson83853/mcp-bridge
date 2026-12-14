@@ -45,6 +45,15 @@ type InboundHandler struct {
 	// before traffic; production never mutates it after construction.
 	generator func() string
 
+	// testBlockBEnrollmentGate is a nil-default test seam invoked at Block B
+	// entry before h.mu.Lock(); production never sets it.
+	testBlockBEnrollmentGate func(issuedID string)
+
+	// testBootstrapEnrollmentGate is a nil-default test seam invoked after
+	// ensureSDKSession returns (err == nil) and before h.mu.Lock() in the
+	// bootstrap section; neither lock is held there. Production never sets it.
+	testBootstrapEnrollmentGate func(clientSessionID, sdkSessionID string)
+
 	// diagOnce guards the lazy standalone fallback owner construction.
 	diagOnce            sync.Once
 	fallbackDiagnostics *observe.HTTPDiagnostics
@@ -794,19 +803,43 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.mu.Unlock()
 		if needsBootstrap {
 			var err error
+			var retiredBootstrapOwner projectionOwner
 			sdkSessionID, err = h.ensureSDKSession(r.Context(), r)
+			if err == nil && h.testBootstrapEnrollmentGate != nil {
+				h.testBootstrapEnrollmentGate(sessionID, sdkSessionID)
+			}
 			cleanupSDKID := ""
 			h.mu.Lock()
 			bound, exists = h.sessions[sessionID]
 			setupOwned := exists && setupFlight != nil && h.sdkFlights[sessionID] == setupFlight &&
 				bound.ref == setupRef && subtle.ConstantTimeCompare(bound.token[:], tokenHash[:]) == 1
-			if err == nil && setupOwned && bound.epoch == 0 && h.options.ToolSurface != nil {
-				owner, ownerErr := h.options.ToolSurface.newLiveOwner(sdkSessionID)
-				if ownerErr != nil {
-					err = ownerErr
-					cleanupSDKID = sdkSessionID
-				} else {
-					bound.epoch = owner.epoch
+			if err == nil && setupOwned && h.options.ToolSurface != nil {
+				if bound.epoch == 0 {
+					owner, ownerErr := h.options.ToolSurface.newLiveOwner(sdkSessionID)
+					if ownerErr != nil {
+						err = ownerErr
+						cleanupSDKID = sdkSessionID
+					} else {
+						bound.epoch = owner.epoch
+					}
+				} else if sdkSessionID != sessionID {
+					// Branch T: Block B minted bound.epoch (E1) for the
+					// issued ID while the setup flight was open. Mint and
+					// register E2 for sdkSessionID, overwrite the record
+					// epoch, and retire (sessionID, E1) from liveOwners —
+					// all under h.mu. Projection cleanup runs below,
+					// after h.mu.Unlock().
+					owner, ownerErr := h.options.ToolSurface.newLiveOwner(sdkSessionID)
+					if ownerErr != nil {
+						err = ownerErr
+						cleanupSDKID = sdkSessionID
+						retiredBootstrapOwner = projectionOwner{kind: projectionSession, sessionID: sessionID, epoch: bound.epoch}
+						h.options.ToolSurface.retireLiveOwnerAtInboundLock(retiredBootstrapOwner)
+					} else {
+						retiredBootstrapOwner = projectionOwner{kind: projectionSession, sessionID: sessionID, epoch: bound.epoch}
+						bound.epoch = owner.epoch
+						h.options.ToolSurface.retireLiveOwnerAtInboundLock(retiredBootstrapOwner)
+					}
 				}
 			}
 			if err != nil || !setupOwned {
@@ -832,6 +865,10 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				close(setupFlight)
 			}
 			h.mu.Unlock()
+			if retiredBootstrapOwner.epoch != 0 {
+				h.options.ToolSurface.cleanupRetiredOwner(retiredBootstrapOwner)
+				h.options.ToolSurface.retireRetainedResultNamespace(retiredBootstrapOwner)
+			}
 			if cleanupSDKID != "" {
 				remove := httptest.NewRequest(http.MethodDelete, "/mcp", nil).WithContext(r.Context())
 				remove.Host = r.Host
@@ -1088,7 +1125,12 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.next.ServeHTTP(httptest.NewRecorder(), remove)
 		}
 	}
-	if issuedID := writer.Header().Get(sessionIDHeader); issuedID != "" && r.Method != http.MethodDelete &&
+	issuedID := writer.Header().Get(sessionIDHeader)
+	if h.testBlockBEnrollmentGate != nil && issuedID != "" && r.Method != http.MethodDelete &&
+		!(rehydrated && initializeRehydration && sessionID != "") {
+		h.testBlockBEnrollmentGate(issuedID)
+	}
+	if issuedID != "" && r.Method != http.MethodDelete &&
 		!(rehydrated && initializeRehydration && sessionID != "") {
 		h.mu.Lock()
 		record, exists := h.sessions[issuedID]

@@ -30,6 +30,10 @@ func TestProgressiveMetadataDiscoveryCommit(t *testing.T) {
 	if err := surface.Published(assembly); err != nil {
 		t.Fatalf("publish initial pinned projection: %v", err)
 	}
+	// Additive AD1 sink wiring (no assertion changes): records are
+	// type-checked only; this test's existing assertions are unchanged.
+	surface.testExposureAdmissionSink = func(exposureAdmissionRejection) {}
+	t.Cleanup(func() { surface.testExposureAdmissionSink = nil })
 	const tokenA = "progressive-discovery-token-a"
 	const tokenB = "progressive-discovery-token-b"
 	inbound := NewInboundHandler(

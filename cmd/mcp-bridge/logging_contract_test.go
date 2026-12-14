@@ -770,6 +770,7 @@ func TestLoggingContractR8EventMessagesOperationsAndSchemaVersion(t *testing.T) 
 		"result_epoch_unresolved":            "result retention epoch unavailable",
 		"structured_content_substituted":     "bounded structured content substituted",
 		"log_vocabulary_violation":           "log vocabulary violation",
+		"exposure_admission_rejected":        "exposure admission rejected",
 	}
 	eventOperations := map[string]string{
 		"http_complete":                      "request",
@@ -810,9 +811,10 @@ func TestLoggingContractR8EventMessagesOperationsAndSchemaVersion(t *testing.T) 
 		"result_epoch_unresolved":            "call_tool",
 		"structured_content_substituted":     "call_tool",
 		"log_vocabulary_violation":           "logging",
+		"exposure_admission_rejected":        "tools_list",
 	}
-	if len(eventMessages) != 38 || len(eventOperations) != len(eventMessages) {
-		t.Fatalf("event contract has %d messages and %d operation pins; want 38 each", len(eventMessages), len(eventOperations))
+	if len(eventMessages) != 39 || len(eventOperations) != len(eventMessages) {
+		t.Fatalf("event contract has %d messages and %d operation pins; want 39 each", len(eventMessages), len(eventOperations))
 
 	}
 	var output bytes.Buffer

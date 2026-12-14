@@ -91,6 +91,8 @@ type ToolSurface struct {
 	builtinTools                  []*mcp.Tool
 	receivingMiddlewareRegistered bool
 	testBeforeExposureAdmission   func()
+	testExposureAdmissionSink     func(exposureAdmissionRejection)
+	testAfterExposureAdmission    func(projectionOwner)
 	testAfterDiscoveryAdmission   func()
 	projectionOnce                sync.Once
 	coordinator                   *projectionCoordinator

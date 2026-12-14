@@ -71,7 +71,7 @@ func TestEnvelopeFieldNamesMatchesIndependentR8Union(t *testing.T) {
 	want := []string{
 		"auth_kind", "auth_mode", "backend_call_id", "backend_id", "binding_relation", "blocker_class", "build_state",
 		"candidate_servers", "candidate_tools", "catalog_revision", "catalog_state", "catalog_tools",
-		"challenge_kind", "challenge_target", "chunk_count", "chunk_index", "client_family", "clock_skew_seconds",
+		"challenge_kind", "challenge_target", "chunk_count", "chunk_index", "classification", "client_family", "clock_skew_seconds",
 		"config", "config.actual_count", "config.column", "config.diagnostics_incomplete",
 		"config.first_excess_index", "config.line", "config.max_count", "config.path",
 		"config.pin_server", "config.pin_tool", "config.property_path", "config.ref_kind",
@@ -80,7 +80,7 @@ func TestEnvelopeFieldNamesMatchesIndependentR8Union(t *testing.T) {
 		"config.related.server", "config.remaining_stages", "config.server", "config.shape",
 		"config_revision", "correlation_state", "count", "credential_state", "diag_duration_ms",
 		"diag_schema", "diagnostic_policy_revision", "discovered_tools", "duration_capped", "duration_ms",
-		"effective_policy_revision", "effective_policy_revision_state", "endpoint", "error", "error.code",
+		"effective_policy_revision", "effective_policy_revision_state", "endpoint", "epoch_count", "error", "error.code",
 		"error.kind", "error.remediation", "error.retryable", "error_detail",
 		"error_detail_state", "event", "exposed_tools", "failure_reason", "failure_stage",
 		"final_content_count", "final_shape", "final_structured_presence", "final_text_presence",
@@ -92,7 +92,7 @@ func TestEnvelopeFieldNamesMatchesIndependentR8Union(t *testing.T) {
 		"projection_reason", "protocol_version", "publication_impact", "quarantine_path", "refresh_id", "request_id", "resource",
 		"resource.address", "resource.listener", "resource.path", "resource_path_mode",
 		"retained_age_ms", "retained_generation", "route", "route_outcome", "schema_version",
-		"scope_required", "scope_state", "server", "servers_discovered", "service",
+		"scope_required", "scope_state", "sdk_id_present", "server", "servers_discovered", "service",
 		"session_binding", "session_header", "session_ref", "session_ref_state", "session_state",
 		"slots", "stage", "startup_cause", "startup_stage", "static_configured", "status_state", "subject", "timing_scope",
 		"tool", "tools_after", "tools_before", "tools_discovered", "tools_published", "trigger", "upstream_content_count",
@@ -578,7 +578,7 @@ func TestLogLabelEnumeration(t *testing.T) {
 		"invalid_handle", "invalid_arguments", "result_capacity_exceeded",
 		"result_aggregate_capacity_exceeded", "result_namespace_retired",
 		"result_entropy_unavailable", "result_epoch_unresolved", "log_vocabulary_violation",
-		"projection_skipped", "projection_rejected",
+		"projection_skipped", "projection_rejected", "exposure_admission_rejected",
 	}
 	for _, event := range newEvents {
 		if eventMessage(event) == "" {

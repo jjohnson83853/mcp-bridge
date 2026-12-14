@@ -27,6 +27,69 @@ func (t *ToolSurface) registerReceivingMiddleware() {
 	server.AddReceivingMiddleware(t.receivingMiddleware)
 }
 
+const (
+	exposureClassMissingCarrier       = "missing_carrier"
+	exposureClassInvalidCarrier       = "invalid_carrier"
+	exposureClassTupleMismatch        = "tuple_mismatch"
+	exposureClassOwnerProjectionError = "owner_projection_error"
+	exposureClassOther                = "other"
+	exposureSiteAdmissionNil          = "admission_nil"
+	exposureSitePublisherUnavailable  = "publisher_unavailable"
+	exposureSiteAdmissionEpoch        = "admission_epoch"
+	exposureSiteAdmissionLiveLookup   = "admission_live_lookup"
+	exposureSiteAdmissionEnsure       = "admission_ensure"
+	exposureSiteMiddlewareDirectTool  = "middleware_direct_tool"
+)
+
+// exposureAdmissionRejection is the AD1 diagnostic sink record. Class is
+// the closed-class token; Site is sink/test-only.
+type exposureAdmissionRejection struct {
+	Class        string
+	Site         string
+	SDKIDPresent bool
+	EpochCount   int
+	EpochValid   bool
+	LiveAtLookup bool
+	RequestID    string
+}
+
+func exposureRequestID(request mcp.Request) string {
+	if request == nil {
+		return ""
+	}
+	if extra := request.GetExtra(); extra != nil && extra.Header != nil {
+		return extra.Header.Get("X-Mcp-Bridge-Internal-Request-Id")
+	}
+	return ""
+}
+
+func (t *ToolSurface) recordExposureRejection(request mcp.Request, class, site string, sdkIDPresent bool, epochCount int, epochValid, liveAtLookup bool) {
+	if site != exposureSiteAdmissionNil && t.logger != nil {
+		operation := "tools_list"
+		if _, ok := request.(*mcp.CallToolRequest); ok {
+			operation = "call_tool"
+		}
+		t.logger.Log(observe.Entry{
+			Level: "warn", Event: "exposure_admission_rejected",
+			Operation: operation, Outcome: "denied",
+			RequestID: exposureRequestID(request),
+			Fields: map[string]any{
+				"classification": class,
+				"sdk_id_present": sdkIDPresent,
+				"epoch_count":    epochCount,
+			},
+		})
+	}
+	if t.testExposureAdmissionSink == nil {
+		return
+	}
+	t.testExposureAdmissionSink(exposureAdmissionRejection{
+		Class: class, Site: site, SDKIDPresent: sdkIDPresent,
+		EpochCount: epochCount, EpochValid: epochValid, LiveAtLookup: liveAtLookup,
+		RequestID: exposureRequestID(request),
+	})
+}
+
 func (t *ToolSurface) receivingMiddleware(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, request mcp.Request) (mcp.Result, error) {
 		if method == "prompts/list" {
@@ -55,6 +118,9 @@ func (t *ToolSurface) receivingMiddleware(next mcp.MethodHandler) mcp.MethodHand
 		}
 		if directTool != "" {
 			if _, visible := projection.byName[directTool]; !visible {
+				_, epochCount, epochValid := exposureEpochSnapshot(request)
+				sdkPresent := sessionIDOf(request) != ""
+				t.recordExposureRejection(request, exposureClassOther, exposureSiteMiddlewareDirectTool, sdkPresent, epochCount, epochValid, sdkPresent)
 				return nil, invalidExposureRequest()
 			}
 		}
@@ -112,6 +178,7 @@ func (t *ToolSurface) isProjectedToolName(name string) bool {
 
 func (t *ToolSurface) admitExposureRequest(request mcp.Request) (*toolProjection, error) {
 	if request == nil {
+		t.recordExposureRejection(request, exposureClassOther, exposureSiteAdmissionNil, false, 0, false, false)
 		return nil, invalidExposureRequest()
 	}
 	if sessionIDOf(request) == "" {
@@ -120,6 +187,8 @@ func (t *ToolSurface) admitExposureRequest(request mcp.Request) (*toolProjection
 		projection := coordinator.projections[t.publisherOwner]
 		coordinator.barrier.Unlock()
 		if projection == nil {
+			_, epochCount, epochValid := exposureEpochSnapshot(request)
+			t.recordExposureRejection(request, exposureClassOther, exposureSitePublisherUnavailable, false, epochCount, epochValid, false)
 			return nil, &jsonrpc.Error{
 				Code:    jsonrpc.CodeInternalError,
 				Message: "exposure unavailable",
@@ -127,8 +196,13 @@ func (t *ToolSurface) admitExposureRequest(request mcp.Request) (*toolProjection
 		}
 		return projection, nil
 	}
-	epoch, valid := requestExposureEpoch(request)
+	epoch, epochCount, valid := exposureEpochSnapshot(request)
 	if !valid {
+		class := exposureClassInvalidCarrier
+		if epochCount == 0 {
+			class = exposureClassMissingCarrier
+		}
+		t.recordExposureRejection(request, class, exposureSiteAdmissionEpoch, true, epochCount, valid, false)
 		return nil, invalidExposureRequest()
 	}
 	sessionID := sessionIDOf(request)
@@ -141,10 +215,12 @@ func (t *ToolSurface) admitExposureRequest(request mcp.Request) (*toolProjection
 	_, live := coordinator.liveOwners[owner]
 	coordinator.barrier.Unlock()
 	if !live {
+		t.recordExposureRejection(request, exposureClassTupleMismatch, exposureSiteAdmissionLiveLookup, true, epochCount, valid, false)
 		return nil, invalidExposureRequest()
 	}
 	projection, err := t.ensureOwnerProjection(owner)
 	if err != nil {
+		t.recordExposureRejection(request, exposureClassOwnerProjectionError, exposureSiteAdmissionEnsure, true, epochCount, valid, true)
 		if rpcErr, ok := err.(*jsonrpc.Error); ok {
 			return nil, rpcErr
 		}
@@ -153,18 +229,21 @@ func (t *ToolSurface) admitExposureRequest(request mcp.Request) (*toolProjection
 			Message: "exposure unavailable",
 		}
 	}
+	if t.testAfterExposureAdmission != nil {
+		t.testAfterExposureAdmission(owner)
+	}
 	return projection, nil
 }
 
-func requestExposureEpoch(request mcp.Request) (uint64, bool) {
+// exposureEpochSnapshot is the ONLY derivation of epoch/count/validity.
+func exposureEpochSnapshot(request mcp.Request) (epoch uint64, count int, valid bool) {
 	if request == nil {
-		return 0, false
+		return 0, 0, false
 	}
 	extra := request.GetExtra()
 	if extra == nil || extra.Header == nil {
-		return 0, false
+		return 0, 0, false
 	}
-	count := 0
 	value := ""
 	for name, values := range extra.Header {
 		if !strings.EqualFold(name, exposureEpochHeaderName) {
@@ -176,13 +255,18 @@ func requestExposureEpoch(request mcp.Request) (uint64, bool) {
 		}
 	}
 	if count != 1 {
-		return 0, false
+		return 0, count, false
 	}
 	epoch, err := strconv.ParseUint(value, 10, 64)
 	if err != nil || epoch == 0 || strconv.FormatUint(epoch, 10) != value {
-		return 0, false
+		return 0, count, false
 	}
-	return epoch, true
+	return epoch, count, true
+}
+
+func requestExposureEpoch(request mcp.Request) (uint64, bool) {
+	epoch, _, valid := exposureEpochSnapshot(request)
+	return epoch, valid
 }
 
 func invalidExposureRequest() error {
