@@ -368,6 +368,9 @@ func Parse(data []byte, configPath string) (*Config, error) {
 	if diags := validateBounds(root.Content[0], configPath); diags != nil {
 		return nil, diags
 	}
+	if diags := validateTopKOrder(root.Content[0], configPath); diags != nil {
+		return nil, diags
+	}
 	if diags := validateRetainedResults(root.Content[0], configPath, &cfg.RetainedResultBounds); diags != nil {
 		return nil, diags
 	}

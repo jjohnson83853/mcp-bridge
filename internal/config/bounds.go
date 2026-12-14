@@ -69,6 +69,40 @@ func validateWeights(root *yaml.Node, configPath string) *Diagnostics {
 	})
 }
 
+// validateTopKOrder rejects a reversed raw search top-k pair at load: both
+// keys explicitly present under search and default above maximum. Presence
+// is direct-child lookup on the search mapping, and both integers come from
+// node.Decode(&int) on those direct nodes — never document-wide search and
+// never a float or scan fallback.
+func validateTopKOrder(root *yaml.Node, configPath string) *Diagnostics {
+	searchNode := mappingChild(root, "search")
+	if searchNode == nil {
+		return nil
+	}
+	defaultNode := mappingChild(searchNode, "default_top_k")
+	maxNode := mappingChild(searchNode, "max_top_k")
+	if defaultNode == nil || maxNode == nil {
+		return nil
+	}
+	var defaults, maximum int
+	if err := defaultNode.Decode(&defaults); err != nil {
+		return nil
+	}
+	if err := maxNode.Decode(&maximum); err != nil {
+		return nil
+	}
+	if defaults <= maximum {
+		return nil
+	}
+	return single(Diagnostic{
+		Path: configPath, Key: "search.default_top_k",
+		Line: nodeLine(defaultNode), Column: nodeColumn(defaultNode),
+		RelatedKey: "search.max_top_k", RelatedLine: nodeLine(maxNode), RelatedColumn: nodeColumn(maxNode),
+		Code: "top_k_order", Property: "order", Shape: "default_above_maximum",
+		Reason: "search default_top_k must not exceed max_top_k",
+	})
+}
+
 func validateBounds(node *yaml.Node, configPath string) *Diagnostics {
 	return validateBoundsAt(node, "", "", configPath)
 }

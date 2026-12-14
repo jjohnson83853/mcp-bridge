@@ -40,6 +40,12 @@ func TestParseRejectsOutOfRangeFields(t *testing.T) {
 		{"catalog schema bytes", "catalog:\n  max_schema_bytes: 0\n", "catalog.max_schema_bytes", "bound_range", "range", "below_minimum", "outside permitted bounds", ""},
 		{"search top-k", "search:\n  default_top_k: 0\n", "search.default_top_k", "bound_range", "range", "below_minimum", "outside permitted bounds", ""},
 		{"search max top-k", "search:\n  max_top_k: 51\n", "search.max_top_k", "bound_range", "range", "above_maximum", "outside permitted bounds", ""},
+		{"search max top-k below minimum", "search:\n  max_top_k: 0\n", "search.max_top_k", "bound_range", "range", "below_minimum", "outside permitted bounds", ""},
+		{"search top-k precedence", "search:\n  default_top_k: 51\n  max_top_k: 1\n", "search.default_top_k", "bound_range", "range", "above_maximum", "outside permitted bounds", ""},
+		{"search top-k order masked 10/5", "search:\n  default_top_k: 10\n  max_top_k: 5\n", "search.default_top_k", "top_k_order", "order", "default_above_maximum", "search default_top_k must not exceed max_top_k", "search.max_top_k"},
+		{"search top-k order masked 5/4", "search:\n  default_top_k: 5\n  max_top_k: 4\n", "search.default_top_k", "top_k_order", "order", "default_above_maximum", "search default_top_k must not exceed max_top_k", "search.max_top_k"},
+		{"search top-k order unmasked 2/1", "search:\n  default_top_k: 2\n  max_top_k: 1\n", "search.default_top_k", "top_k_order", "order", "default_above_maximum", "search default_top_k must not exceed max_top_k", "search.max_top_k"},
+		{"search top-k order base-prefixed 0x3/1", "search:\n  default_top_k: 0x3\n  max_top_k: 1\n", "search.default_top_k", "top_k_order", "order", "default_above_maximum", "search default_top_k must not exceed max_top_k", "search.max_top_k"},
 		{"embedding dimensions", "embedding:\n  dimensions: 0\n", "embedding.dimensions", "bound_range", "range", "below_minimum", "outside permitted bounds", ""},
 		{"embedding batch size", "embedding:\n  batch_size: 129\n", "embedding.batch_size", "bound_range", "range", "above_maximum", "outside permitted bounds", ""},
 		{"embedding concurrency", "embedding:\n  max_concurrency: 0\n", "embedding.max_concurrency", "bound_range", "range", "below_minimum", "outside permitted bounds", ""},
@@ -53,8 +59,14 @@ func TestParseRejectsOutOfRangeFields(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			input := strings.Replace(boundsEdgeBase, "pins: []", tc.yaml+"pins: []", 1)
 			path := filepath.Join(t.TempDir(), "config.yaml")
-			_, err := Parse([]byte(input), path)
+			cfg, err := Parse([]byte(input), path)
+			if tc.code == "top_k_order" && cfg != nil {
+				t.Fatal("never publish a partial Config on failure")
+			}
 			diags := requireDiagnostics(t, err)
+			if tc.code == "top_k_order" && len(diags.Records) != 1 {
+				t.Fatalf("top_k_order rejection = %d records, want exactly 1", len(diags.Records))
+			}
 			if diags.Incomplete {
 				t.Fatal("a single bounds rejection is never incomplete")
 			}
@@ -75,6 +87,44 @@ func TestParseRejectsOutOfRangeFields(t *testing.T) {
 				"code="+tc.code, "property="+tc.property, "shape="+tc.shape,
 				"; remaining_stages="+stageNotChecked,
 			)
+		})
+	}
+}
+
+func TestParseSearchTopKBoundaries(t *testing.T) {
+	codes := DiagnosticCodes()
+	index := -1
+	for i, code := range codes {
+		if code == "top_k_order" {
+			index = i
+		}
+	}
+	if index < 1 || index >= len(codes)-1 || codes[index-1] != "tool_metadata_value" || codes[index+1] != "ttl_invalid" {
+		t.Fatalf("DiagnosticCodes() = %v, want top_k_order in sorted position after tool_metadata_value", codes)
+	}
+	cases := []struct {
+		name string
+		yaml string
+	}{
+		{"equal 1/1", "search:\n  default_top_k: 1\n  max_top_k: 1\n"},
+		{"coherent 3/4", "search:\n  default_top_k: 3\n  max_top_k: 4\n"},
+		{"equal 4/4", "search:\n  default_top_k: 4\n  max_top_k: 4\n"},
+		{"equal 50/50", "search:\n  default_top_k: 50\n  max_top_k: 50\n"},
+		{"both omitted", ""},
+		{"default only", "search:\n  default_top_k: 4\n"},
+		{"max only 4", "search:\n  max_top_k: 4\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			input := strings.Replace(boundsEdgeBase, "pins: []", tc.yaml+"pins: []", 1)
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			cfg, err := Parse([]byte(input), path)
+			if err != nil {
+				t.Fatalf("Parse(%s) = %v, want acceptance", tc.name, err)
+			}
+			if cfg == nil {
+				t.Fatalf("Parse(%s) returned nil config without error", tc.name)
+			}
 		})
 	}
 }

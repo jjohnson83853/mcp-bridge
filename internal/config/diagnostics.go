@@ -87,6 +87,7 @@ var diagnosticCodes = [...]string{
 	"tool_metadata_tool_unknown",
 	"tool_metadata_unknown_member",
 	"tool_metadata_value",
+	"top_k_order",
 	"ttl_invalid",
 	"upstream_code_marker_bound",
 	"url_invalid",

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -1775,5 +1776,92 @@ func TestAdmissionFailureLogNamesTool(t *testing.T) {
 	}
 	if got := len(mcpCompletions()); got != 0 {
 		t.Fatalf("payload-only duplicate expose rejection emitted %d mcp_complete records", got)
+	}
+}
+
+// TestSearchTopKLoadBoundary is the consumer-boundary proof for GH #165
+// (AC5): a masked reversed pair yields no loadable config, so no ToolSurface
+// advertisement or search.DecodeRequest admission can be built from it; the
+// equality pair still loads and admits at the capped effective bounds.
+func TestSearchTopKLoadBoundary(t *testing.T) {
+	parseTopK := func(t *testing.T, defaultTopK, maxTopK int) (*config.Config, error) {
+		t.Helper()
+		document := fmt.Sprintf("schema_version: 1\nservers:\n  - id: alpha\n    endpoint: https://alpha.invalid/mcp\nsearch:\n  default_top_k: %d\n  max_top_k: %d\npins: []\n", defaultTopK, maxTopK)
+		return config.Parse([]byte(document), filepath.Join(t.TempDir(), "config.yaml"))
+	}
+
+	// (a) Masked 10/5: clamping would silently yield a coherent 3/4, so only
+	// the raw load check can reject it. Nil config means there is nothing to
+	// feed NewToolSurface advertisement (tools.go) or DecodeRequest admission.
+	cfg, err := parseTopK(t, 10, 5)
+	if err == nil {
+		t.Fatal("masked 10/5 loaded successfully; want top_k_order load rejection (no config may reach consumers)")
+	}
+	if cfg != nil {
+		t.Fatalf("masked 10/5 returned a non-nil config (%+v); want nil so no advertisement/admission can be constructed from it", cfg)
+	}
+	var diags *config.Diagnostics
+	if !errors.As(err, &diags) || diags == nil {
+		t.Fatalf("masked 10/5 error = %v; want config.Diagnostics", err)
+	}
+	if len(diags.Records) != 1 {
+		t.Fatalf("masked 10/5 diagnostics = %d records; want exactly 1 top_k_order record", len(diags.Records))
+	}
+	if record := diags.Records[0]; record.Code != "top_k_order" || record.Key != "search.default_top_k" {
+		t.Fatalf("masked 10/5 record = %+v; want code=top_k_order key=search.default_top_k", record)
+	}
+
+	// (b) Positive control: equality 4/4 parses.
+	cfg, err = parseTopK(t, 4, 4)
+	if err != nil {
+		t.Fatalf("equality 4/4 rejected at load: %v", err)
+	}
+	if cfg == nil {
+		t.Fatal("equality 4/4 returned a nil config; want a loadable config")
+	}
+
+	// Explicitly authorized inline copy of the two top-k assignments of
+	// production searchSettings (cmd/mcp-bridge/wiring.go:378-379):
+	// TopKDefault: settings.DefaultTopK, TopKMax: settings.MaxTopK. Literal
+	// reuse is not claimed: searchSettings is unexported package-main and
+	// cfg.Command() fails closed on missing sections, so this search-only
+	// fixture cannot go through it. Remaining fields stay harness zero
+	// values; the search layer applies its own defaults (withDefaults), as
+	// in the compact-search harness constructions above.
+	settings := config.SearchSettings{DefaultTopK: 4, MaxTopK: 4}
+	searchCfg := search.Config{
+		TopKDefault: settings.DefaultTopK,
+		TopKMax:     settings.MaxTopK,
+	}
+
+	effectiveDefault, effectiveMax := searchCfg.EffectiveBounds()
+	if effectiveDefault != 3 || effectiveMax != 4 {
+		t.Fatalf("EffectiveBounds() for raw 4/4 = (%d, %d); want exactly (3, 4) after caps 3/4", effectiveDefault, effectiveMax)
+	}
+
+	schema := catalog.SearchToolsInputSchema(effectiveDefault, effectiveMax)
+	properties, ok := schema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("SearchToolsInputSchema properties = %T; want an object", schema["properties"])
+	}
+	topKSchema, ok := properties["top_k"].(map[string]any)
+	if !ok {
+		t.Fatalf("SearchToolsInputSchema top_k = %T; want an object", properties["top_k"])
+	}
+	schemaDefault, okDefault := topKSchema["default"].(int)
+	schemaMaximum, okMaximum := topKSchema["maximum"].(int)
+	if !okDefault || !okMaximum {
+		t.Fatalf("top_k schema default=%v maximum=%v; want integers", topKSchema["default"], topKSchema["maximum"])
+	}
+	if schemaDefault != 3 || schemaMaximum != 4 || schemaDefault > schemaMaximum {
+		t.Fatalf("top_k schema default=%d maximum=%d; want default 3 <= maximum 4", schemaDefault, schemaMaximum)
+	}
+
+	request, err := search.DecodeRequest(json.RawMessage(`{"query":"needle"}`), searchCfg)
+	if err != nil {
+		t.Fatalf("query-only request rejected against 4/4 search config: %v", err)
+	}
+	if request.TopK != 3 {
+		t.Fatalf("omitted top_k admitted at %d; want the effective default 3", request.TopK)
 	}
 }
