@@ -1,0 +1,10 @@
+{
+  "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue185/owner-authorization.txt",
+    "sha256": "08b2687622057cd390825b2036ed0a276ac528deea1c1f123d5384f7c1483500"
+  },
+  "locator": "owner chat 2026-12-14: Do both, start with #185",
+  "reason": "Live TC run 2026-12-14: TC-1/2 payload_unparseable on wrapped carrier (110383/110721 bytes), TC-3 fields contradict upstream_select_present, TC-1#1 caller-side Output validation error without code/retryable/execution_state and no upstream condition (TC-6/7). Local TestProjectionSurfaceWrappedStringCarriers passes on main; live carrier shape differs. Bounded repair of T1 scope only.",
+  "recordedAt": "2026-12-14T14:49:46Z",
+  "taskId": "T1"
+}

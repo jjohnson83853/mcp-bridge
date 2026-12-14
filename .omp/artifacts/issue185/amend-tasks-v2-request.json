@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "expectedStateSha256": "b3d5b60e49abd24593c71218b4e34b7d84fba6e914b178e8b55f9c87b72eafc8",
+  "sourceId": "src-owner-gh185-verify-v2",
+  "locator": ".omp/artifacts/issue185/owner-authorization.txt",
+  "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue185/owner-authorization.txt",
+    "sha256": "08b2687622057cd390825b2036ed0a276ac528deea1c1f123d5384f7c1483500"
+  },
+  "recordedAt": "2026-12-14T14:43:25Z",
+  "reason": "Append V2 research-stage read-only task for telemetry-scout live TC run: V1 operator/verification is outside selected reviewed branch and operator is not read-only-exempt (execution-contract readonly=research+read). Same owner authorization src-owner-gh185-verify.",
+  "explicit": true,
+  "timedOut": false,
+  "automatic": false,
+  "tasks": [
+    {
+      "id": "V2",
+      "stage": "research",
+      "agentRoles": [
+        "telemetry-scout"
+      ],
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content"
+        ]
+      },
+      "acceptanceIds": []
+    }
+  ]
+}

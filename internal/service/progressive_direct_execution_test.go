@@ -1159,3 +1159,116 @@ func TestPinnedCallRejectionAttributionSources(t *testing.T) {
 		t.Fatalf("pinned rejection dispatched %d upstream calls", got)
 	}
 }
+
+// Live #185 (2026-12-14) TC-1/TC-2: portainer docker_proxy /containers/json
+// returns a wrapped content carrier
+// {"content":[{"type":"text","text":"[<array>]"}]} instead of the plain
+// array / {"result":"<array>"} shapes above. Projection must unwrap it,
+// project, and rewrap in the same carrier shape.
+func TestLive185ContentCarrierProjection(t *testing.T) {
+	containers := []any{map[string]any{"Id": "ctr-1", "Names": []any{"/web"}, "State": "running", "Image": "nginx", "Hidden": "drop"}}
+	containerJSON := mustProjectionJSON(t, containers)
+	want := []any{map[string]any{"Id": "ctr-1", "Name": "/web", "State": "running", "Image": "nginx"}}
+	args := json.RawMessage(`{"environment_id":3,"path":"/containers/json"}`)
+	carrierText := string(mustProjectionJSON(t, map[string]any{
+		"content": []any{map[string]any{"type": "text", "text": string(containerJSON)}},
+	}))
+
+	t.Run("direct content carrier", func(t *testing.T) {
+		result := mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: carrierText}}}
+		decision := applyDirectProjection(&result, "portainer", "docker_proxy", args, projectionTestBudget)
+		if !decision.Applied || decision.Reason != "" {
+			t.Fatalf("decision = %#v", decision)
+		}
+		outer, err := decodeProjectionJSON([]byte(result.Content[0].(*mcp.TextContent).Text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		outerMap, ok := outer.(map[string]any)
+		if !ok {
+			t.Fatalf("projected carrier lost wrapper: %#v", outer)
+		}
+		blocks, ok := outerMap["content"].([]any)
+		if !ok || len(blocks) != 1 {
+			t.Fatalf("projected carrier content = %#v", outerMap["content"])
+		}
+		inner := blocks[0].(map[string]any)["text"].(string)
+		if got := decodeProjectionList(t, inner); len(got) != 1 {
+			t.Fatalf("projected inner = %#v", got)
+		} else if got[0].(map[string]any)["Name"] != "/web" {
+			t.Fatalf("projected inner name = %#v", got)
+		}
+		assertDisclosure(t, result.StructuredContent.(map[string]any), true, "portainer.docker_proxy /containers/json", projectionModeDefault, []string{"Id", "Name", "State", "Image"}, "")
+	})
+
+	t.Run("multiplexer content carrier", func(t *testing.T) {
+		raw, upstream := fakeProjectionUpstream(t, carrierText, nil, false, nil)
+		decision, err := decideProjection("portainer", "docker_proxy", "/containers/json", map[string]any{"path": "/containers/json"}, 0, projectionTestBudget)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decision, err = transformProjectionResult(&upstream, decision, "portainer", "docker_proxy", "/containers/json", map[string]any{"path": "/containers/json"}, projectionTestBudget)
+		if err != nil || !decision.Applied {
+			t.Fatalf("decision=%#v err=%v string(carrier)=%s", decision, err, carrierText)
+		}
+		value, err := multiplexerUpstreamResult(raw, upstream, decision)
+		if err != nil {
+			t.Fatal(err)
+		}
+		obj := value.(map[string]any)
+		block := obj["content"].([]any)[0].(map[string]any)
+		got := decodeProjectionList(t, block["text"].(string))
+		if len(got) != 1 || got[0].(map[string]any)["Image"] != "nginx" {
+			t.Fatalf("multiplexer projected = %#v", got)
+		}
+		_ = want
+	})
+
+	t.Run("structured result content carrier", func(t *testing.T) {
+		structured := map[string]any{"result": map[string]any{
+			"content": []any{map[string]any{"type": "text", "text": string(containerJSON)}},
+		}}
+		_, upstream := fakeProjectionUpstream(t, string(containerJSON), structured, false, nil)
+		decision, err := decideProjection("portainer", "docker_proxy", "/containers/json", map[string]any{"path": "/containers/json"}, 0, projectionTestBudget)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decision, err = transformProjectionResult(&upstream, decision, "portainer", "docker_proxy", "/containers/json", map[string]any{"path": "/containers/json"}, projectionTestBudget)
+		if err != nil || !decision.Applied {
+			t.Fatalf("decision=%#v err=%v", decision, err)
+		}
+		sc := upstream.StructuredContent.(map[string]any)
+		carrier, ok := sc["result"].(map[string]any)
+		if !ok {
+			t.Fatalf("structured result carrier lost: %#v", sc["result"])
+		}
+		block := carrier["content"].([]any)[0].(map[string]any)
+		got := decodeProjectionList(t, block["text"].(string))
+		if len(got) != 1 || got[0].(map[string]any)["State"] != "running" {
+			t.Fatalf("structured projected = %#v", got)
+		}
+		if _, hidden := got[0].(map[string]any)["Hidden"]; hidden {
+			t.Fatalf("structured projected kept hidden: %#v", got)
+		}
+	})
+}
+
+// Live #185 TC-3: upstream select already applied by the server
+// (applied:false reason:upstream_select_present) must not advertise the
+// bridge default fields as if they were the selection.
+func TestLive185SelectDisclosureOmitsFields(t *testing.T) {
+	decision, err := decideProjection("portainer", "docker_proxy", "/containers/json", map[string]any{"path": "/containers/json", "select": "name,state"}, 0, projectionTestBudget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decision.Applied || decision.Reason != projectionReasonUpstreamSelectPresent {
+		t.Fatalf("decision=%#v", decision)
+	}
+	disclosure := projectionDisclosure(decision)
+	if _, present := disclosure["fields"]; present {
+		t.Fatalf("select disclosure carries fields: %#v", disclosure)
+	}
+	if disclosure["reason"] != projectionReasonUpstreamSelectPresent || disclosure["applied"] != false {
+		t.Fatalf("disclosure=%#v", disclosure)
+	}
+}

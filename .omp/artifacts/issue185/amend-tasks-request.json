@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "expectedStateSha256": "2a33c094d1dac34d8cad2653ce7a8c4018e5026ecdcee29bf49932188a6b9c33",
+  "sourceId": "src-owner-gh185-verify",
+  "locator": ".omp/artifacts/issue185/owner-authorization.txt",
+  "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue185/owner-authorization.txt",
+    "sha256": "08b2687622057cd390825b2036ed0a276ac528deea1c1f123d5384f7c1483500"
+  },
+  "recordedAt": "2026-12-14T14:42:54Z",
+  "reason": "Append V1 operator verification task: live TC-1..TC-8 run per GH #185 against tool-home endpoint; existing tasks CR1/CT1/T1 done, no verification frontier task exists. Owner: Do both, start with #185.",
+  "explicit": true,
+  "timedOut": false,
+  "automatic": false,
+  "tasks": [
+    {
+      "id": "V1",
+      "stage": "verification",
+      "agentRoles": [
+        "operator"
+      ],
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".scratch/failure-path-structured-content"
+        ]
+      },
+      "acceptanceIds": []
+    }
+  ]
+}

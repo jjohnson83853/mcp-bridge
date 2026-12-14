@@ -1,0 +1,3 @@
+Owner instruction (chat, 2026-12-14): "Do both, start with #185" — in response to coordinator recommendation ranking (1) #185 live verification of #173/#183 TC-1..TC-8 against https://tool-home.bullprog.com/mcp, fix only residual failures; (2) tool-metadata bundle #124-127.
+
+Scope authorized here: append one verification task (V1, operator) to canonical feature failure-path-structured-content permitting read-only live call_tool verification TC-1..TC-8 per GH #185. No deploys, no config changes by operator. Residual code fixes, if any TC fails on current main bytes, require separate engineer task under this feature's existing write envelope.

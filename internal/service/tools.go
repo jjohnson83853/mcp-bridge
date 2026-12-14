@@ -1596,6 +1596,13 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 	if projectionDecisionDisclosed(projectionResultDecision) {
 		payload["projection"] = projectionDisclosure(projectionResultDecision)
 	}
+	if upstream.IsError && len(binding.Def.OutputSchema) > 0 {
+		for key, value := range multiplexerFailureFields(upstream.Content, upstream.StructuredContent, binding.Def.OutputSchema, wire.ToolName, binding.ServerID) {
+			if _, present := payload[key]; !present {
+				payload[key] = value
+			}
+		}
+	}
 	fCount, fText, fStructured := summarizeShape(upstream.Content, payload)
 	if t.logger != nil {
 		// The decoded MCP operation is terminal evidence of its own boundary:
@@ -2012,12 +2019,21 @@ func (t *ToolSurface) recordProjectionDecision(server string, decision projectio
 	})
 }
 
+// contentCarrier is one {"content":[{"type":"text","text":...}]} wrapping
+// layer (live #185 TC-1/TC-2 docker_proxy carrier) around a projection
+// payload: the owning decoded object and the text block index to rewrite.
+type contentCarrier struct {
+	wrapper map[string]any
+	index   int
+}
+
 type projectionPayload struct {
 	items         []any
 	wrapper       map[string]any
 	wrapperKey    string
 	wrapperString bool
 	rootString    bool
+	carriers      []contentCarrier
 }
 
 func decodeProjectionJSON(raw []byte) (any, error) {
@@ -2042,25 +2058,56 @@ func projectionPayloadFromValue(value any) (projectionPayload, bool) {
 		if err != nil {
 			return projectionPayload{}, false
 		}
-		items, ok := inner.([]any)
+		payload, ok := projectionPayloadFromValue(inner)
 		if !ok {
 			return projectionPayload{}, false
 		}
-		return projectionPayload{items: items, rootString: true}, true
-	case map[string]any:
-		result, ok := value["result"]
-		if !ok {
-			return projectionPayload{}, false
-		}
-		payload, ok := projectionPayloadFromValue(result)
-		if !ok || payload.wrapper != nil {
-			return projectionPayload{}, false
-		}
-		payload.rootString = false
-		payload.wrapper = value
-		payload.wrapperKey = "result"
-		_, payload.wrapperString = result.(string)
+		payload.rootString = true
 		return payload, true
+	case map[string]any:
+		if result, ok := value["result"]; ok {
+			payload, ok := projectionPayloadFromValue(result)
+			if !ok || payload.wrapper != nil {
+				return projectionPayload{}, false
+			}
+			payload.rootString = false
+			payload.wrapper = value
+			payload.wrapperKey = "result"
+			_, payload.wrapperString = result.(string)
+			return payload, true
+		}
+		rawContent, ok := value["content"]
+		if !ok {
+			return projectionPayload{}, false
+		}
+		blocks, ok := rawContent.([]any)
+		if !ok {
+			return projectionPayload{}, false
+		}
+		for index, rawBlock := range blocks {
+			block, ok := rawBlock.(map[string]any)
+			if !ok {
+				continue
+			}
+			if blockType, present := block["type"]; present && blockType != "text" {
+				continue
+			}
+			text, ok := block["text"].(string)
+			if !ok {
+				continue
+			}
+			decoded, err := decodeProjectionJSON([]byte(text))
+			if err != nil {
+				continue
+			}
+			payload, ok := projectionPayloadFromValue(decoded)
+			if !ok {
+				continue
+			}
+			payload.carriers = append([]contentCarrier{{wrapper: value, index: index}}, payload.carriers...)
+			return payload, true
+		}
+		return projectionPayload{}, false
 	default:
 		return projectionPayload{}, false
 	}
@@ -2112,28 +2159,80 @@ func projectionStructuredContentItems(structured any) ([]any, bool, bool) {
 }
 
 func sameProjectionItems(left, right []any) bool {
-	leftJSON, leftErr := json.Marshal(left)
-	rightJSON, rightErr := json.Marshal(right)
-	return leftErr == nil && rightErr == nil && bytes.Equal(leftJSON, rightJSON)
+	normalize := func(items []any) ([]byte, bool) {
+		encoded, err := json.Marshal(items)
+		if err != nil {
+			return nil, false
+		}
+		decoded, err := decodeProjectionJSON(encoded)
+		if err != nil {
+			return nil, false
+		}
+		encoded, err = json.Marshal(decoded)
+		return encoded, err == nil
+	}
+	leftJSON, leftOK := normalize(left)
+	rightJSON, rightOK := normalize(right)
+	return leftOK && rightOK && bytes.Equal(leftJSON, rightJSON)
 }
 
 func projectedPayloadJSON(payload projectionPayload, items []any, itemJSON []byte) ([]byte, error) {
+	encoded := itemJSON
+	for i := len(payload.carriers) - 1; i >= 0; i-- {
+		carrier := payload.carriers[i]
+		wrapper := make(map[string]any, len(carrier.wrapper))
+		for key, value := range carrier.wrapper {
+			wrapper[key] = value
+		}
+		rawContent, ok := wrapper["content"].([]any)
+		if !ok || carrier.index < 0 || carrier.index >= len(rawContent) {
+			return nil, errors.New("service: malformed content carrier")
+		}
+		content := append([]any(nil), rawContent...)
+		blockSource, ok := content[carrier.index].(map[string]any)
+		if !ok {
+			return nil, errors.New("service: malformed content carrier block")
+		}
+		block := make(map[string]any, len(blockSource))
+		for key, value := range blockSource {
+			block[key] = value
+		}
+		block["text"] = string(encoded)
+		content[carrier.index] = block
+		wrapper["content"] = content
+		var err error
+		encoded, err = json.Marshal(wrapper)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if payload.wrapper != nil {
 		wrapper := make(map[string]any, len(payload.wrapper))
 		for key, value := range payload.wrapper {
 			wrapper[key] = value
 		}
-		if payload.wrapperString {
-			wrapper[payload.wrapperKey] = string(itemJSON)
-		} else {
+		switch {
+		case payload.wrapperString:
+			wrapper[payload.wrapperKey] = string(encoded)
+		case len(payload.carriers) > 0:
+			decoded, err := decodeProjectionJSON(encoded)
+			if err != nil {
+				return nil, err
+			}
+			wrapper[payload.wrapperKey] = decoded
+		default:
 			wrapper[payload.wrapperKey] = items
 		}
-		return json.Marshal(wrapper)
+		var err error
+		encoded, err = json.Marshal(wrapper)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if payload.rootString {
-		return json.Marshal(string(itemJSON))
+		return json.Marshal(string(encoded))
 	}
-	return itemJSON, nil
+	return encoded, nil
 }
 
 func projectionFailure(decision projectionDecision, reason string) projectionDecision {
@@ -2228,6 +2327,16 @@ func transformProjectionResult(result *mcp.CallToolResult, decision projectionDe
 			}
 			if _, isString := value.(string); isString {
 				updated["result"] = string(itemsJSON)
+			} else if structuredPayload, ok := projectionPayloadFromValue(value); ok && (len(structuredPayload.carriers) > 0 || structuredPayload.wrapper != nil || structuredPayload.rootString) {
+				encoded, err := projectedPayloadJSON(structuredPayload, projected, itemsJSON)
+				if err != nil {
+					return projectionFailure(transformedDecision, projectionReasonPayloadUnparseable), nil
+				}
+				decoded, err := decodeProjectionJSON(encoded)
+				if err != nil {
+					return projectionFailure(transformedDecision, projectionReasonPayloadUnparseable), nil
+				}
+				updated["result"] = decoded
 			} else {
 				updated["result"] = projected
 			}
@@ -2251,7 +2360,11 @@ func projectionDisclosure(decision projectionDecision) map[string]any {
 		"applied": decision.Applied,
 		"entry":   decision.Entry,
 		"mode":    decision.Mode,
-		"fields":  fields,
+	}
+	// Live #185 TC-3: when an upstream select supersedes bridge defaults,
+	// the bridge did not choose the advertised fields, so none are listed.
+	if decision.Reason != projectionReasonUpstreamSelectPresent {
+		disclosure["fields"] = fields
 	}
 	if !decision.Applied {
 		disclosure["reason"] = decision.Reason

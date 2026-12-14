@@ -1,0 +1,32 @@
+{
+  "intent": "Verify #173 and #183 against live endpoint per #185 TC-1..TC-8",
+  "instructions": "Read-only live verification via call_tool against https://tool-home.bullprog.com/mcp. Run TC-1, TC-2, TC-3, TC-4 exactly as specified in GH #185, and TC-5 exactly 10 consecutive iterations recording pass/fail count; TC-6/TC-7 from TC-5 failure payloads and describe_tool(portainer__docker_proxy). Record full observed payloads (projection object, paging meta, total_bytes, any caller-side Output validation error) per iteration, not summaries. No code edits, no config changes, no deploys. Report PASS/FAIL per TC with evidence; note running image/catalog revision if observable.",
+  "workflowDispatch": {
+    "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+    "schemaVersion": 1,
+    "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+    "feature": "failure-path-structured-content",
+    "revision": "r42",
+    "requests": [
+      {
+        "name": "Verify185Live",
+        "taskId": "V2",
+        "agent": "telemetry-scout",
+        "effects": {
+          "kind": "read",
+          "paths": [
+            ".scratch/failure-path-structured-content"
+          ]
+        }
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "name": "Verify185Live",
+      "agent": "telemetry-scout",
+      "solutionSpace": "one verification run: execute fixed TC-1..TC-8 payloads live and report observed PASS/FAIL per case; no design choices",
+      "task": "Execute GH #185 test cases TC-1..TC-8 against live endpoint https://tool-home.bullprog.com/mcp via call_tool (describe_tool first for exact stored schema of portainer tools). TC-1: call_tool portainer__docker_proxy {environment_id:3,path:/containers/json} expect projection.applied=true fields [Id,Name,State,Image] total_bytes<20000. TC-2: same env 5 query_params {all:true}. TC-3: env 6 with select [].{name:Names[0],state:State} expect applied=true OR applied=false reason=upstream_select_present with NO fields list. TC-4: call_tool portainer__EndpointList {} expect applied=true fields [Id,Name,Type] ~156 bytes. TC-5: repeat TC-3 call 10x consecutively, count caller-side Output validation errors vs bridge-attributed errors (code+tool_name+server+retryable+execution_state) vs success. TC-6: any failure payload must name upstream condition. TC-7: describe_tool portainer__docker_proxy output_schema must be satisfiable on failure path. TC-8: report TC-1 vs TC-5 as separate bugs if both fail. Return per-TC PASS/FAIL with observed payloads."
+    }
+  ]
+}

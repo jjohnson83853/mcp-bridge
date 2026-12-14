@@ -53,8 +53,9 @@ const (
 // recordingClient is one upstream that records the exact forwarded bytes and
 // answers with a complete upstream CallToolResult.
 type recordingClient struct {
-	mu    sync.Mutex
-	calls []recordedCall
+	mu     sync.Mutex
+	calls  []recordedCall
+	result json.RawMessage
 }
 
 type recordedCall struct {
@@ -67,6 +68,9 @@ func (c *recordingClient) CallTool(_ context.Context, _, serverID, rawName strin
 	c.mu.Lock()
 	c.calls = append(c.calls, recordedCall{serverID: serverID, rawName: rawName, args: string(args)})
 	c.mu.Unlock()
+	if len(c.result) > 0 {
+		return append(json.RawMessage(nil), c.result...), nil
+	}
 	return json.RawMessage(`{"content":[{"type":"text","text":"upstream body"}],"structuredContent":{"rows":1},"isError":false}`), nil
 }
 
@@ -1863,5 +1867,57 @@ func TestSearchTopKLoadBoundary(t *testing.T) {
 	}
 	if request.TopK != 3 {
 		t.Fatalf("omitted top_k admitted at %d; want the effective default 3", request.TopK)
+	}
+}
+
+// Live #185 TC-6/TC-7: an upstream tool-reported failure through call_tool
+// must answer with schema-valid structuredContent carrying the attributed
+// error (result/code/message/tool_name/server/retryable/execution_state),
+// not only the provenance envelope, so a caller SDK validating against the
+// advertised {result:string,required:[result],x-fastmcp-wrap-result:true}
+// schema does not throw unattributed.
+func TestToolSurfaceCallToolUpstreamErrorAttribution(t *testing.T) {
+	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	defs := []core.ToolDefinition{
+		{RawName: "read", Description: "read one row", InputSchema: json.RawMessage(toolReadSchema), OutputSchema: json.RawMessage(`{"type":"object","properties":{"result":{"type":"string"}},"required":["result"],"x-fastmcp-wrap-result":true}`)},
+		{RawName: "write", Description: "write one row", InputSchema: json.RawMessage(toolUnsupportedSchema)},
+	}
+	h := newToolHarnessWithDefinitions(t, parseReloadConfig(t, toolSurfaceConfig), service.ToolSurfaceConfig{
+		Model: search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+	}, defs)
+	h.upstream.result = json.RawMessage(`{"content":[{"type":"text","text":"Output validation error: outputSchema defined but no structured output returned"}],"isError":true}`)
+
+	result := h.call(t, catalog.ToolCallTool, map[string]any{
+		"tool_name":        h.readName,
+		"catalog_revision": h.assembly.CatalogRevision(),
+		"arguments":        map[string]any{"limit": 1},
+	})
+	if !result.IsError {
+		t.Fatalf("upstream failure answered successfully: %s", canonical(t, structured(t, result)))
+	}
+	payload := structured(t, result)
+	if payload["code"] != "upstream_tool_error" || payload["retryable"] != false || payload["execution_state"] != "executed" {
+		t.Fatalf("attributed error fields missing: %#v", payload)
+	}
+	if payload["tool_name"] != h.readName || payload["server"] != "alpha" {
+		t.Fatalf("attribution = %#v", payload)
+	}
+	message, _ := payload["message"].(string)
+	outResult, _ := payload["result"].(string)
+	if message == "" || outResult == "" {
+		t.Fatalf("message/result missing: %#v", payload)
+	}
+	upstream, ok := payload["upstream_result"].(map[string]any)
+	if !ok || upstream["isError"] != true {
+		t.Fatalf("upstream_result lost: %#v", payload["upstream_result"])
+	}
+	schema := `{"type":"object","properties":{"result":{"type":"string"},"code":{"type":"string"},"message":{"type":"string"},"tool_name":{"type":"string"},"server":{"type":"string"},"retryable":{"type":"boolean"},"execution_state":{"type":"string"}},"required":["result"],"x-fastmcp-wrap-result":true}`
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := catalog.ValidateSchema(schema, string(encoded)); err != nil {
+		t.Fatalf("failure structuredContent violates advertised schema: %v (%s)", err, encoded)
 	}
 }

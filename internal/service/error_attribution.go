@@ -154,6 +154,54 @@ func realFailureObject(content []mcp.Content, upstreamStructured any, contract s
 	return object, true
 }
 
+// multiplexerFailureFields builds the attributed failure fields merged into
+// the call_tool provenance envelope when the upstream tool reports an error
+// (live #185 TC-6/TC-7). Repairable upstream schemas reuse the WrapResult
+// verdict repair so the fields validate against the advertised schema;
+// otherwise a bounded attributed object is synthesized. A string result is
+// always carried so the advertised {result:string,required:[result],
+// x-fastmcp-wrap-result:true} shape stays satisfiable on the failure path.
+func multiplexerFailureFields(content []mcp.Content, upstreamStructured any, schema json.RawMessage, servedName, serverID string) map[string]any {
+	contract := outputSchemaContract(serverID, servedName, schema)
+	contract.schema = schema
+	contract.servedName = servedName
+	contract.executionState = "executed"
+	maxObject, wrapResult, repairable := computePublicationVerdict(schema, servedName, serverID)
+	contract.maxObject = maxObject
+	contract.wrapResult = wrapResult
+	contract.repairable = repairable
+
+	var object map[string]any
+	if repairable {
+		object, _ = realFailureObject(content, upstreamStructured, contract)
+	} else {
+		message := upstreamFailureMessage(content)
+		object = map[string]any{
+			"code":            "upstream_tool_error",
+			"message":         message,
+			"retryable":       false,
+			"execution_state": "executed",
+		}
+		if wrapResult {
+			object["result"] = message
+		}
+	}
+	if _, present := object["result"]; !present {
+		message, _ := object["message"].(string)
+		if message == "" {
+			message = upstreamFailureMessage(content)
+		}
+		object["result"] = message
+	}
+	fields := make(map[string]any, 6)
+	for _, key := range []string{"code", "message", "result", "retryable", "execution_state", "property_path"} {
+		if value, present := object[key]; present {
+			fields[key] = value
+		}
+	}
+	return fields
+}
+
 func upstreamFailureMessage(content []mcp.Content) string {
 	for _, block := range content {
 		text, ok := block.(*mcp.TextContent)

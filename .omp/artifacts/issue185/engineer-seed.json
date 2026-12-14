@@ -1,0 +1,41 @@
+{
+  "intent": "Fix live TC-1/TC-2/TC-3/TC-6/TC-7 failures from #185 verification",
+  "instructions": "Bounded engineer repair of reopened T1 (feature failure-path-structured-content r42). RED first: reproduce exact live carrier shapes from transcript below in failing tests, then fix, then GREEN. No commits, no state edits, no config/deploy changes. Report RED/GREEN commands with exit codes and test names.",
+  "workflowDispatch": {
+    "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+    "schemaVersion": 1,
+    "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+    "feature": "failure-path-structured-content",
+    "revision": "r42",
+    "requests": [
+      {
+        "name": "Fix185LiveFailures",
+        "taskId": "T1",
+        "agent": "engineer",
+        "effects": {
+          "kind": "write",
+          "paths": [
+            "internal/service/error_attribution.go",
+            "internal/service/bounded_delivery.go",
+            "internal/service/direct_execution.go",
+            "internal/service/tool_metadata.go",
+            "internal/service/projection.go",
+            "internal/service/tools.go",
+            "internal/service/progressive_direct_execution_test.go",
+            "internal/service/progressive_session_test.go",
+            "internal/service/tool_metadata_test.go",
+            "internal/service/tools_test.go"
+          ]
+        }
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "name": "Fix185LiveFailures",
+      "agent": "engineer",
+      "solutionSpace": "one bounded repair: fix projection unwrap for exact live carrier shape, projection disclosure fields contradiction, and failure-path structuredContent vs advertised output_schema; causes to isolate from transcript evidence, no redesign",
+      "task": "# Evidence (live run 2026-12-14, GH #185)\nTranscript: /home/opencode/.omp/agent/sessions/-projects-default-mcp-bridge/2026-12-14T14-39-36-678Z_01a274fe-aae6-76f7-ac88-bc455e2af5c3/Verify185Live.jsonl — TC-1#1 line 24, TC-1 retries 177/182, TC-2 line 25, TC-3 line 48, TC-4 line 47, TC-5 lines 118-169. Extract exact carrier shapes from these records first (bash sed/jq on that file is read-only evidence extraction).\n\n# Failures to fix\n1. TC-1/TC-2: portainer__docker_proxy /containers/json returns wrapped carrier; live result applied:false reason:payload_unparseable fields:[Id,Name,State,Image] total_bytes 110383/110721. Expected applied:true, total<20000. Note: existing TestProjectionSurfaceWrappedStringCarriers passes on main — live carrier shape differs; reproduce THAT shape in a new failing test before fixing.\n2. TC-3: applied:false reason:upstream_select_present but fields:[Id,Name,State,Image] present. Expected: no fields list when select supersedes (either applied:true or fields omitted).\n3. TC-6/TC-7: intermittent failure returns structuredContent {request_id,server,tool_name,upstream_result:{content:[Output validation error text],isError:true}} — no code/retryable/execution_state, no upstream condition, and violates advertised output_schema {result:string,required:[result],x-fastmcp-wrap-result:true} so caller SDK throws unattributed. Fix so failure path either populates schema-valid structuredContent carrying attributed error (code,tool_name,server,retryable,execution_state) or the advertised output_schema is not unsatisfiable on failure. Use error_attribution.go WrapResult handling.\n\n# Files (exact write scope)\n- internal/service/error_attribution.go\n- internal/service/bounded_delivery.go\n- internal/service/direct_execution.go\n- internal/service/tool_metadata.go\n- internal/service/projection.go (if exists in envelope; else skip)\n- internal/service/tools.go\n- internal/service/progressive_direct_execution_test.go\n- internal/service/progressive_session_test.go\n- internal/service/tool_metadata_test.go\n- internal/service/tools_test.go\nNew test file internal/service/field_projection_surface_test.go is already tracked in repo — if you must edit it, report as scope exception instead of editing (it is outside envelope writePaths).\n\n# Acceptance\n- RED: new/existing tests reproducing live shapes 1-3 fail before fix.\n- GREEN: go test ./internal/service/ -run 'Projection|ErrorAttribution|StructuredContent|Wrap' -count=1 exit 0; go test ./internal/service/ -count=1 exit 0.\n- TC-4 regression: plain-array projection (portainer.EndpointList fields [Id,Name,Type]) still applied:true.\n- No mock of the bridge itself; use existing test seams/fixtures."
+    }
+  ]
+}
