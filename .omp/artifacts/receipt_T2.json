@@ -1,12 +1,48 @@
 {
   "task_id": "T2",
-  "spec": ".scratch/upstream-catalog-absence/spec-r1.md r9 sha256 763476daea14d88d072926adf2fb46122540b6934eb48c723bfe2ce3478cc23f",
-  "command": "go test ./internal/service -count=1",
-  "exit_code": 0,
-  "summary": "classifyLookupMiss now takes *Assembly at describe_tool/expose_tools/call_tool sites; no binding + configured server (Assembly.Health ok) with status != storage.StatusNone => upstream_unavailable (20 bytes) + miss_segment; unparseable/unknown_tool/unknown_server paths unchanged. RED: configured stale/fresh zero-tools rows failed with unknown_server before logic. GREEN: focused TestLookupMissClassification PASS, full package PASS.",
-  "files_changed": [
-    "internal/service/tools.go",
-    "internal/service/service_edge_test.go",
+  "spec": "progressive-exposure-flake",
+  "revision": "r16",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T2.json",
+  "telemetry_ref": null,
+  "error_code": null,
+  "verdict": "Branch-T",
+  "branch": "T",
+  "summary": "Branch-T restricted GREEN mechanism in inbound.go bootstrap: when re-read under h.mu finds bound.epoch=E1!=0 (Block B minted for issuedID=sessionID, flight open via setupOwned) and sdkSessionID2!=sessionID, mint/register E2 for sdkSessionID2 via newLiveOwner, overwrite bound.epoch=E2, retire (sessionID,E1) via retireLiveOwnerAtInboundLock — all under h.mu; existing else-branch stores record, registers sdkSessionID2->issuedID mapping via setSDKSessionLocked, stamps (sdkSessionID2,E2). After h.mu.Unlock (bootstrap block) and before delegation: cleanupRetiredOwner + retireRetainedResultNamespace for the retired E1 owner. Frozen lookup session_exposure.go untouched; gates retained nil-default test-only. Production emission: recordExposureRejection now emits warn exposure_admission_rejected (outcome denied, operation tools_list/call_tool by request type, RequestID from extra header, fields classification/sdk_id_present/epoch_count, no Error) for every non-admission_nil site when logger present, plus test sink unchanged; admission_nil exempt. observe: ONE eventMessage case, THREE addEnvelopeFields cases (classification closed CLASS enum, sdk_id_present bool, epoch_count non-negative int), THREE sorted envelopeFieldNames entries (142->145). Docs logging-contract updated (pin row, detailed R8 row+prose, 3 union entries). Pins updated: log_test.go independent union want-list + event list, logging_contract_test.go event maps 38->39, config_envelope_test.go 142->145. Gated test: identical AD2 choreography GREEN (observer==stamped (sdkSessionID2,E2), zero sink for target) plus post-release pins sessions[issuedID].epoch=E2, liveOwners(issuedID)=empty, (issuedID,E1) replay => -32600 row5 tuple_mismatch.",
+  "commands": [
+    {
+      "command": "go test ./internal/service/ -count=1 -run 'TestProgressiveExposure(EarlyFollowUpAdmission|AdmissionControls|EpochSnapshotConsistency)' -timeout 120s",
+      "exit_code": 0,
+      "step": "(a) gated trio verbatim r16 AC5(b)"
+    },
+    {
+      "command": "go test ./internal/observe/ ./cmd/mcp-bridge/ -count=1 -timeout 180s",
+      "exit_code": 0,
+      "step": "(b) emission pins (first attempt exit 1 on log_test independent union want-list missing 3 fields; fixed, rerun exit 0)"
+    },
+    {
+      "command": "go test ./internal/service/ -count=1 -timeout 300s",
+      "exit_code": 0,
+      "step": "(c) full service package"
+    },
+    {
+      "command": "gofmt -w internal/service/inbound.go internal/service/session_exposure.go internal/service/progressive_exposure_flake_test.go internal/observe/log.go internal/observe/envelope.go internal/observe/log_test.go cmd/mcp-bridge/logging_contract_test.go cmd/mcp-bridge/config_envelope_test.go && go vet ./internal/service/ ./internal/observe/ ./cmd/mcp-bridge/",
+      "exit_code": 0,
+      "step": "format/vet"
+    }
+  ],
+  "filesChanged": [
+    "internal/service/inbound.go",
+    "internal/service/session_exposure.go",
+    "internal/service/progressive_exposure_flake_test.go",
+    "internal/observe/log.go",
+    "internal/observe/envelope.go",
+    "docs/logging-contract.md",
+    "internal/observe/log_test.go",
+    "cmd/mcp-bridge/logging_contract_test.go",
+    "cmd/mcp-bridge/config_envelope_test.go",
     ".omp/artifacts/receipt_T2.json"
-  ]
+  ],
+  "gatedEvidence": "AD2 step-4 snapshot held (epochE1=2, flightPresent=true, sdkMapped=false, liveIssued=[2], liveSDK2=[], held hits 1/1); outcome status=200 success, sink=[], observers=[{sdkSessionID2 epoch=3}] == stamped (sdkSessionID2,3), E2=3!=E1=2; post-release sessions[issuedID].epoch=3, liveOwners(issuedID)=empty, (issuedID,E1) replay => -32600 row5 tuple_mismatch/admission_live_lookup.",
+  "distinctExits": "(a) exit 0, (b) exit 0, (c) exit 0. No commits."
 }

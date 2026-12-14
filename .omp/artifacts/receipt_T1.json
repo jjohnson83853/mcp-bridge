@@ -1,1 +1,50 @@
-{"task_id":"T1","taskId":"T1","command":"go test ./internal/search","exit_code":0,"exitCode":0,"status":"COMPLETED","summary":"RED observed first: build failed undefined search.StatusNone and Backend.Tools (exit 1). GREEN: go test ./internal/search ok exit 0, including TestUpstreamUnavailableDegradedReasons rows (fresh/stale absent sorted, fresh-empty row reason empty, stale-retained none, none-0 none, StatusNone==storage.StatusNone, Servers filter scoping). Files: internal/search/search.go, internal/search/search_test.go, .omp/artifacts/receipt_T1.json","test_summary":"go test ./internal/search PASS exit 0 (0.147s)","artifact_receipt":".omp/artifacts/receipt_T1.json","telemetry_ref":null,"error_code":null}
+{
+  "task_id": "T1",
+  "spec": "progressive-exposure-flake",
+  "revision": "r16",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T1.json",
+  "telemetry_ref": null,
+  "error_code": null,
+  "verdict": "Branch-T",
+  "branch": "T",
+  "summary": "r16 AD2 delta on r12 probe: added nil-default testBootstrapEnrollmentGate after ensureSDKSession returns (err==nil), before h.mu.Lock() in bootstrap section (inbound.go:807-809 working-tree numbering; HEAD :797-799), neither lock held; retained Block-B pre-lock gate as ordering hold only. Both gates disarm after single pre-release hit in test closures (hits>1 return immediately). Rewrote TestProgressiveExposureEarlyFollowUpAdmission to AD2 steps (1)-(5) with same bearer token for initialize and follow-up, issuedID from Block-B gate signal, sdkSessionID2 from bootstrap gate signal, step-4 snapshot under h.mu/barrier while bootstrap gate holds, stamped tuple captured at h.next. Verified retained r12 AD1 probe unchanged: single exposureEpochSnapshot helper, 7-row taxonomy, row-8 tuple {true,1,true,true}, AD1(iii) success observer, frozen liveOwners lookup session_exposure.go:141-144 untouched. No T2 production fix, no admission relaxation, no lookup change.",
+  "commands": [
+    {
+      "command": "go test ./internal/service/ -count=1 -run 'TestProgressiveMetadata|TestProgressiveMetadataDiscoveryFailuresDoNotCommit|TestProgressiveMetadataSearchCancellationMakesNoCommit' -timeout 120s",
+      "exit_code": 0,
+      "step": "(a) named-three baseline BEFORE gated RED claimed"
+    },
+    {
+      "command": "go test ./internal/service/ -count=1 -run 'TestProgressiveExposureAdmissionControls|TestProgressiveExposureEpochSnapshotConsistency' -timeout 120s",
+      "exit_code": 0,
+      "step": "(b) controls + helper consistency"
+    },
+    {
+      "command": "go test ./internal/service/ -count=1 -run 'TestProgressiveExposureEarlyFollowUpAdmission' -timeout 120s",
+      "exit_code": 1,
+      "step": "(c) gated pre-fix RED (expected exit 1)"
+    },
+    {
+      "command": "gofmt -w internal/service/inbound.go internal/service/progressive_exposure_flake_test.go && go vet ./internal/service/",
+      "exit_code": 0,
+      "step": "format/vet"
+    }
+  ],
+  "filesChanged": [
+    "internal/service/inbound.go",
+    "internal/service/progressive_exposure_flake_test.go",
+    ".omp/artifacts/receipt_T1.json"
+  ],
+  "verifiedRetainedUnchanged": [
+    "internal/service/session_exposure.go",
+    "internal/service/tools.go",
+    "internal/service/progressive_discovery_test.go"
+  ],
+  "gatedEvidence": {
+    "step4Snapshot": "boundExists=true epochE1=2 (nonzero) flightPresent=true sdkMapped=false liveIssued=[2] liveSDK2=[] heldBlockBHits=1 heldBootHits=1 transport=httptest-live-server",
+    "outcome": "status=200 body carries -32600 invalid exposure request; sink exactly one {Class:tuple_mismatch Site:admission_live_lookup SDKIDPresent:true EpochCount:1 EpochValid:true LiveAtLookup:false} sinkHeld=[true]; observers=[] (zero); stamped=(sdkSessionID2,[2],2) with sdkSessionID2 != issuedID; blockBHitsNow=1 bootHitsNow=1",
+    "oracle": "exactly one row-5 tuple_mismatch/admission_live_lookup sink record for stamped tuple (sdkSessionID2,E1), both gates hit==1 in held window, zero success-observers pre-fix => Branch-T selected"
+  },
+  "distinctExits": "(a) exit 0, (b) exit 0, (c) exit 1 RED Branch-T. Not setup BLOCKED (gates hit once, snapshot matched), not Branch-N non-reproduction, not inconclusive."
+}
