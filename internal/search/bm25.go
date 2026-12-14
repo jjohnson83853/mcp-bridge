@@ -14,7 +14,7 @@ type bm25Index struct {
 	documentFrequency map[string]int
 }
 
-func newBM25Index(documents []Document) *bm25Index {
+func newBM25Index(documents []Document, maxChars int) *bm25Index {
 	index := &bm25Index{
 		texts:             make([][]string, len(documents)),
 		lengths:           make([]float64, len(documents)),
@@ -24,7 +24,7 @@ func newBM25Index(documents []Document) *bm25Index {
 	total := 0
 	for i, document := range documents {
 		index.names[i] = document.PublicName
-		tokens := tokenize(document.text())
+		tokens := tokenize(FormatIndexedText(document.RawName, document.Description, document.InputSchema, maxChars))
 		index.texts[i] = tokens
 		index.lengths[i] = float64(len(tokens))
 		total += len(tokens)

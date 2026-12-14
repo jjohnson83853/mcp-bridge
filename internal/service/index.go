@@ -12,7 +12,7 @@ import (
 // with any real definition change, and the formatter content identity, which
 // covers only the embedded text - so a schema-only change keeps the row's
 // content hash and therefore its cached vector (plan §4.8, AC-13).
-func indexedToolRows(serverID string, defs []core.ToolDefinition) []storage.Tool {
+func indexedToolRows(serverID string, defs []core.ToolDefinition, maxChars int) []storage.Tool {
 	rows := make([]storage.Tool, 0, len(defs))
 	for _, def := range defs {
 		row := storage.Tool{
@@ -21,7 +21,7 @@ func indexedToolRows(serverID string, defs []core.ToolDefinition) []storage.Tool
 			PublicName:           core.PublicName(serverID, def.RawName),
 			Description:          def.Description,
 			DefinitionHash:       core.DefinitionDigest(serverID, def.RawName, def),
-			EmbeddingContentHash: search.ContentHash(def.RawName, def.Description),
+			EmbeddingContentHash: search.ContentHash(def.RawName, def.Description, def.InputSchema, maxChars),
 			InputSchema:          def.InputSchema,
 			OutputSchema:         def.OutputSchema,
 		}

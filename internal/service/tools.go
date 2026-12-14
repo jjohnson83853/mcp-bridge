@@ -680,12 +680,13 @@ func (t *ToolSurface) snapshot(assembly *Assembly) search.Snapshot {
 	}
 	pinned := assembly.PinnedNames()
 	for _, binding := range assembly.catalog.Bindings() {
-		contentHash := search.ContentHash(binding.RawName, binding.Def.Description)
+		contentHash := search.ContentHash(binding.RawName, binding.Def.Description, binding.Def.InputSchema, t.cfg.Search.EffectiveIndexedTextBudget())
 		document := search.Document{
 			ServerID:    binding.ServerID,
 			RawName:     binding.RawName,
 			PublicName:  core.PublicName(binding.ServerID, binding.RawName),
 			Description: binding.Def.Description,
+			InputSchema: binding.Def.InputSchema,
 			Pinned:      pinned[core.PublicName(binding.ServerID, binding.RawName)],
 			ReadOnly:    effectiveReadOnlyHint(assembly, &binding),
 		}

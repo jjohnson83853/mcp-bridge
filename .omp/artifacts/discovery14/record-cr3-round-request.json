@@ -1,0 +1,38 @@
+{
+ "candidateId": "discovery-enrichment-r3",
+ "revision": "r3",
+ "reviewerId": "code-reviewer",
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-R3-01",
+   "class": "r-ac-coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec T3/AC5; cmd/mcp-bridge/serve.go:300-313; internal/service/reload.go:899",
+   "summary": "ReloadDeps budget population has no oracle: AC5 injects deps field directly, cmd half calls embedder() directly; nothing observes serve.go populating ReloadDeps.IndexedTextMaxChars; omission = rows hash at 4096 default, mergeVectors refuses whole pass, vector-less search, no AC fails.",
+   "fix": "Add cmd-level oracle over a refresh or extracted ReloadDeps constructor asserting deps.IndexedTextMaxChars == settings.Search.IndexedTextMaxChars, or assert AC5 cmd half publishes a 256-budget vector. Correct design overclaim wording."
+  },
+  {
+   "id": "CR-R3-02",
+   "class": "statement-contradiction",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec T2; cmd/mcp-bridge/serve.go:307",
+   "summary": "T2 scope contradicts: 'serve.go:307 ONLY' yet 'must not touch the ReloadDeps literal'; line 307 Embed argument is inside literal 300-313.",
+   "fix": "Reword: T2 may change only the Embed: argument expression at serve.go:307; add/remove/reorder no ReloadDeps fields."
+  },
+  {
+   "id": "CR-R3-03",
+   "class": "stale-citation",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "spec design/T3/evidence",
+   "summary": "serve.go:300-318 wrong (literal ends 313); withDefaults applied at search.go:368 wrong (call 367).",
+   "fix": "Correct ranges/lines: serve.go:300-313, search.go:367."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/discovery14/review-cr3-packet.json",
+ "dispatchName": "ReviewDiscovery14R3",
+ "recordedAt": "2026-12-14T21:00:00Z"
+}

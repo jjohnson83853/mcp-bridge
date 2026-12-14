@@ -1,0 +1,101 @@
+{
+ "candidateId": "discovery-enrichment",
+ "revision": "r2",
+ "reviewerId": "code-reviewer",
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-R2-01",
+   "class": "task-graph",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": "spec tasks T1/T2; internal/service/index.go:24, tools.go:683",
+   "summary": "T1 ContentHash 4-arg breaks service callers owned by T3; T2 cmd validation compiles service with 2-arg calls, exit!=0.",
+   "fix": "Add index.go/tools.go budget plumbing to T1 or T2 write set, or merge/reorder; add go build ./... to T1/T2 validation."
+  },
+  {
+   "id": "CR-R2-02",
+   "class": "task-graph",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": "spec T2 prose; internal/service/reload.go:24",
+   "summary": "ReloadDeps.IndexedTextMaxChars declared in reload.go (T3) but populated in serve.go (T2); no ordering compiles in-envelope.",
+   "fix": "Move reload.go field to T2 write set or serve.go plumbing to T3."
+  },
+  {
+   "id": "CR-R2-03",
+   "class": "verifiability",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": "spec AC10/T1; internal/service/tools.go:1747,1776,1807-1820",
+   "summary": "AC10 oracle in internal/search cannot import service; no task runs it.",
+   "fix": "Split AC10 search-layer/service-layer; service half to T3; add internal/service/tools_test.go to T3 write set/envelope."
+  },
+  {
+   "id": "CR-R2-04",
+   "class": "coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec AC5; internal/service/embedding.go:66-80; cmd/mcp-bridge/wiring.go:307",
+   "summary": "AC5 never asserts mergeVectors acceptance/production embedder budget at non-default budget.",
+   "fix": "Assert merged vector ContentHash equals 256-budget row hash + cmd-level 256 propagation test."
+  },
+  {
+   "id": "CR-R2-05",
+   "class": "verifiability",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec AC3(a)/T2; cmd/mcp-bridge/wiring.go:376",
+   "summary": "AC3(a) propagation unobservable from internal/config test (package main searchSettings).",
+   "fix": "Split oracle: config raw-value test + cmd mapping test, or drop propagation clause."
+  },
+  {
+   "id": "CR-R2-06",
+   "class": "coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "MEDIUM",
+   "anchor": "spec design rendering; AC1/AC7",
+   "summary": "Numeric enum literal-as-is has no exact-output oracle (precision-sensitive number).",
+   "fix": "Include e.g. 9007199254740993 in AC1 golden fixture."
+  },
+  {
+   "id": "CR-R2-07",
+   "class": "state-accuracy",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec AC11; internal/search provider branch",
+   "summary": "AC11 names vectors_absent but nil Provider yields embed_provider_unavailable.",
+   "fix": "Pin non-nil Provider in AC11 fixture."
+  },
+  {
+   "id": "CR-R2-08",
+   "class": "state-accuracy",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec section 8; internal/config/config.go:699",
+   "summary": "Section 8 rollback wording contradicts itself (old binary rejects unknown key).",
+   "fix": "Correct rollback wording."
+  },
+  {
+   "id": "CR-R2-09",
+   "class": "state-accuracy",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "ticket AC-10 vs spec AC10",
+   "summary": "Ticket AC-10 wording vs bounded-projection reading unnoted.",
+   "fix": "Note interpreted reading in correspondence."
+  },
+  {
+   "id": "CR-R2-10",
+   "class": "normalization-divergence",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec R2/design EffectiveIndexedTextMaxChars",
+   "summary": "Clamps 1..255 up to 256; output may exceed raw caller value.",
+   "fix": "Name effective budget explicitly in R2 wording."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/discovery14/review-cr2-packet.json",
+ "dispatchName": "ReviewDiscovery14R2",
+ "recordedAt": "2026-12-14T20:40:00Z"
+}

@@ -1,0 +1,71 @@
+{
+ "schemaVersion": 1,
+ "expectedStateSha256": "8b59d94a2f857478e2ceec9c74285061324b6fe0f83781a8f243252c61193c73",
+ "sourceId": "src-owner-discovery14-amend",
+ "locator": ".omp/artifacts/discovery14/owner-directive.txt",
+ "artifact": {
+  "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery14/owner-directive.txt",
+  "sha256": "754d2a7123da35c492f50273890feb6b8feb1507e56b50a8a578c42e18c12626"
+ },
+ "recordedAt": "2026-12-14T20:05:00Z",
+ "reason": "CR1/CT1 task effects must equal registered review readSet closure (E_EFFECT_OUTSIDE_ENVELOPE); expand read effects to the 14-path review read set. No scope change.",
+ "explicit": true,
+ "timedOut": false,
+ "automatic": false,
+ "tasks": [
+  {
+   "id": "CR1",
+   "stage": "research",
+   "agentRoles": [
+    "code-reviewer"
+   ],
+   "effects": {
+    "kind": "read",
+    "paths": [
+     ".omp/artifacts/discovery14/refiner-assessment.md",
+     ".omp/artifacts/discovery14/spec-r1.md",
+     ".omp/artifacts/discovery14/tickets/01-indexed-text-v2.md",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/search/bm25.go",
+     "internal/search/search.go",
+     "internal/service/embedding.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tools.go"
+    ]
+   },
+   "acceptanceIds": []
+  },
+  {
+   "id": "CT1",
+   "stage": "research",
+   "agentRoles": [
+    "critic"
+   ],
+   "effects": {
+    "kind": "read",
+    "paths": [
+     ".omp/artifacts/discovery14/refiner-assessment.md",
+     ".omp/artifacts/discovery14/spec-r1.md",
+     ".omp/artifacts/discovery14/tickets/01-indexed-text-v2.md",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/search/bm25.go",
+     "internal/search/search.go",
+     "internal/service/embedding.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tools.go"
+    ]
+   },
+   "acceptanceIds": []
+  }
+ ]
+}

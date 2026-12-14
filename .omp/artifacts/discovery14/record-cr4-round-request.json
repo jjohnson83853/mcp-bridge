@@ -1,0 +1,38 @@
+{
+ "candidateId": "discovery-enrichment-r4",
+ "revision": "r4",
+ "reviewerId": "code-reviewer",
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-R4-01",
+   "class": "spec-feasibility",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec design Budget plumbing + T3 serve.go bullet; cmd/mcp-bridge/serve.go:120; internal/config/config.go:75; internal/config/command.go:39,51",
+   "summary": "CR-R3-01 repair names wrong settings type: serveReloadDepsInput carries settings config.Config but Config.Search is map[string]any; field access cannot type-check; AC5 cmd oracle unwritable as stated.",
+   "fix": "Carry settings config.Command (or config.SearchSettings); oracle config.Command{Search: config.SearchSettings{IndexedTextMaxChars: 256}}."
+  },
+  {
+   "id": "CR-R4-02",
+   "class": "r-ac-coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "internal/config/command.go:171,177,130,133,227",
+   "summary": "T2 optional-key 'report blocked if cannot reuse helpers' contingency is deterministic path: every scalar via readSetting fails setting_missing when absent; only optional helper is readOptionalSequence for host/origin lists.",
+   "fix": "State T2 adds readOptionalSetting (absence->zero, wrong type fails closed) beside readOptionalSequence, reads search.indexed_text_max_chars through it."
+  },
+  {
+   "id": "CR-R4-03",
+   "class": "lifecycle-hazard",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "cmd/mcp-bridge/wiring.go:314,350; internal/service/embedding.go:32-45; internal/service/index.go:24",
+   "summary": "T1 interim can persist schema-less vectors under v2 identity: T1 bumps FormatVersion v2 while provider text stays RawName+Description; rows hash with schema, mergeVectors accepts; durable store touched by T1 binary holds schema-less vectors under v2 hashes never re-embedded by T2/T3.",
+   "fix": "Bump FormatVersion in T2 (renders provider input via formatter), or state T1 must not run against a live store; fix section 8 wording."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/discovery14/review-cr4-packet.json",
+ "dispatchName": "ReviewDiscovery14R4",
+ "recordedAt": "2026-12-14T21:20:00Z"
+}

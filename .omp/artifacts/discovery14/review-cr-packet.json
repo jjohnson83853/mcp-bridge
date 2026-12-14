@@ -1,0 +1,236 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "discovery-enrichment-r1f",
+ "revision": "r1",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-R1-01",
+   "class": "contract-contradiction",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:110; internal/service/tools.go:1816-1820",
+   "summary": "AC10 requires marshaled result description == upstream byte-for-byte; HEAD emits boundSearchDescription(normalizeSearchDescription(...)) normalized+capped 36 bytes. Passing would force removing existing behavior R5 declares unchanged.",
+   "fix": "Restate AC10 as byte-identity with pre-change bounded projection; specify >36-byte fixture."
+  },
+  {
+   "id": "CR-R1-02",
+   "class": "coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:31-34; internal/search/bm25.go:17",
+   "summary": "Non-default budget: BM25 index source unspecified/untested; divergent budgets risk silent vector loss; AC2 formatter-only, AC3 config-only.",
+   "fix": "Pin newBM25Index(documents,maxChars) fed by cfg.withDefaults().IndexedTextMaxChars; add AC at budget 256 end-to-end + budget-change re-embed subset."
+  },
+  {
+   "id": "CR-R1-03",
+   "class": "verifiability",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:99; internal/search/search.go:72-118",
+   "summary": "AC3 effective 4096 unobservable: withDefaults unexported, searchSettings in package main; config test sees only 0.",
+   "fix": "Add exported effective-budget accessor or assert default in search-layer test; keep parse/bounds in config."
+  },
+  {
+   "id": "CR-R1-04",
+   "class": "plan-omission",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:45; cmd/mcp-bridge/serve_oauth_test.go:1381,1386,1391; cmd/mcp-bridge/embedding_env_durable_test.go:51",
+   "summary": "T2 embedder signature change breaks undeclared test call sites (3-arg embedder).",
+   "fix": "Add both test files to T2 inventory."
+  },
+  {
+   "id": "CR-R1-05",
+   "class": "unsupported-evidence",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:37; internal/config/config.go:698,992; internal/config/bounds.go:122",
+   "summary": "'already admitted under catalog schema/description byte bounds' false at HEAD: max_schema_bytes/max_description_bytes parsed but unconsumed; formatter unmarshals whole schema before truncation.",
+   "fix": "Cite actually enforced bound or add explicit schema byte cap before decode; reword R6."
+  },
+  {
+   "id": "CR-R1-06",
+   "class": "normalization-divergence",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:31; internal/search/search.go:57,119-141",
+   "summary": "Two budget rules: validate rejects outside [256,16384]; formatter clamps <=0->default, >16384->16384, accepts 1..255.",
+   "fix": "One EffectiveIndexedTextMaxChars(raw) used by every call site."
+  },
+  {
+   "id": "CR-R1-07",
+   "class": "state-accuracy",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:108; internal/storage/reconcile.go:146-151",
+   "summary": "AC11 premise unreachable via startup build: Reconcile drops embeddings on model-digest change before fillVectors; design omits this gate.",
+   "fix": "Clarify AC11 fixture (inject assembly/snapshot directly); name Reconcile gate."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery14/review-cr-output.md",
+ "recordedAt": "2026-12-14T20:15:00Z",
+ "output": "## Code Review Summary\n\n**Mode:** specification, initial pass. Candidate `discovery-enrichment-r1f` r1. Reviewed spec-r1.md, staged ticket, refiner assessment, and HEAD sources in the read set. Read-only; no test/shell/LSP execution. Closure evidence: N/A (initial).\n\n**Anchors verified accurate at HEAD:** search.go:24/57/251/268, bm25.go:17, wiring.go:314/329/350/376, index.go:23-25, embedding.go:32, tools.go:667/683, core.go:229, storage/snapshot.go:407-408.\n\n### Issues\n\n[HIGH][contract-contradiction] AC10 asserts a search-result invariant HEAD violates\nFile: .omp/artifacts/discovery14/spec-r1.md:110; internal/service/tools.go:1816-1820\nID: CR-R1-01 Confidence: HIGH\nIssue: AC10 requires the marshaled result `description` to equal the upstream description byte-for-byte. HEAD's `searchPayload` always emits `boundSearchDescription(normalizeSearchDescription(result.Description))` \u2014 whitespace-normalized and capped at 36 JSON-encoded bytes with `\u2026` (tools.go:1742-1744, 1747, 1776, 1804-1820). A realistic >36-byte enriched fixture fails AC10; \"passing\" would force removal of existing client behavior that R5 declares unchanged.\nFix: restate AC10 as byte-identity with the pre-change bounded projection (`boundSearchDescription(normalizeSearchDescription(...))`), and specify a >36-byte fixture.\n\n[MEDIUM][coverage-gap] Non-default budget: BM25 source unspecified and untested\nFile: spec-r1.md:31-34; internal/search/search.go:403; internal/search/bm25.go:17\nID: CR-R1-02 Confidence: HIGH\nIssue: The budget paragraph names three consumers; BM25 (`newBM25Index(snapshot.Documents)`) is a fourth and never says where `IndexedTextMaxChars` comes from. No AC exercises a configured budget end-to-end. Divergent budgets either change BM25 text only (contract violation) or cause silent vector loss / whole-pass refusal (mergeVectors + ToolSurface hash mismatch); AC2 is formatter-only, AC3 config-only.\nFix: pin `newBM25Index(documents, maxChars)` fed by `cfg.withDefaults().IndexedTextMaxChars`; add an AC at budget 256 end-to-end plus budget-change re-embed subset.\n\n[MEDIUM][verifiability] AC3 \"effective 4096\" unobservable at the named oracle\nFile: spec-r1.md:99; internal/search/search.go:72-118; cmd/mcp-bridge/wiring.go:376\nID: CR-R1-03 Confidence: HIGH\nIssue: defaulting happens in unexported `Config.withDefaults`; `searchSettings` is package main. An internal/config test can only observe `SearchSettings.IndexedTextMaxChars == 0`, not the effective 4096.\nFix: add an exported effective-budget accessor or assert default application in a search-layer test; keep parse/bounds assertions in config.\n\n[MEDIUM][plan-omission] T2 embedder-signature change breaks undeclared test call sites\nFile: spec-r1.md:45; cmd/mcp-bridge/serve_oauth_test.go:1381,1386,1391; cmd/mcp-bridge/embedding_env_durable_test.go:51\nID: CR-R1-04 Confidence: HIGH\nIssue: T2 lists only wiring.go/serve.go, but these tests call the three-argument `embedder` and fail compilation.\nFix: add both files to T2's file inventory.\n\n[MEDIUM][unsupported-evidence] \"already admitted under catalog schema/description byte bounds\" is not true at HEAD\nFile: spec-r1.md:37; internal/config/config.go:698,992; internal/config/bounds.go:122\nID: CR-R1-05 Confidence: HIGH\nIssue: `max_schema_bytes`/`max_description_bytes` are parsed and range-validated but have no consumer in cmd/internal. `FormatIndexedText` must unmarshal the whole schema before truncation, so R6's bounded-allocation rationale cites a nonexistent guard.\nFix: cite the actually enforced discovery/transport bound, or add an explicit input-schema byte cap before decoding; reword R6.\n\n[LOW][normalization-divergence] Two rules for the budget value\nFile: spec-r1.md:31; internal/search/search.go:57,119-141\nID: CR-R1-06 Confidence: MEDIUM\nIssue: `Config.validate` rejects outside [256,16384], while the formatter clamps \u22640\u2192default and >16384\u219216384 yet accepts 1..255. Inconsistent, and invites caller divergence.\nFix: one `EffectiveIndexedTextMaxChars(raw int) int` used by every call site.\n\n[LOW][state-accuracy] AC11 premise unreachable through startup build\nFile: spec-r1.md:108; internal/storage/reconcile.go:146-151\nID: CR-R1-07 Confidence: MEDIUM\nIssue: `storage.Reconcile` already drops embeddings on model-digest change before `fillVectors`, so startup persists a snapshot with no v1 vectors. The AC11 test must inject the assembly/snapshot directly, and the design's lifecycle inventory omits this (actually strongest) invalidation gate.\nFix: clarify the AC11 fixture and name the Reconcile gate.\n\n### Positive Observations\n- Production text/hash construction is fully enumerated: search.go:268, wiring.go:314/329, index.go:24, tools.go:683; Document sites are tools.go:684 and embedding.go:45 (schema added by T3) \u2014 no missed site found.\n- DefinitionDigest (whole canonical definition) vs EmbeddingContentHash (rendered text) split matches HEAD; reuse/drop gates (`IndexTools` hash retention, `Reconcile` digest filter, snapshot check, `missingVectors`, `mergeVectors`) make R3/R4 sound.\n- Rune-prefix truncation, sorted properties, scalar-only enums, and rollback/validation claims are deterministic and consistent with HEAD.\n\n### Recommendation\nREQUEST CHANGES",
+ "inputs": [
+  {
+   "path": ".omp/artifacts/discovery14/refiner-assessment.md",
+   "sha256": "54aab54bf4d04eadd2db66be56462ddb7a63683ec03754a351cd68ca8e1008f4"
+  },
+  {
+   "path": ".omp/artifacts/discovery14/spec-r1.md",
+   "sha256": "8dfd77d6436399e722da4214c188eb40e30555eccedee45d188244f7150f7f32"
+  },
+  {
+   "path": ".omp/artifacts/discovery14/tickets/01-indexed-text-v2.md",
+   "sha256": "6af9cd0a8be3dbb40990e3987b499845a70ea16c829a995d6c6f8cf7e5c7ba29"
+  },
+  {
+   "path": "cmd/mcp-bridge/serve.go",
+   "sha256": "c5780d43c128b8457d9bce86ebe440023b59ba1c398a94c5ad20983f656eff32"
+  },
+  {
+   "path": "cmd/mcp-bridge/wiring.go",
+   "sha256": "6da24fc0366ec317779a30976da4130f7702c1c5e9d8ac6a71b873472f1de7df"
+  },
+  {
+   "path": "internal/config/bounds.go",
+   "sha256": "ca5b65a32acdc583f064202da03bb050a59289f0672a0615ebaea564be0d4e13"
+  },
+  {
+   "path": "internal/config/command.go",
+   "sha256": "c4cc5a737fc41d21a6538e9dcc417de3d3d3dd96896c29f90c9bf3eb0f1372a3"
+  },
+  {
+   "path": "internal/config/config.go",
+   "sha256": "885de7184118d26143f3f1748448118e75dfb82a6b2dd506def6ba629d486a3a"
+  },
+  {
+   "path": "internal/search/bm25.go",
+   "sha256": "d95179d79b6ef2e9ae1a9ba3fb6d8a35f0735b6f7ad06d9b173efd457f94df70"
+  },
+  {
+   "path": "internal/search/search.go",
+   "sha256": "1b23fbc7fa58f074cf82c18d30997d6d2fb2b86d0818678ae924ca6c9dd4e285"
+  },
+  {
+   "path": "internal/service/embedding.go",
+   "sha256": "7e28d052d1ba2d728bab440840f0e4058e721e0d149bb9fed7699fd04f86f419"
+  },
+  {
+   "path": "internal/service/index.go",
+   "sha256": "7c42243644c7b982070c3d33cb5f32572d91f80c8b35936ea4ee94313d91e3da"
+  },
+  {
+   "path": "internal/service/reload.go",
+   "sha256": "17fa397612ada46582e5c0598ba4ae398f353c0496748076e054d78fb852acc3"
+  },
+  {
+   "path": "internal/service/tools.go",
+   "sha256": "e68ed819cc3c0ffbd22b7ca05878f9c65b9ac4280f60b57af69818975cfe7eb6"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewDiscovery14R1",
+   "taskId": "CR1",
+   "agent": "code-reviewer",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     ".omp/artifacts/discovery14/refiner-assessment.md",
+     ".omp/artifacts/discovery14/spec-r1.md",
+     ".omp/artifacts/discovery14/tickets/01-indexed-text-v2.md",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/search/bm25.go",
+     "internal/search/search.go",
+     "internal/service/embedding.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tools.go"
+    ]
+   },
+   "targetCandidateId": "discovery-enrichment-r1f",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     ".omp/artifacts/discovery14/refiner-assessment.md",
+     ".omp/artifacts/discovery14/spec-r1.md",
+     ".omp/artifacts/discovery14/tickets/01-indexed-text-v2.md",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/search/bm25.go",
+     "internal/search/search.go",
+     "internal/service/embedding.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tools.go"
+    ]
+   },
+   "reviewerId": "code-reviewer",
+   "taskSha256": "eff1c918cbdff76f098b7e3c64f83afb761d124f2bae7ce8ed504efbe9eb38ce",
+   "instructionsSha256": "44582f1c224850545e7453d367c4b85d14cd96587ced8de52231ff2a4cc222d0",
+   "requestSha256": "9987ef229ac7d9092272d10722152df15c66ae655a1cf6a1ad438252fa41fab6"
+  },
+  {
+   "name": "CriticDiscovery14R1",
+   "taskId": "CT1",
+   "agent": "critic",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     ".omp/artifacts/discovery14/refiner-assessment.md",
+     ".omp/artifacts/discovery14/spec-r1.md",
+     ".omp/artifacts/discovery14/tickets/01-indexed-text-v2.md",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/search/bm25.go",
+     "internal/search/search.go",
+     "internal/service/embedding.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tools.go"
+    ]
+   },
+   "targetCandidateId": "discovery-enrichment-r1f",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     ".omp/artifacts/discovery14/refiner-assessment.md",
+     ".omp/artifacts/discovery14/spec-r1.md",
+     ".omp/artifacts/discovery14/tickets/01-indexed-text-v2.md",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/search/bm25.go",
+     "internal/search/search.go",
+     "internal/service/embedding.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tools.go"
+    ]
+   },
+   "reviewerId": "critic",
+   "taskSha256": "a7dcdc75f94ed58416631ba9f534795d2faa663ed177207cc474482dca8258e3",
+   "instructionsSha256": "3004f3b3c50b23d33fd1a2b654e2ff6feb972f482973f8ef3ecc00389572a6cc",
+   "requestSha256": "3ea8af126758fec87f8ba12c5bd743682e17a290bae23259d8681fdf2edaf05a"
+  }
+ ],
+ "invocationId": "1a116b10-3fdb-4cb3-935d-c02e281548c0"
+}

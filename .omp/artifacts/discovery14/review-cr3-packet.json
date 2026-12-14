@@ -1,0 +1,130 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "discovery-enrichment-r3",
+ "revision": "r3",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-R3-01",
+   "class": "r-ac-coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec T3/AC5; cmd/mcp-bridge/serve.go:300-313; internal/service/reload.go:899",
+   "summary": "ReloadDeps budget population has no oracle: AC5 injects deps field directly, cmd half calls embedder() directly; nothing observes serve.go populating ReloadDeps.IndexedTextMaxChars; omission = rows hash at 4096 default, mergeVectors refuses whole pass, vector-less search, no AC fails.",
+   "fix": "Add cmd-level oracle over a refresh or extracted ReloadDeps constructor asserting deps.IndexedTextMaxChars == settings.Search.IndexedTextMaxChars, or assert AC5 cmd half publishes a 256-budget vector. Correct design overclaim wording."
+  },
+  {
+   "id": "CR-R3-02",
+   "class": "statement-contradiction",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec T2; cmd/mcp-bridge/serve.go:307",
+   "summary": "T2 scope contradicts: 'serve.go:307 ONLY' yet 'must not touch the ReloadDeps literal'; line 307 Embed argument is inside literal 300-313.",
+   "fix": "Reword: T2 may change only the Embed: argument expression at serve.go:307; add/remove/reorder no ReloadDeps fields."
+  },
+  {
+   "id": "CR-R3-03",
+   "class": "stale-citation",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "spec design/T3/evidence",
+   "summary": "serve.go:300-318 wrong (literal ends 313); withDefaults applied at search.go:368 wrong (call 367).",
+   "fix": "Correct ranges/lines: serve.go:300-313, search.go:367."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery14/review-cr3-output.md",
+ "recordedAt": "2026-12-14T21:00:00Z",
+ "output": "## Code Review Summary\n**Mode:** specification, repair pass 2. Candidate: `.omp/artifacts/discovery-enrichment-r3-spec-r3.md` (r3, digest bound by `review-scope-r3.json` next.sha256 `367f5df\u2026`). The dispatched path `.omp/artifacts/discovery-enrichment-spec-r3.md` does not exist; I reviewed the bound artifact and all changed regions. Read-only; no builds/LSP.\n**Files reviewed:** candidate r3, ticket 01, CR-R2 ledger, HEAD `search.go`, `bm25.go`, `index.go`, `tools.go`, `reload.go`, `embedding.go`, `serve.go`, `wiring.go`, `config.go`, `bounds.go`, `command.go`, `reconcile.go`, `snapshot.go`, `core.go`.\n**Total issues:** 3 (CRITICAL 0, HIGH 0, MEDIUM 2, LOW 1)\n\n**CR-R2-01..10 closure:** 01 closed \u2014 non-test `ContentHash` callers are exactly `index.go:24`, `tools.go:683`, `wiring.go:329`; all in T1 write set plus `go build ./...` at T1/T2. 02 structurally closed \u2014 `reload.go:24`, `serve.go:300-313`, `reload.go:899` pass-through all T3 (see CR-R3-02/03). 03 closed \u2014 `Result.Description` exists (`search.go:298-302`); `tools/list` is built in `internal/service/inbound.go:1502`, so `tools_test.go` (T3) can serve AC10(b)/AC6. 04 partially \u2014 AC5 cmd half and merged-hash assertions are feasible (`embedding.go:60`), but see CR-R3-01. 05 closed \u2014 `searchSettings` (`wiring.go:376`) is cmd-observable; AC3 (a1)/(a2)/(b) split valid. 06 closed \u2014 AC1 pins `9007199254740993`; RawMessage rendering feasible. 07 closed \u2014 `search.go:453-458` branch semantics verified. 08 closed \u2014 section 8 now states the old binary rejects the whole config while the key is present. 09 closed \u2014 correspondence note present; AC-10 text matches ticket. 10 closed \u2014 R2/AC3(b) name the effective budget and clamp-up.\n\n### Issues\n[MEDIUM][r-ac-coverage-gap] ReloadDeps budget population has no oracle\nFile: spec T3/AC5; `cmd/mcp-bridge/serve.go:300-313`; `internal/service/reload.go:899`\nID: CR-R3-01 (residual of CR-R2-04) \u2014 Confidence: HIGH\nIssue: AC5's T3 oracle injects `deps.IndexedTextMaxChars` directly and AC5's cmd half calls `embedder()` directly; AC3(a2) only covers `searchSettings`. Nothing observes `serve.go` populating the new `ReloadDeps` field. If omitted, rows hash at the 4096 default while snapshot/embedder use the configured budget \u2192 `mergeVectors` refuses the whole pass \u2192 permanently vector-less keyword search at any non-default budget, with no AC failing. The design's \"no ordering leaves a field undeclared or unpopulated\" overclaims.\nFix: add a cmd-level oracle over a refresh (or an extracted `ReloadDeps` constructor) asserting `deps.IndexedTextMaxChars == settings.Search.IndexedTextMaxChars`, or make AC5's cmd half assert a 256-budget vector is published.\n\n[MEDIUM][statement-contradiction] T2 serve.go scope contradicts itself\nFile: spec T2; `cmd/mcp-bridge/serve.go:307` (inside literal 300-313)\nID: CR-R3-02 \u2014 Confidence: HIGH\nIssue: T2 must edit \"serve.go:307 ONLY\" yet \"must not touch the serve.go ReloadDeps literal\"; line 307 (`Embed: embedder(...)`) is inside that literal.\nFix: reword to \"T2 may change only the `Embed:` argument expression at serve.go:307; add/remove/reorder no ReloadDeps fields\".\n\n[LOW][stale-citation] Two anchors off\nFile: spec design/T3/evidence \u2014 ID: CR-R3-03 \u2014 Confidence: HIGH\nIssue: `serve.go:300-318` \u2014 literal ends 313 (314 is `LoopOptions.Interval`); \"withDefaults applied at `search.go:368`\" \u2014 call is 367, 368 is `validate()`.\nFix: correct ranges/lines.\n\n### Open Questions (low-confidence, non-blocking)\n[HIGH mechanics] T1/T2 interim state: `indexedToolRows` hashes `def.InputSchema` while `missingVectors` supplies `InputSchema` only in T3, so every refresh between T1 and T3 is refused whole. Gates still pass (T2's durable fixture schema `{\"type\":\"object\"}` has no `properties`; no cmd test asserts vectors/mode). Disclosed as safe degradation; consider moving the one-line `embedding.go` change into T1.\nConfidence: LOW that the two-task window is acceptable.\n\n### Positive Observations\n- Non-test caller sweep is complete; every migrated line is in T1/T2/T3 write sets and envelopes.\n- AC5 merged-row hash and AC10 45-byte/33-byte-prefix+marker arithmetic verified against `tools.go:1740-1790`.\n- Gate-0 reconcile lifecycle and AC11 non-nil Provider branch are accurately anchored.\n\n### Recommendation\nREQUEST CHANGES",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery-enrichment-r3-spec-r3.md",
+   "sha256": "367f5dfddfba8d6b449fdcef034feb0e17c3fe49059661fcb6396fa9a7fce751"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery14/review-scope-r3.json",
+   "sha256": "b56b3ecada9e787c8f772e76729e878c98fc44351bb89595c33641f1fcbd2b35"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewDiscovery14R3",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "discovery-enrichment-r3",
+   "targetRevision": "r3",
+   "taskSha256": "c76d01dc8825c928ee99070f36f27494790c86a87c6c8cf9345f04d8081a097c",
+   "instructionsSha256": "d40d9765f223f0e2e4511078baa8218383bb0d3e5aeb1dbf149e8008bd1c2aaa",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticDiscovery14R3",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "discovery-enrichment-r3",
+   "targetRevision": "r3",
+   "taskSha256": "07dbc12542fd8cc4182d336855c29dd5110d33ccc44d051703625e573f05418d",
+   "instructionsSha256": "d79756c5c4620b908e04aa16c624cd78a6e1d2628b2cf1d3176b240e459cf4b1",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "9f42504b-b582-4e01-a5ab-d7376cce4c88"
+}

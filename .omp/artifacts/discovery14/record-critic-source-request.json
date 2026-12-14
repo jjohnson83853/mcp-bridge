@@ -1,0 +1,7 @@
+{
+ "candidateId": "discovery-enrichment-r6",
+ "revision": "r6",
+ "sourcePath": ".omp/artifacts/discovery14/review-ct6-output.md",
+ "expectedRunStoreSha256": "82cd470476edfe32591a81c65c05bf80cfe63497dd2ab6355a762def3d2abf9c",
+ "recordedAt": "2026-12-14T22:32:00Z"
+}

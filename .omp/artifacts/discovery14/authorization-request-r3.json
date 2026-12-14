@@ -1,0 +1,15 @@
+{
+ "artifact": {
+  "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery14/owner-authorization.txt",
+  "sha256": "039f9d106e6748b4ff8d9878def2304da2993e4c8792dd55d3370f4d4ce8f5b9"
+ },
+ "branchId": "discovery-enrichment-r3",
+ "locator": ".omp/artifacts/discovery14/owner-authorization.txt",
+ "recordedAt": "2026-12-14T20:45:00Z",
+ "sourceId": "owner-authorization-discovery14",
+ "taskIds": [
+  "T1",
+  "T2",
+  "T3"
+ ]
+}

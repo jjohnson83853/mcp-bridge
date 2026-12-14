@@ -111,7 +111,7 @@ func durableSnapshot(t *testing.T, base *storage.Snapshot, servers ...durableSer
 			NegotiatedVersion:   "2025-06-18",
 			CatalogStatus:       server.status,
 		}
-		contentHash := search.ContentHash(server.def.RawName, server.def.Description)
+		contentHash := search.ContentHash(server.def.RawName, server.def.Description, server.def.InputSchema, 0)
 		tools = append(tools, storage.Tool{
 			ServerID:             server.serverID,
 			RawName:              server.def.RawName,

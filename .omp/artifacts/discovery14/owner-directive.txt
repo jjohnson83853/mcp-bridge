@@ -1,0 +1,1 @@
+Owner directive (2026-12-14 chat): "start with #14 then pr://19" — implement discovery-enrichment ticket 01 (#14 indexed-text-v2), then ticket 06 (#19 prompt cross-indexing; blocked-by #16 noted).

@@ -1,0 +1,74 @@
+{
+ "candidateId": "discovery-enrichment-r1f",
+ "revision": "r1",
+ "reviewerId": "code-reviewer",
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-R1-01",
+   "class": "contract-contradiction",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:110; internal/service/tools.go:1816-1820",
+   "summary": "AC10 requires marshaled result description == upstream byte-for-byte; HEAD emits boundSearchDescription(normalizeSearchDescription(...)) normalized+capped 36 bytes. Passing would force removing existing behavior R5 declares unchanged.",
+   "fix": "Restate AC10 as byte-identity with pre-change bounded projection; specify >36-byte fixture."
+  },
+  {
+   "id": "CR-R1-02",
+   "class": "coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:31-34; internal/search/bm25.go:17",
+   "summary": "Non-default budget: BM25 index source unspecified/untested; divergent budgets risk silent vector loss; AC2 formatter-only, AC3 config-only.",
+   "fix": "Pin newBM25Index(documents,maxChars) fed by cfg.withDefaults().IndexedTextMaxChars; add AC at budget 256 end-to-end + budget-change re-embed subset."
+  },
+  {
+   "id": "CR-R1-03",
+   "class": "verifiability",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:99; internal/search/search.go:72-118",
+   "summary": "AC3 effective 4096 unobservable: withDefaults unexported, searchSettings in package main; config test sees only 0.",
+   "fix": "Add exported effective-budget accessor or assert default in search-layer test; keep parse/bounds in config."
+  },
+  {
+   "id": "CR-R1-04",
+   "class": "plan-omission",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:45; cmd/mcp-bridge/serve_oauth_test.go:1381,1386,1391; cmd/mcp-bridge/embedding_env_durable_test.go:51",
+   "summary": "T2 embedder signature change breaks undeclared test call sites (3-arg embedder).",
+   "fix": "Add both test files to T2 inventory."
+  },
+  {
+   "id": "CR-R1-05",
+   "class": "unsupported-evidence",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:37; internal/config/config.go:698,992; internal/config/bounds.go:122",
+   "summary": "'already admitted under catalog schema/description byte bounds' false at HEAD: max_schema_bytes/max_description_bytes parsed but unconsumed; formatter unmarshals whole schema before truncation.",
+   "fix": "Cite actually enforced bound or add explicit schema byte cap before decode; reword R6."
+  },
+  {
+   "id": "CR-R1-06",
+   "class": "normalization-divergence",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:31; internal/search/search.go:57,119-141",
+   "summary": "Two budget rules: validate rejects outside [256,16384]; formatter clamps <=0->default, >16384->16384, accepts 1..255.",
+   "fix": "One EffectiveIndexedTextMaxChars(raw) used by every call site."
+  },
+  {
+   "id": "CR-R1-07",
+   "class": "state-accuracy",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": ".omp/artifacts/discovery14/spec-r1.md:108; internal/storage/reconcile.go:146-151",
+   "summary": "AC11 premise unreachable via startup build: Reconcile drops embeddings on model-digest change before fillVectors; design omits this gate.",
+   "fix": "Clarify AC11 fixture (inject assembly/snapshot directly); name Reconcile gate."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/discovery14/review-cr-packet.json",
+ "dispatchName": "ReviewDiscovery14R1",
+ "recordedAt": "2026-12-14T20:15:00Z"
+}

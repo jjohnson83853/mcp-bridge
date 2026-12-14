@@ -1,0 +1,191 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "discovery-enrichment",
+ "revision": "r2",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-R2-01",
+   "class": "task-graph",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": "spec tasks T1/T2; internal/service/index.go:24, tools.go:683",
+   "summary": "T1 ContentHash 4-arg breaks service callers owned by T3; T2 cmd validation compiles service with 2-arg calls, exit!=0.",
+   "fix": "Add index.go/tools.go budget plumbing to T1 or T2 write set, or merge/reorder; add go build ./... to T1/T2 validation."
+  },
+  {
+   "id": "CR-R2-02",
+   "class": "task-graph",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": "spec T2 prose; internal/service/reload.go:24",
+   "summary": "ReloadDeps.IndexedTextMaxChars declared in reload.go (T3) but populated in serve.go (T2); no ordering compiles in-envelope.",
+   "fix": "Move reload.go field to T2 write set or serve.go plumbing to T3."
+  },
+  {
+   "id": "CR-R2-03",
+   "class": "verifiability",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": "spec AC10/T1; internal/service/tools.go:1747,1776,1807-1820",
+   "summary": "AC10 oracle in internal/search cannot import service; no task runs it.",
+   "fix": "Split AC10 search-layer/service-layer; service half to T3; add internal/service/tools_test.go to T3 write set/envelope."
+  },
+  {
+   "id": "CR-R2-04",
+   "class": "coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec AC5; internal/service/embedding.go:66-80; cmd/mcp-bridge/wiring.go:307",
+   "summary": "AC5 never asserts mergeVectors acceptance/production embedder budget at non-default budget.",
+   "fix": "Assert merged vector ContentHash equals 256-budget row hash + cmd-level 256 propagation test."
+  },
+  {
+   "id": "CR-R2-05",
+   "class": "verifiability",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec AC3(a)/T2; cmd/mcp-bridge/wiring.go:376",
+   "summary": "AC3(a) propagation unobservable from internal/config test (package main searchSettings).",
+   "fix": "Split oracle: config raw-value test + cmd mapping test, or drop propagation clause."
+  },
+  {
+   "id": "CR-R2-06",
+   "class": "coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "MEDIUM",
+   "anchor": "spec design rendering; AC1/AC7",
+   "summary": "Numeric enum literal-as-is has no exact-output oracle (precision-sensitive number).",
+   "fix": "Include e.g. 9007199254740993 in AC1 golden fixture."
+  },
+  {
+   "id": "CR-R2-07",
+   "class": "state-accuracy",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec AC11; internal/search provider branch",
+   "summary": "AC11 names vectors_absent but nil Provider yields embed_provider_unavailable.",
+   "fix": "Pin non-nil Provider in AC11 fixture."
+  },
+  {
+   "id": "CR-R2-08",
+   "class": "state-accuracy",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec section 8; internal/config/config.go:699",
+   "summary": "Section 8 rollback wording contradicts itself (old binary rejects unknown key).",
+   "fix": "Correct rollback wording."
+  },
+  {
+   "id": "CR-R2-09",
+   "class": "state-accuracy",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "ticket AC-10 vs spec AC10",
+   "summary": "Ticket AC-10 wording vs bounded-projection reading unnoted.",
+   "fix": "Note interpreted reading in correspondence."
+  },
+  {
+   "id": "CR-R2-10",
+   "class": "normalization-divergence",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec R2/design EffectiveIndexedTextMaxChars",
+   "summary": "Clamps 1..255 up to 256; output may exceed raw caller value.",
+   "fix": "Name effective budget explicitly in R2 wording."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery14/review-cr2-output.md",
+ "recordedAt": "2026-12-14T20:40:00Z",
+ "output": "## Code Review Summary\n**Mode:** specification, repair pass. Candidate `.omp/artifacts/discovery-enrichment-spec-r2.md` (r2), staged ticket, refiner, prior CR. Read-only; no shell/tests/LSP. No r2 `spec-review-scope` packet exists, so all changed sections were reviewed.\n\n**CR-R1-01..07 closure:** 01\u2014statement fixed and the 45-byte/33+`...` literal verified against `tools.go:1742-1820`, but its oracle is misplaced (CR-R2-03). 02\u2014BM25 pin verified (`bm25.go:17`, `search.go:403`, AC2), embedder-side oracle gap (CR-R2-04). 03\u2014accessor+AC3(b) verified; AC3(a) propagation oracle gap (CR-R2-05). 04\u2014closed (`serve_oauth_test.go:1381,1386,1391`; `embedding_env_durable_test.go:51`). 05\u2014closed (`MaxIndexedSchemaBytes` cap + AC7; `max_schema_bytes` has only config/test consumers). 06\u2014closed (single rule; see LOW note). 07\u2014closed (`reconcile.go:147-149`; unconditional call `reload.go:865`; startup skips fillVectors `reload.go:904-907`). Anchors verified: `search.go:24/71/122/251/268/403`, `wiring.go:307/314/329/376`, `serve.go:186/307`, `index.go:24`, `embedding.go:32`, `tools.go:683`, `command.go:51`, `config.go:698/992`, `bounds.go:122`, `snapshot.go:407-408`.\n\n### Issues\n[HIGH][task-graph] T1 signature change breaks service; T2 validation cannot pass\nFile: spec tasks T1/T2; `internal/service/index.go:24`, `tools.go:683`, `cmd/mcp-bridge/serve.go` (T2 validation builds `./cmd/mcp-bridge/`).\nID: CR-R2-01 Confidence: HIGH\nIssue: T1 makes `ContentHash` 4-arg, but its service callers are owned by T3. T2's `go test ./cmd/mcp-bridge/` compiles `internal/service` with 2-arg calls \u2192 exit \u2260 0; T1's search-only validation hides it.\nFix: add `index.go`/`tools.go` (with budget plumbing) to T1 or T2 write set, or merge/reorder tasks; add `go build ./...` to T1/T2 validation.\n\n[HIGH][task-graph] `ReloadDeps.IndexedTextMaxChars` ownership crosses T2/T3\nFile: spec T2 prose (`serve.go`; `ReloadDeps.IndexedTextMaxChars`); `internal/service/reload.go:24`.\nID: CR-R2-02 Confidence: HIGH\nIssue: T2 populates the field in `serve.go:300-318`, but the struct is declared in `reload.go` (T3 write set); T3 does not own `serve.go`. No ordering compiles in-envelope.\nFix: move the `reload.go` field to T2's write set, or move the `serve.go` plumbing to T3.\n\n[HIGH][verifiability] AC10 oracle cannot run at its owner task\nFile: spec AC10/T1; `internal/service/tools.go:1747,1776,1807-1820`.\nID: CR-R2-03 Confidence: HIGH\nIssue: AC10's named oracle `TestSearchResultDescriptorNotGrownV2` is in `internal/search` (T1), but `boundSearchDescription`/`normalizeSearchDescription` and the `tools/list` descriptor live in `internal/service`; `search` cannot import `service`, and T1's write set has no service files. No task runs AC10's oracle.\nFix: split AC10 into search-layer (`Result.Description` stays upstream, no schema leak) and service-layer (marshaled description literal + descriptor field set); assign the service half to T3 and add `internal/service/tools_test.go` to its write set/envelope.\n\n[MEDIUM][coverage-gap] AC5 never asserts mergeVectors acceptance / production embedder budget\nFile: spec AC5 (budget clause), W09E shared-state row; `internal/service/embedding.go:66-80`; `cmd/mcp-bridge/wiring.go:307`.\nID: CR-R2-04 Confidence: HIGH\nIssue: AC5 asserts only \"embedder called for it\". Service tests use a fake embedder; the production closure (T2) is never tested at a non-default budget, so a wiring-vs-row budget divergence refuses the pass silently (`mergeVectors`) while AC5 stays green. W09E's claim that AC4/AC5 catch it is unsupported.\nFix: assert the merged snapshot carries a vector whose `ContentHash` equals the 256-budget row hash, plus a cmd-level test passing 256 through `searchSettings` into `embedder` and comparing to `search.ContentHash`.\n\n[MEDIUM][verifiability] AC3(a) propagation clause unobservable at its oracle\nFile: spec AC3(a)/T2; `cmd/mcp-bridge/wiring.go:376`.\nID: CR-R2-05 Confidence: HIGH\nIssue: `TestIndexedTextMaxCharsConfig` is in `internal/config`, which cannot see package-main `searchSettings`, yet AC3(a) asserts Settings\u2192`search.Config` propagation.\nFix: split the oracle (config raw-value test + cmd mapping test) or drop the propagation clause.\n\n[MEDIUM][coverage-gap] Numeric enum \"literal as-is\" has no exact-output oracle\nFile: spec design rendering contract; AC1/AC7.\nID: CR-R2-06 Confidence: MEDIUM\nIssue: AC1's fixture does not pin a precision-sensitive number; a `float64` round-trip would silently change spelling and all named ACs still pass.\nFix: include e.g. `9007199254740993` in AC1's golden fixture.\n\n### Open Questions\n- [LOW] AC11 names `vectors_absent` (`search.go` branch requires non-nil Provider; nil yields `embed_provider_unavailable`) \u2014 pin non-nil Provider in the fixture.\n- [LOW] Section 8 \"ignored by the old binary's strict unknown-key rejection\" contradicts itself; old binary rejects the document (`config.go:699`).\n- [LOW] Ticket AC-10 wording vs spec AC10's bounded-projection correspondence should note the interpreted reading.\n- [LOW] T3 write set omits `tools_test.go`, the natural home for AC6/AC10 (see CR-R2-03).\n- [LOW] `EffectiveIndexedTextMaxChars` clamps 1..255 up to 256, so output may exceed a raw caller value; production config bars it but R2 wording could name the effective budget explicitly.\n\n### Positive Observations\n- Three-site v1 construction inventory is complete; `Document` construction sites and all `ContentHash` callers were re-verified against HEAD.\n- BM25 budget source, rune-prefix determinism, and Reconcile/startup invalidation lifecycle are accurately anchored and internally consistent.\n\n### Recommendation\nREQUEST CHANGES",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery-enrichment-spec-r2.md",
+   "sha256": "c3ad66d43950564bd24b9fa1dafc742aa9dc4e7f6dc1a20a123a190a4b4f8900"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery14/review-scope-r1.json",
+   "sha256": "1d79ef82ccc6e0b5ac8979b3608e66c858d76bf91d7f8bcf9ff49736edd6331f"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewDiscovery14R2",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "discovery-enrichment",
+   "targetRevision": "r2",
+   "taskSha256": "984c8cd0f2bb986573fa604ed7b600249b7f3a3ac1fa5a16ddd8c16c8e1e4432",
+   "instructionsSha256": "a509e98f00563cd28fba06a1bf5490bc5612c9738a918c4059afd11a774e04c7",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticDiscovery14R2",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "discovery-enrichment",
+   "targetRevision": "r2",
+   "taskSha256": "e5ebc54e461d858be619d5f999a18766ca394de940ffe206a2aab1e7921e6bb2",
+   "instructionsSha256": "20a83e59878b8ec32a2fe9005090abd0c16437c68f6c90b38254f16bf52b764c",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "45b6d14a-cd92-4d5b-a05c-2a84b8ecc3ad"
+}

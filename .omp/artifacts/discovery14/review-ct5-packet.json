@@ -1,0 +1,121 @@
+{
+ "role": "critic",
+ "reviewerId": "critic",
+ "candidateId": "discovery-enrichment-r5",
+ "revision": "r5",
+ "authorIds": [
+  "specdd-planner"
+ ],
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "id": "CT-C1",
+   "class": "ac-not-falsifiable",
+   "severity": "MAJOR",
+   "confidence": "HIGH",
+   "anchor": "spec:104 (AC3), spec:50 (T2); internal/config/command.go:86-139",
+   "summary": "Valid YAML-to-Command propagation lacks discriminating oracle: AC3(a1) checks absent/invalid; AC3(a2) starts from manually populated SearchSettings bypassing Config.Command(). Omitting optional-reader invocation in Command() passes all AC3 assertions while valid budget silently becomes zero (production renders 4096).",
+   "fix": "Extend TestIndexedTextMaxCharsConfig with valid YAML search.indexed_text_max_chars: 1024; Parse then Command; assert settings.Search.IndexedTextMaxChars == 1024. T2 owns RED/GREEN."
+  },
+  {
+   "id": "CT-C2",
+   "class": "statement-contradiction",
+   "severity": "MINOR",
+   "confidence": "HIGH",
+   "anchor": "spec:204 (CR-R5-01 retained)",
+   "summary": "T3 rollback target ambiguous: reverting only T3 leaves T2 v2 identity; 'next refresh recomputes v1 hashes' applies only to complete pre-change binary rollback.",
+   "fix": "Distinguish T3-only rollback retaining v2 from complete pre-change binary rollback restoring v1."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery14/review-ct5-output.md",
+ "recordedAt": "2026-12-14T21:55:00Z",
+ "output": "### Verdict\nREVISE\n\nSpec ID: discovery-enrichment-01\nRevision: r5\nCandidate: discovery-enrichment-r5\nFindings by ID: C1, C2\n\n**C1 \u2014 MAJOR: Valid YAML-to-Command propagation lacks a discriminating oracle.**\n- **Anchor:** `.omp/artifacts/discovery-enrichment-r5-spec-r5.md:104` (AC3), `:50` (T2); `internal/config/command.go:86-139`.\n- AC3(a1) checks absent/invalid values and optional-reader error cases. AC3(a2) starts from a manually populated `SearchSettings`, bypassing `Config.Command()`.\n- **Counterexample:** implement the optional reader but omit its invocation in `Command()`. Every specified AC3 assertion can pass while a valid configured budget silently becomes zero, making production render at 4096 instead.\n- **Minimal amendment:** extend `TestIndexedTextMaxCharsConfig` with valid YAML containing `search.indexed_text_max_chars: 1024`; call `Parse` then `Command`, require both succeed and assert `settings.Search.IndexedTextMaxChars == 1024`. T2 owns RED/GREEN using this same assertion.\n- **Confidence:** HIGH. New instance of CR-R3-01\u2019s budget-link coverage class, not reopening its ReloadDeps finding. Reason for the earlier miss is unknown.\n\n**C2 \u2014 MINOR: T3 rollback target is ambiguous.**\n- **Anchor:** candidate `:204`; retained upstream finding **CR-R5-01**.\n- Reverting only T3 leaves T2\u2019s v2 identity; \u201cnext refresh recomputes v1 hashes\u201d applies only to rollback to the pre-change binary. This can mislead recovery validation.\n- **Amendment:** distinguish T3-only rollback, retaining v2, from complete pre-change binary rollback, restoring v1.\n- **Confidence:** HIGH.\n\n**Verified closures**\n- **CR-R4-01:** constructor/oracle now use `config.Command`; corroborated by `cmd/mcp-bridge/wiring.go:61-68` and `internal/config/command.go:39-51`.\n- **CR-R4-02:** optional scalar helper and absent/wrong-type behavior are specified without the former contingency. C1 concerns the separately missing successful integration assertion.\n- **CR-R4-03:** T1 retains v1; T2 couples the bump with rendered provider input. Digest/hash invalidation is supported by `wiring.go:307-350`, `internal/storage/reconcile.go:146-151`, and `internal/service/embedding.go:32-82`.\n\n**Coverage and limits**\nReviewed all six changed regions identified by `review-scope-r5.json`, the candidate-bound `review-cr5-packet.json`, ticket correspondence, and W09E counterexamples. AC1\u2013AC11 remain mapped to R/T owners; sections and ticket-01 scope are retained. Section 7\u2019s proportionate observability exceptions were independently inspected. No new third-party packages are proposed.\n\nNo commands, tests, mutations, or runtime verification performed. C1 requires planner amendment and affected T2/AC3 re-review; this verdict grants no execution permission.",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery-enrichment-r5-spec-r5.md",
+   "sha256": "e827d287e77c29d11b46617ce23ee1fe27aee16b07e564bf8f6eb8b9139e160c"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery14/review-scope-r5.json",
+   "sha256": "6af6ca1bcd108c3f66a00c7495c446baa17de10f794dd2f7dc31f7ce5c0dfb72"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewDiscovery14R5",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "discovery-enrichment-r5",
+   "targetRevision": "r5",
+   "taskSha256": "a8a350be48609b766351b653ca70b6a5c27a2e2eb8610f38fb159cda93f0b22a",
+   "instructionsSha256": "fe4aaa073b789b0c8e3f04527b121cbc98170785890cebb30b557ed550488ab3",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticDiscovery14R5",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "discovery-enrichment-r5",
+   "targetRevision": "r5",
+   "taskSha256": "6aceaba8ed47e089b602a1d8fd0fcfa3df37a55fd5494dd3fd91f0c366054ec1",
+   "instructionsSha256": "44dc24be6120a32ad0c6b0b19d16c12903207659a3d3c91668bd796ce66eda5f",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "7baffd18-ed3e-4062-96ec-10cfb8f9de15"
+}

@@ -304,14 +304,14 @@ func (r *upstreamRegistry) close(client core.Upstream) error {
 // embedder answers the missing-vector pass of a refresh with the configured
 // provider. Every returned row carries the same model identity the tool surface
 // serves with, so a vector is either reusable by both or by neither (plan §4.8).
-func embedder(provider search.Provider, model search.ModelIdentity, settings config.EmbeddingSettings) func([]search.Document) ([]storage.Embedding, error) {
+func embedder(provider search.Provider, model search.ModelIdentity, settings config.EmbeddingSettings, indexedTextMaxChars int) func([]search.Document) ([]storage.Embedding, error) {
 	return func(documents []search.Document) ([]storage.Embedding, error) {
 		if len(documents) == 0 {
 			return nil, nil
 		}
 		inputs := make([]string, len(documents))
 		for i, document := range documents {
-			inputs[i] = document.RawName + "\n" + document.Description
+			inputs[i] = search.FormatIndexedText(document.RawName, document.Description, document.InputSchema, indexedTextMaxChars)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), settings.Timeout)
 		defer cancel()
@@ -326,7 +326,7 @@ func embedder(provider search.Provider, model search.ModelIdentity, settings con
 		for i, document := range documents {
 			rows = append(rows, storage.Embedding{
 				ToolIdentity:        storage.ToolIdentity(document.ServerID, document.RawName),
-				ContentHash:         search.ContentHash(document.RawName, document.Description),
+				ContentHash:         search.ContentHash(document.RawName, document.Description, document.InputSchema, indexedTextMaxChars),
 				ModelIdentityDigest: model.Digest(),
 				Dimensions:          settings.Dimensions,
 				FormatVersion:       search.FormatVersion,
@@ -375,14 +375,15 @@ func newEmbeddingProvider(cfg *config.Config, settings config.EmbeddingSettings)
 // defaults.
 func searchSettings(settings config.SearchSettings) search.Config {
 	return search.Config{
-		TopKDefault:   settings.DefaultTopK,
-		TopKMax:       settings.MaxTopK,
-		KeywordWeight: settings.KeywordWeight,
-		VectorWeight:  settings.EmbeddingWeight,
-		RRFConstant:   float64(settings.RRFConstant),
-		CacheEntries:  settings.QueryCacheEntries,
-		CacheTTL:      settings.QueryCacheTTL,
-		EmbedTimeout:  settings.Timeout,
+		TopKDefault:         settings.DefaultTopK,
+		TopKMax:             settings.MaxTopK,
+		KeywordWeight:       settings.KeywordWeight,
+		VectorWeight:        settings.EmbeddingWeight,
+		RRFConstant:         float64(settings.RRFConstant),
+		CacheEntries:        settings.QueryCacheEntries,
+		CacheTTL:            settings.QueryCacheTTL,
+		EmbedTimeout:        settings.Timeout,
+		IndexedTextMaxChars: settings.IndexedTextMaxChars,
 	}
 }
 

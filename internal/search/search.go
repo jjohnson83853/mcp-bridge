@@ -1,5 +1,5 @@
 // Package search implements the bridge's global hybrid tool search: BM25 over
-// the formatter-v1 tool text, exact normalised cosine over current embeddings,
+// the formatter-v2 tool text, exact normalised cosine over current embeddings,
 // and reciprocal-rank fusion of the two rankings (plan §4.8).
 package search
 
@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Bounds and defaults pinned by the plan (§4.2, §4.8). The embedding width is
@@ -20,8 +21,8 @@ import (
 // 1..4096 by the configuration layer and carried on every Snapshot, so a
 // vector is only ever validated against the width it was produced at.
 const (
-	// FormatVersion tags the formatter-v1 content identity.
-	FormatVersion = "v1"
+	// FormatVersion tags the formatter-v2 content identity.
+	FormatVersion = "v2"
 
 	DefaultTopK          = 10
 	DefaultTopKMax       = 50
@@ -36,7 +37,33 @@ const (
 	DefaultCacheTTL      = 5 * time.Minute
 	DefaultEmbedTimeout  = 10 * time.Second
 	DefaultMaxQueryRunes = 2048
+
+	// Indexed-text budget bounds (discovery enrichment). The default is the
+	// rendering budget when no operator value is configured; admission via
+	// Config.validate is stricter than the rendering rule below.
+	DefaultIndexedTextMaxChars = 4096
+	MinIndexedTextMaxChars     = 256
+	MaxIndexedTextMaxChars     = 16384
+	// MaxIndexedSchemaBytes caps the input schema the formatter will decode;
+	// larger schemas render name+description only, without any decoding.
+	MaxIndexedSchemaBytes = 262144
 )
+
+// EffectiveIndexedTextMaxChars is the single rendering rule for the indexed
+// text budget: raw <= 0 renders at the default, 1..255 at the minimum,
+// in-range values unchanged, and larger values at the maximum.
+func EffectiveIndexedTextMaxChars(raw int) int {
+	switch {
+	case raw <= 0:
+		return DefaultIndexedTextMaxChars
+	case raw < MinIndexedTextMaxChars:
+		return MinIndexedTextMaxChars
+	case raw > MaxIndexedTextMaxChars:
+		return MaxIndexedTextMaxChars
+	default:
+		return raw
+	}
+}
 
 // Failure is a safe, payload-free search failure the tool layer maps to an
 // invalid-params style error.
@@ -66,6 +93,8 @@ type Config struct {
 	CacheTTL       time.Duration
 	EmbedTimeout   time.Duration
 	MaxQueryLength int
+	// IndexedTextMaxChars is the raw indexed-text budget; 0 means default.
+	IndexedTextMaxChars int
 }
 
 func (c Config) withDefaults() Config {
@@ -109,6 +138,9 @@ func (c Config) withDefaults() Config {
 	if c.MaxQueryLength == 0 {
 		c.MaxQueryLength = DefaultMaxQueryRunes
 	}
+	if c.IndexedTextMaxChars == 0 {
+		c.IndexedTextMaxChars = DefaultIndexedTextMaxChars
+	}
 	return c
 }
 
@@ -117,6 +149,12 @@ func (c Config) withDefaults() Config {
 func (c Config) EffectiveBounds() (topKDefault, topKMax int) {
 	c = c.withDefaults()
 	return c.TopKDefault, c.TopKMax
+}
+
+// EffectiveIndexedTextBudget returns the effective indexed-text budget after
+// defaults and the single rendering rule, observable outside this package.
+func (c Config) EffectiveIndexedTextBudget() int {
+	return EffectiveIndexedTextMaxChars(c.withDefaults().IndexedTextMaxChars)
 }
 
 func (c Config) validate() error {
@@ -141,6 +179,8 @@ func (c Config) validate() error {
 		return errors.New("search: EmbedTimeout must be positive")
 	case c.MaxQueryLength < 1:
 		return errors.New("search: MaxQueryLength must be positive")
+	case c.IndexedTextMaxChars < MinIndexedTextMaxChars || c.IndexedTextMaxChars > MaxIndexedTextMaxChars:
+		return errors.New("search: IndexedTextMaxChars out of range")
 	}
 	return nil
 }
@@ -245,12 +285,169 @@ func itoa(value int) string {
 	return string(digits)
 }
 
-// ContentHash is the formatter-v1 content identity of one tool: raw name, a
-// newline, the description and the format version. The exact definition hash is
-// separate (plan §4.8, §4.9).
-func ContentHash(rawName, description string) string {
-	sum := sha256.Sum256([]byte(FormatVersion + "\n" + rawName + "\n" + description))
+// ContentHash is the content identity of one tool: the format version plus
+// the formatter-rendered indexed text. The exact definition hash is separate
+// (plan §4.8, §4.9).
+func ContentHash(rawName, description string, inputSchema json.RawMessage, maxChars int) string {
+	sum := sha256.Sum256([]byte(FormatVersion + "\n" + FormatIndexedText(rawName, description, inputSchema, maxChars)))
 	return hex.EncodeToString(sum[:])
+}
+
+// runeBudgetWriter appends text through a strings.Builder only while the
+// rune budget lasts, so rendering stops at the effective budget without
+// materialising the untruncated text.
+type runeBudgetWriter struct {
+	builder   strings.Builder
+	remaining int
+}
+
+// write appends s rune by rune until the budget is exhausted and reports
+// whether further output can still be written. Bytes are copied verbatim, so
+// no rune is ever split.
+func (w *runeBudgetWriter) write(s string) bool {
+	for len(s) > 0 {
+		if w.remaining <= 0 {
+			return false
+		}
+		_, size := utf8.DecodeRuneInString(s)
+		if size > len(s) {
+			size = len(s)
+		}
+		w.builder.WriteString(s[:size])
+		w.remaining--
+		s = s[size:]
+	}
+	return w.remaining > 0
+}
+
+// FormatIndexedText renders the search-only indexed text of one tool:
+// segments joined by "\n" — the raw name, the description when non-empty,
+// then one line per top-level input-schema property (names sorted ascending
+// byte-wise), each line carrying the property name, its string description
+// when present, and one scalar per enum value in schema order. The result is
+// a rune prefix truncated to EffectiveIndexedTextMaxChars(maxChars) with no
+// marker added.
+//
+// A schema longer than MaxIndexedSchemaBytes is not decoded at all. Decoding
+// failures degrade per level: a bad root or non-object properties value
+// yields no schema surface, and a non-object property value contributes its
+// name only. Number enum literals are copied byte-for-byte from the raw
+// schema and never decoded through float64.
+func FormatIndexedText(rawName, description string, inputSchema json.RawMessage, maxChars int) string {
+	w := &runeBudgetWriter{remaining: EffectiveIndexedTextMaxChars(maxChars)}
+	first := true
+	segment := func(s string) bool {
+		if w.remaining <= 0 {
+			return false
+		}
+		if !first {
+			if !w.write("\n") {
+				return false
+			}
+		}
+		first = false
+		return w.write(s)
+	}
+	if !segment(rawName) {
+		return w.builder.String()
+	}
+	if description != "" {
+		if !segment(description) {
+			return w.builder.String()
+		}
+	}
+	if len(inputSchema) == 0 || len(inputSchema) > MaxIndexedSchemaBytes {
+		return w.builder.String()
+	}
+	var root map[string]json.RawMessage
+	if json.Unmarshal(inputSchema, &root) != nil {
+		return w.builder.String()
+	}
+	propertiesRaw, ok := root["properties"]
+	if !ok {
+		return w.builder.String()
+	}
+	var properties map[string]json.RawMessage
+	if json.Unmarshal(propertiesRaw, &properties) != nil {
+		return w.builder.String()
+	}
+	names := make([]string, 0, len(properties))
+	for name := range properties {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if !segment(name) {
+			break
+		}
+		var property map[string]json.RawMessage
+		if json.Unmarshal(properties[name], &property) != nil {
+			continue
+		}
+		if raw, ok := property["description"]; ok {
+			var text string
+			if json.Unmarshal(raw, &text) == nil {
+				if !w.write(" " + text) {
+					break
+				}
+			}
+		}
+		if raw, ok := property["enum"]; ok {
+			var values []json.RawMessage
+			if json.Unmarshal(raw, &values) == nil {
+				exhausted := false
+				for _, value := range values {
+					scalar, ok := enumScalar(value)
+					if !ok {
+						continue
+					}
+					if !w.write(" " + scalar) {
+						exhausted = true
+						break
+					}
+				}
+				if exhausted {
+					break
+				}
+			}
+		}
+	}
+	return w.builder.String()
+}
+
+// enumScalar renders one enum entry: strings unquoted, number literals
+// byte-for-byte as they appear in the raw schema, booleans as true/false.
+// Null, object and array entries are skipped.
+func enumScalar(raw json.RawMessage) (string, bool) {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" {
+		return "", false
+	}
+	switch trimmed[0] {
+	case '"':
+		var text string
+		if json.Unmarshal(raw, &text) != nil {
+			return "", false
+		}
+		return text, true
+	case 't':
+		if trimmed == "true" {
+			return "true", true
+		}
+	case 'f':
+		if trimmed == "false" {
+			return "false", true
+		}
+	default:
+		// Number literal: copied byte-for-byte, never via float64.
+		// Null, object and array entries also land here only when they are
+		// not numbers; guard on the number-leading characters.
+		c := trimmed[0]
+		if c == '-' || (c >= '0' && c <= '9') {
+			return trimmed, true
+		}
+	}
+	return "", false
 }
 
 // Document is one searchable tool with its current embedding vector.
@@ -259,13 +456,14 @@ type Document struct {
 	RawName     string
 	PublicName  string
 	Description string
+	// InputSchema is the upstream input schema feeding the indexed-text
+	// formatter; Description stays the upstream descriptor verbatim.
+	InputSchema json.RawMessage
 	Pinned      bool
 	// ReadOnly is the tri-state effective readOnlyHint: nil when absent/null.
 	ReadOnly *bool
 	Vector   []float64
 }
-
-func (d Document) text() string { return d.RawName + "\n" + d.Description }
 
 // Backend is one configured server's health and provenance. Tools is the
 // per-server published-document count, populated once in NewSearcher.
@@ -400,7 +598,7 @@ func NewSearcher(snapshot Snapshot, provider Provider, cfg Config, opts ...Optio
 		provider: provider,
 		cfg:      cfg,
 		clock:    time.Now,
-		index:    newBM25Index(snapshot.Documents),
+		index:    newBM25Index(snapshot.Documents, cfg.IndexedTextMaxChars),
 		cache:    newVectorCache(cfg.CacheEntries, cfg.CacheTTL),
 		servers:  make(map[string]Backend, len(snapshot.Backends)),
 	}

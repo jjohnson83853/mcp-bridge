@@ -347,6 +347,161 @@ func TestEndpointNormalizationContributesCanonicalFingerprint(t *testing.T) {
 	}
 }
 
+func TestIndexedTextMaxCharsConfig(t *testing.T) {
+	// Direct readOptionalSetting: absent -> nil, zero left; wrong type -> setting_type.
+	t.Run("readOptionalSetting absent", func(t *testing.T) {
+		c := Config{Search: map[string]any{"default_top_k": 10}}
+		var dest int
+		if err := readOptionalSetting(c, "search", "indexed_text_max_chars", &dest); err != nil {
+			t.Fatalf("absent key err = %v, want nil", err)
+		}
+		if dest != 0 {
+			t.Fatalf("absent dest = %d, want 0", dest)
+		}
+		c2 := Config{}
+		if err := readOptionalSetting(c2, "search", "indexed_text_max_chars", &dest); err != nil {
+			t.Fatalf("absent section err = %v, want nil", err)
+		}
+	})
+	t.Run("readOptionalSetting wrong type", func(t *testing.T) {
+		c := Config{Search: map[string]any{"indexed_text_max_chars": "1024"}}
+		var dest int
+		err := readOptionalSetting(c, "search", "indexed_text_max_chars", &dest)
+		if err == nil {
+			t.Fatal("wrong-typed present value err = nil, want setting_type")
+		}
+		if !strings.Contains(err.Error(), "setting_type") {
+			t.Fatalf("wrong-type err = %v, want setting_type", err)
+		}
+	})
+	t.Run("readOptionalSetting present", func(t *testing.T) {
+		c := Config{Search: map[string]any{"indexed_text_max_chars": 512}}
+		var dest int
+		if err := readOptionalSetting(c, "search", "indexed_text_max_chars", &dest); err != nil {
+			t.Fatal(err)
+		}
+		if dest != 512 {
+			t.Fatalf("dest = %d, want 512", dest)
+		}
+	})
+	// Bounds via Parse: {256,16384}.
+	for _, tc := range []struct {
+		name    string
+		yaml    string
+		wantErr bool
+	}{
+		{"below minimum", "search:\n  indexed_text_max_chars: 255\n", true},
+		{"at minimum", "search:\n  indexed_text_max_chars: 256\n", false},
+		{"at maximum", "search:\n  indexed_text_max_chars: 16384\n", false},
+		{"above maximum", "search:\n  indexed_text_max_chars: 16385\n", true},
+		{"absent", "", false},
+	} {
+		t.Run("parse bounds "+tc.name, func(t *testing.T) {
+			input := strings.Replace(boundsEdgeBase, "pins: []", tc.yaml+"pins: []", 1)
+			cfg, err := Parse([]byte(input), filepath.Join(t.TempDir(), "config.yaml"))
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("Parse err = nil (cfg=%v), want bound rejection", cfg)
+				}
+				diags := requireDiagnostics(t, err)
+				if diags.Records[0].Key != "search.indexed_text_max_chars" || diags.Records[0].Code != "bound_range" {
+					t.Fatalf("record = %+v, want search.indexed_text_max_chars bound_range", diags.Records[0])
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	// Valid-YAML Parse->Command propagation (CT-C1 oracle).
+	t.Run("valid YAML propagates through Parse and Command", func(t *testing.T) {
+		t.Setenv("INDEXED_CLIENT_SECRET", "client-secret")
+		t.Setenv("INDEXED_EMBEDDING_KEY", "embedding-key")
+		doc := `schema_version: 1
+http:
+  listen: "127.0.0.1:18080"
+  max_request_bytes: 1048576
+  requests_per_second: 50
+  burst: 100
+  max_sessions: 128
+  session_idle_timeout: "10m"
+operations:
+  listen: "127.0.0.1:18081"
+  requests_per_second: 10
+  burst: 20
+storage:
+  directory: "/tmp"
+  max_snapshot_bytes: 268435456
+catalog:
+  refresh_interval: "5m"
+  stale_after: "15m"
+search:
+  default_top_k: 10
+  max_top_k: 50
+  timeout: "5s"
+  query_cache_entries: 256
+  query_cache_ttl: "5m"
+  keyword_weight: 0.5
+  embedding_weight: 0.5
+  rrf_constant: 60
+  indexed_text_max_chars: 1024
+embedding:
+  provider: "openai-compatible"
+  model: "test-model"
+  model_revision: "test-revision"
+  base_url: "https://embedding.invalid/v1"
+  dimensions: 3
+  api_key: {env: INDEXED_EMBEDDING_KEY}
+  timeout: "3s"
+  max_concurrency: 2
+  batch_size: 32
+  max_response_bytes: 4194304
+client_auth:
+  bearer_tokens:
+    - {env: INDEXED_CLIENT_SECRET}
+upstream_defaults:
+  connect_timeout: "5s"
+  call_timeout: "30s"
+  refresh_timeout: "15s"
+  max_concurrent_calls: 8
+  max_event_bytes: 4194304
+  max_response_bytes: 8388608
+  breaker:
+    consecutive_failures: 3
+    open_duration: "30s"
+servers:
+  - id: alpha
+    endpoint: https://alpha.invalid/mcp
+pins: []
+`
+		cfg, err := Parse([]byte(doc), filepath.Join(t.TempDir(), "config.yaml"))
+		if err != nil {
+			t.Fatalf("Parse valid YAML: %v", err)
+		}
+		settings, err := cfg.Command()
+		if err != nil {
+			t.Fatalf("Command valid YAML: %v", err)
+		}
+		if settings.Search.IndexedTextMaxChars != 1024 {
+			t.Fatalf("Search.IndexedTextMaxChars = %d, want 1024", settings.Search.IndexedTextMaxChars)
+		}
+		// Absent key: Command succeeds, raw zero.
+		absent := strings.Replace(doc, "  indexed_text_max_chars: 1024\n", "", 1)
+		cfg2, err := Parse([]byte(absent), filepath.Join(t.TempDir(), "config.yaml"))
+		if err != nil {
+			t.Fatalf("Parse absent: %v", err)
+		}
+		settings2, err := cfg2.Command()
+		if err != nil {
+			t.Fatalf("Command absent key must not require key: %v", err)
+		}
+		if settings2.Search.IndexedTextMaxChars != 0 {
+			t.Fatalf("absent Search.IndexedTextMaxChars = %d, want 0", settings2.Search.IndexedTextMaxChars)
+		}
+	})
+}
+
 func TestMissingWeightKeyOmitsUnavailableSourcePosition(t *testing.T) {
 	input := strings.Replace(boundsEdgeBase, "pins: []", "search:\n  keyword_weight: 0.5\npins: []", 1)
 	_, err := Parse([]byte(input), filepath.Join(t.TempDir(), "config.yaml"))

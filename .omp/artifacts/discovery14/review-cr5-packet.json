@@ -1,0 +1,130 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "discovery-enrichment-r5",
+ "revision": "r5",
+ "authorIds": [
+  "specdd-planner"
+ ],
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "CR-R5-01",
+   "class": "statement-contradiction",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "spec release T3 bullet (spec:204)",
+   "summary": "T3 rollback text says next refresh recomputes v1 hashes; reverting T3 lands on T2 which stamps v2; only pre-change v1 binary recomputes v1.",
+   "fix": "Fix wording: recomputes v2 hashes and re-embeds at v2; only rollback to pre-change v1 binary recomputes v1 hashes."
+  },
+  {
+   "id": "CR-R5-OQ1",
+   "class": "r-ac-coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "MEDIUM",
+   "anchor": "spec AC7 (spec:108)",
+   "summary": "AC7 100k-value enum likely exceeds MaxIndexedSchemaBytes cap, exercising only cap short-circuit; in-cap enum truncation untested.",
+   "fix": "Add ~20k short-value enum under-cap case to TestFormatIndexedTextPathologicalSchemasBounded."
+  },
+  {
+   "id": "CR-R5-OQ2",
+   "class": "statement-contradiction",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec release (spec:199)",
+   "summary": "'key may be added any time' overstates T2-only binary (interim 4096 rows vs configured embedder, mergeVectors refuses until T3).",
+   "fix": "Scope 'any time' to T3-complete binary."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery14/review-cr5-output.md",
+ "recordedAt": "2026-12-14T21:50:00Z",
+ "output": "## Code Review Summary\nMode: specification \u00b7 repair pass 4 \u00b7 candidate discovery-enrichment-r5 (r5), bound to review-scope-r5 (changed: design, tasks, status, acceptance, evidence, release; unchanged regions at recorded hashes). HEAD sources read: serve.go, wiring.go, command.go, config.go, bounds.go, search.go, bm25.go, reconcile.go, snapshot.go, reload.go, embedding.go + tests. No build/test/LSP executed.\n\nCRITICAL 0 \u00b7 HIGH 0 \u00b7 MEDIUM 0 \u00b7 LOW 1\n\n### Closure Evidence\n- CR-R4-01 CLOSED: T3 input carries `settings config.Command` (spec:39,51); AC5 oracle uses `config.Command{Search: config.SearchSettings{IndexedTextMaxChars:256}}` (spec:106). Verified wiring.go:61-68 returns `config.Command`; `Command.Search` is `config.SearchSettings` (command.go:39,51); `Config.Search` is `map[string]any` (config.go:75). No `settings config.Config` remains.\n- CR-R4-02 CLOSED: `readOptionalSetting(c,section,key,target any)` beside `readOptionalSequence` (command.go:227); absent\u2192nil/zero, present delegates to `readSetting` typing (`*int`\u2192`integerValue`), wrong type `setting_type`; contingency deleted from T2 (spec:50); AC3(a1) subcases (spec:104). Feasible: `c.section` nil-safe (command.go:261); `setting_missing` at command.go:171,177.\n- CR-R4-03 CLOSED: v1 retained in T1 (prohibited, spec:49), bump in T2 atomic with wiring.go:314 (spec:27,39,50,149); AC4 counterexample (spec:105), AC5 \"v2\" assertion (spec:106), release (spec:199-203) coherent; spec:44 lists the T1 bump only as rejected. Verified search.go:24, search.go:230 digest join, wiring.go:350.\n- T2 owns all embedder call sites (wiring.go:307 def; serve.go:307; serve_oauth_test 1381/1386/1391; embedding_env_durable_test:51). `searchSettings` at wiring.go:376; `ReloadDeps` at reload.go:24.\n\n### Issues\n[LOW][statement-contradiction] T3 rollback text says v1, target state is v2.\nFile: spec:204 (release T3 bullet)\nID: CR-R5-01 (pre-existing in r4; r5 claims coherent release edit)\nConfidence: HIGH\nIssue: \"revert service/wiring changes ... next refresh recomputes v1 hashes and re-embeds v1\" \u2014 reverting T3 lands on T2, which stamps \"v2\" (spec:27,50); the next refresh recomputes v2 hashes. Only the pre-change v1 binary recomputes v1. An operator verifying `format_version==\"v1\"` would misread correct v2 recovery as failure.\nFix: \"recomputes v2 hashes and re-embeds at v2; only a rollback to the pre-change v1 binary recomputes v1 hashes.\"\n\n### Open Questions\n[MEDIUM] AC7 under-cap large-enum case still missing. spec:108. Confidence MEDIUM. Carried CR4 open question, unchanged in r5: a 100k-value enum likely exceeds `MaxIndexedSchemaBytes` (262144) and exercises only the cap short-circuit, leaving in-cap enum truncation (R6's named case) untested. Fix: add ~20k short-value enum to `TestFormatIndexedTextPathologicalSchemasBounded`.\n[LOW] spec:199 \"key may be added any time\" overstates a T2-only binary: index.go/tools.go still hash at interim 4096 while the embedder uses the configured budget, so mergeVectors refuses whole passes (keyword-only, visible reasons) until T3. Acknowledged safe degradation (spec:154). Fix: scope \"any time\" to the T3-complete binary. Confidence MEDIUM.\n\n### Positive Observations\nRepair consistent across all changed regions; every r5 anchor resolves (serve.go:120; wiring.go:61-68/314/329/350; command.go:39/51/171/177/227/261; config.go:75/698/992; bounds.go:120-131; search.go:24/71/251/268/366-368/451-456; reconcile.go:146-151; snapshot.go:407; reload.go:24; bm25.go:17; edge_test.go:116). Projection/acceptanceIds consistent (T2=AC3,AC5; T3=AC4,AC5,AC6,AC10,AC11); R1-R8 fully mapped; CR-R4-03 oracles fail on either half.\n\n### Review Limit\nPlanning feasibility only; no build/test/runtime run; ticket/hashes not recomputed (read-only tools).\n\n### Recommendation\nAPPROVE",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery-enrichment-r5-spec-r5.md",
+   "sha256": "e827d287e77c29d11b46617ce23ee1fe27aee16b07e564bf8f6eb8b9139e160c"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery14/review-scope-r5.json",
+   "sha256": "6af6ca1bcd108c3f66a00c7495c446baa17de10f794dd2f7dc31f7ce5c0dfb72"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewDiscovery14R5",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "discovery-enrichment-r5",
+   "targetRevision": "r5",
+   "taskSha256": "a8a350be48609b766351b653ca70b6a5c27a2e2eb8610f38fb159cda93f0b22a",
+   "instructionsSha256": "fe4aaa073b789b0c8e3f04527b121cbc98170785890cebb30b557ed550488ab3",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticDiscovery14R5",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "discovery-enrichment-r5",
+   "targetRevision": "r5",
+   "taskSha256": "6aceaba8ed47e089b602a1d8fd0fcfa3df37a55fd5494dd3fd91f0c366054ec1",
+   "instructionsSha256": "44dc24be6120a32ad0c6b0b19d16c12903207659a3d3c91668bd796ce66eda5f",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "2a2f8d93-cc4e-4057-a81c-221e283638bb"
+}

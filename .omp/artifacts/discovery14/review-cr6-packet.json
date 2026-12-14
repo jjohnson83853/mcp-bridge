@@ -1,0 +1,121 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "discovery-enrichment-r6",
+ "revision": "r6",
+ "authorIds": [
+  "specdd-planner"
+ ],
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "CR-R6-01",
+   "class": "statement-contradiction",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "spec:204 (evidence :49,:50,:106); internal/service/embedding.go:60-71",
+   "summary": "T3-only rollback overstates re-embedding: row/snapshot sites revert to interim 4096 while T2 embedder hashes at configured budget; at non-default budget hashes diverge, mergeVectors refuses whole pass, vectors stay absent (safe but 're-embeds at v2' false).",
+   "fix": "State T3-only rollback at non-default budget leaves search keyword-only with visible degraded reasons (AC11 shape) until key unset/restored to 4096."
+  },
+  {
+   "id": "CR-R6-02",
+   "class": "statement-contradiction",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "spec:50; internal/config/config_test.go:1; internal/config/bounds_edge_test.go:1",
+   "summary": "T2 test-file alternative config_test.go (package config_test) cannot host unexported readOptionalSetting subcases; only bounds_edge_test.go (package config) supports full oracle.",
+   "fix": "Pin TestIndexedTextMaxCharsConfig to bounds_edge_test.go, or split exported Parse->Command subcase out."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery14/review-cr6-output.md",
+ "recordedAt": "2026-12-14T22:20:00Z",
+ "output": "## Code Review Summary\n\n**Mode:** specification \u00b7 **Pass:** repair (5) \u00b7 **Candidate:** `discovery-enrichment-r6` (r6) \u00b7 **Files Reviewed:** 12 (candidate all sections; 11 HEAD sources at decisive anchors)\n\n**Total Issues:** 2 (LOW, advisory)\n\n### By Severity\n- CRITICAL: 0 \u00b7 HIGH: 0 \u00b7 MEDIUM: 0 \u00b7 LOW: 2\n\n### Closure evidence\n**CT-C1 CLOSED.** AC3(a1) now adds a valid-YAML `Parse`\u2192`Command` subcase asserting `settings.Search.IndexedTextMaxChars == 1024` (candidate line 104), owned by T2 (line 50). Feasibility verified at HEAD: `Command()` command.go:79; required reads fail `setting_missing` command.go:171,177; sole optional reader `readOptionalSequence` command.go:227; `searchSettings` is a pure field copy wiring.go:376-389; `Config.Search` is `map[string]any` config.go:75; leaf-keyed bounds lookup bounds.go:176-181. The oracle is discriminating: omitting the `readOptionalSetting` invocation leaves 1024\u21920 (caught), effective-value mapping is caught by the absent\u21920 clause, and a dotted bounds-map spelling is caught because Parse rejects 255 with the diagnostic keyed from the YAML path.\n\n**CT-C2 / CR-R5-01 CLOSED.** Release line 204 correctly separates T3-only rollback (v2 identity retained) from complete pre-change rollback (v1), corroborated at HEAD: storage validates only non-empty `format_version` snapshot.go:405-407; `Reconcile` drops digest-mismatched embeddings reconcile.go:146-151; old binaries reject the new key via `yaml_key_unknown` config.go:840-846.\n\n### Issues\n[LOW][statement-contradiction] T3-only rollback overstates re-embedding\nFile: .omp/artifacts/discovery-enrichment-r6-spec-r6.md:204 (evidence: :49, :50, :106)\nConfidence: HIGH\nIssue: After a T3-only rollback, row/snapshot hash sites revert to T1's interim `search.DefaultIndexedTextMaxChars` (4096), while the T2 embedder still hashes at the configured budget (`serve.go:307`). At any non-default configured budget where rendering truncates differently (the AC5 budget-change case), hashes diverge and `mergeVectors` (internal/service/embedding.go:60-71) refuses the whole pass \u2014 so \"re-embeds at v2\" is false; vectors stay absent. Safe (no wrong vectors) but misleading.\nFix: state that a T3-only rollback at a non-default budget leaves search keyword-only with visible degraded reasons (AC11 shape) until the key is unset/restored to 4096.\n\n[LOW][statement-contradiction] Test-file alternative cannot host the reader subcases\nFile: .omp/artifacts/discovery-enrichment-r6-spec-r6.md:50\nConfidence: HIGH\nIssue: T2 offers `internal/config/config_test.go` **or** `bounds_edge_test.go`, but `config_test.go:1` is `package config_test`; the unexported `readOptionalSetting` subcases required by AC3(a1) cannot compile there. Only `bounds_edge_test.go` (line 1 `package config`) supports the full oracle.\nFix: pin `TestIndexedTextMaxCharsConfig` to `bounds_edge_test.go`, or split the exported Parse\u2192Command subcase out.\n\n### Open Questions\nNone (no low-confidence findings).\n\n### Positive Observations\n- Repair is strictly local; no AC renumbering, no scope creep beyond ticket 01.\n- Oracle lives in the package that owns the asserted mapping; AC3's (a1)/(a2)/(b) split preserved.\n- v1/v2 rollback distinction is now factually aligned with the three HEAD invalidation gates.\n\n### Review limits\nSpecification mode: no implementation exists, so no build/test was run or claimed. Anchors inside the r6 delta were independently verified at HEAD; unchanged citations outside the delta (e.g., wiring.go:314/329/350) were spot-checked against the r5-approved evidence and not re-derived exhaustively.\n\n### Recommendation\nAPPROVE",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery-enrichment-r6-spec-r6.md",
+   "sha256": "947430e9a171aa6eb906336a3c492e7493d58f6c18d09ac3e915b2d5fbda8019"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery14/review-scope-r6.json",
+   "sha256": "11a06d05145f34026aa80bde9ca77f2354af3aaefc45f8cf88f4162cff6ad7d4"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewDiscovery14R6",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "discovery-enrichment-r6",
+   "targetRevision": "r6",
+   "taskSha256": "951000bbc275822206319042eaedaaa6458d28cf845317e56e4fa2a8bb96f659",
+   "instructionsSha256": "8d661a5766ab00de21751cff7201e9525a618c3f02c1a37b83a20e691f17cced",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticDiscovery14R6",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "discovery-enrichment-r6",
+   "targetRevision": "r6",
+   "taskSha256": "b6d57ab2d4c3ac5dcf8e3ace049f93979b72519abd6a22eec9a638e3dbd259cb",
+   "instructionsSha256": "da079bedc11af30845bd6bd7ec2e925dbffdf20a03b343567ad794851c9d0779",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "02c4a83c-5dec-4c1d-b4d4-5898f9716e30"
+}

@@ -1,0 +1,121 @@
+{
+ "role": "critic",
+ "reviewerId": "critic",
+ "candidateId": "discovery-enrichment-r6",
+ "revision": "r6",
+ "authorIds": [
+  "specdd-planner"
+ ],
+ "verdict": "PASS",
+ "findings": [
+  {
+   "id": "CT6-C2",
+   "class": "statement-contradiction",
+   "severity": "MINOR",
+   "confidence": "HIGH",
+   "anchor": "spec:204; internal/service/embedding.go:60-82",
+   "summary": "T3-only rollback recovery overstated: default-budget rows vs configured-budget embedder, mergeVectors rejects mismatched hashes; tools remain vectorless; no incorrect vectors served.",
+   "fix": "Qualify 're-embeds at v2' with budget-mismatch limitation; require restoring effective default budget for this rollback."
+  },
+  {
+   "id": "CT6-C3",
+   "class": "statement-contradiction",
+   "severity": "MINOR",
+   "confidence": "HIGH",
+   "anchor": "spec:50; internal/config/config_test.go:1; internal/config/bounds_edge_test.go:1",
+   "summary": "config_test.go (package config_test) cannot call unexported readOptionalSetting; bounds_edge_test.go (package config) can.",
+   "fix": "Pin combined oracle to bounds_edge_test.go or split public/internal assertions. Feasible as permitted location exists."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery14/review-ct6-output.md",
+ "recordedAt": "2026-12-14T22:30:00Z",
+ "output": "### Verdict\nPASS\n\nSpec ID: discovery-enrichment-01\nRevision: r6\nFindings by ID: C2, C3\n\nCandidate: `discovery-enrichment-r6`\nSource: `.omp/artifacts/discovery-enrichment-r6-spec-r6.md` (\u201ccandidate\u201d below).\n\n**Verified repairs**\n- **CT-C1 CLOSED:** candidate `:104` requires valid YAML \u2192 `Parse` \u2192 `Command`, both successful, with `settings.Search.IndexedTextMaxChars == 1024`. T2 owns this assertion and RED/GREEN (`:50`). Omitting the optional-reader invocation leaves zero and fails the oracle. Independently checked `internal/config/command.go:86-245`; this covers the previously bypassed production mapping.\n- **CT-C2 target distinction verified:** candidate `:204` now separates T3-only rollback retaining v2 from complete pre-change rollback restoring v1. Its re-embedding claim remains overbroad as noted below.\n\n**C2 \u2014 MINOR, HIGH confidence: rollback recovery remains overstated.**\n- Anchor: candidate `:204`; related CodeReviewer finding `CR-R6-01`.\n- T3-only rollback restores default-budget row/snapshot hashing while T2 retains configured-budget embedding. Where truncation differs, `mergeVectors` rejects mismatched hashes (`internal/service/embedding.go:60-82`).\n- Consequence: affected tools remain vectorless; recovery is not guaranteed merely by refreshing. No incorrect vectors are served.\n- Amendment: qualify \u201cre-embeds at v2\u201d with the budget-mismatch limitation and require restoring the effective default budget for this rollback.\n- This retains C2\u2019s rollback-truth invariant, rather than introducing a new finding ID; the problematic recovery claim is in the changed release text.\n\n**C3 \u2014 MINOR, HIGH confidence: one offered test location is unsuitable.**\n- Anchor: candidate `:50`; related `CR-R6-02`.\n- `internal/config/config_test.go:1` uses `package config_test`, which cannot call unexported `readOptionalSetting`. `bounds_edge_test.go:1` uses `package config` and can.\n- Amendment: pin the combined oracle to `bounds_edge_test.go`, or split public integration assertions from internal-reader assertions. The already-permitted internal-package location makes execution feasible.\n\n**Coverage and limits**\n- Inspected all four changed regions in `discovery14/review-scope-r6.json`, both supplied dispositions, repair ledger, current `review-cr6-packet.json`, and prior Critic findings.\n- Ticket AC-1\u2013AC-11 remain retained and mapped through R1\u2013R8 to T1\u2013T3. Required sections, CR1/CT1, task dependencies, deterministic oracles, negative/integration cases, and ticket-01 scope remain intact.\n- Independently checked shared-budget/hash consequences, invalidation (`storage/reconcile.go:146-151`), descriptor projection, and section 7\u2019s proportionate observability exceptions. No new third-party packages are proposed.\n- No commands, tests, mutations, or runtime verification performed. No blocking correctness or acceptance defect found; minor findings do not invalidate tasks or approvals.\n\nTechnical PASS only; user checkpoints still govern execution.",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery-enrichment-r6-spec-r6.md",
+   "sha256": "947430e9a171aa6eb906336a3c492e7493d58f6c18d09ac3e915b2d5fbda8019"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery14/review-scope-r6.json",
+   "sha256": "11a06d05145f34026aa80bde9ca77f2354af3aaefc45f8cf88f4162cff6ad7d4"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewDiscovery14R6",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "discovery-enrichment-r6",
+   "targetRevision": "r6",
+   "taskSha256": "951000bbc275822206319042eaedaaa6458d28cf845317e56e4fa2a8bb96f659",
+   "instructionsSha256": "8d661a5766ab00de21751cff7201e9525a618c3f02c1a37b83a20e691f17cced",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticDiscovery14R6",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "discovery-enrichment-r6",
+   "targetRevision": "r6",
+   "taskSha256": "b6d57ab2d4c3ac5dcf8e3ace049f93979b72519abd6a22eec9a638e3dbd259cb",
+   "instructionsSha256": "da079bedc11af30845bd6bd7ec2e925dbffdf20a03b343567ad794851c9d0779",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "b68f007c-7d87-4736-ad0d-19003ee0c2cb"
+}

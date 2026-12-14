@@ -696,7 +696,7 @@ var fields = map[string]map[string]bool{
 	"operations":        set("listen requests_per_second burst"),
 	"storage":           set("directory max_snapshot_bytes"),
 	"catalog":           set("refresh_interval stale_after max_tools_per_server max_tools_total max_pages_per_server max_schema_bytes max_description_bytes"),
-	"search":            set("default_top_k max_top_k timeout query_cache_entries query_cache_ttl keyword_weight embedding_weight rrf_constant"),
+	"search":            set("default_top_k max_top_k timeout query_cache_entries query_cache_ttl keyword_weight embedding_weight rrf_constant indexed_text_max_chars"),
 	"embedding":         set("provider model model_revision base_url dimensions api_key timeout max_concurrency batch_size max_response_bytes"),
 	"client_auth":       set("bearer_tokens session_admission_enabled"),
 	"upstream_defaults": set("connect_timeout call_timeout refresh_timeout max_concurrent_calls max_event_bytes max_response_bytes breaker"),
@@ -989,7 +989,7 @@ func (v *docValidator) validateScalarType(path, section, key string, node *yaml.
 			Reason: "prompts_disabled must be a boolean",
 		})
 	}
-	integerFields := set("schema_version max_request_bytes requests_per_second burst max_sessions max_snapshot_bytes max_tools_per_server max_tools_total max_pages_per_server max_schema_bytes max_description_bytes default_top_k max_top_k query_cache_entries rrf_constant dimensions max_concurrency batch_size max_response_bytes max_concurrent_calls max_event_bytes consecutive_failures half_open_probes")
+	integerFields := set("schema_version max_request_bytes requests_per_second burst max_sessions max_snapshot_bytes max_tools_per_server max_tools_total max_pages_per_server max_schema_bytes max_description_bytes default_top_k max_top_k query_cache_entries rrf_constant dimensions max_concurrency batch_size max_response_bytes max_concurrent_calls max_event_bytes consecutive_failures half_open_probes indexed_text_max_chars")
 	sequenceFields := set("allowed_hosts allowed_origins bearer_tokens")
 	if (section == "credentials" && key == "bearer" || section == "embedding" && key == "api_key" || section == "client_auth" && key == "bearer_tokens" || section == "secret" && (key == "env" || key == "file")) && node.Kind == yaml.MappingNode || section == "client_auth" && key == "bearer_tokens" && node.Kind == yaml.SequenceNode {
 		return nil

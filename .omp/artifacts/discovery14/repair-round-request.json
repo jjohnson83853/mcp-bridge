@@ -1,0 +1,36 @@
+{
+ "schemaVersion": 1,
+ "kind": "spec-repair-round",
+ "lineage": "discovery-enrichment",
+ "candidateId": "discovery-enrichment",
+ "installCandidateId": "discovery-enrichment",
+ "reviewedCandidateId": "discovery-enrichment-r1f",
+ "revision": "r2",
+ "authorIds": [
+  "planner"
+ ],
+ "mode": "repair",
+ "priorPath": ".omp/artifacts/discovery14/spec-r1.md",
+ "resultPath": ".omp/artifacts/discovery14/delta-r1-result.json",
+ "deltaOutPath": ".omp/artifacts/discovery14/delta-r1-completed.json",
+ "scopePacketPath": ".omp/artifacts/discovery14/review-scope-r1.json",
+ "costPath": ".omp/artifacts/discovery14/repair-cost-r1.json",
+ "payloadPath": ".omp/artifacts/discovery14/cr2-payload.json",
+ "reviewers": [
+  {
+   "name": "ReviewDiscovery14R2",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "native": true,
+   "payloadPath": ".omp/artifacts/discovery14/cr2-payload.json"
+  },
+  {
+   "name": "CriticDiscovery14R2",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "native": true,
+   "payloadPath": ".omp/artifacts/discovery14/ct2-payload.json"
+  }
+ ],
+ "ticketsDir": ".omp/artifacts/discovery14/tickets"
+}

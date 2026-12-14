@@ -1,6 +1,8 @@
 package service_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -25,6 +27,7 @@ import (
 // was asked for, and can be made to fail or to answer malformed rows.
 type indexingEmbedder struct {
 	digest string
+	budget int
 
 	mu        sync.Mutex
 	passes    [][]search.Document
@@ -50,7 +53,7 @@ func (e *indexingEmbedder) embed(documents []search.Document) ([]storage.Embeddi
 	for _, document := range documents {
 		rows = append(rows, storage.Embedding{
 			ToolIdentity:        storage.ToolIdentity(document.ServerID, document.RawName),
-			ContentHash:         search.ContentHash(document.RawName, document.Description),
+			ContentHash:         search.ContentHash(document.RawName, document.Description, document.InputSchema, e.budget),
 			ModelIdentityDigest: e.digest,
 			Dimensions:          dimensions,
 			FormatVersion:       search.FormatVersion,
@@ -171,7 +174,7 @@ func TestReloadIndexesTheExactCatalogWithCurrentVectors(t *testing.T) {
 		if row.DefinitionHash != core.DefinitionDigest(serverID, rawName, def) {
 			t.Fatalf("row %s/%s definition hash is not the exact definition digest", serverID, rawName)
 		}
-		if row.EmbeddingContentHash != search.ContentHash(rawName, def.Description) {
+		if row.EmbeddingContentHash != search.ContentHash(rawName, def.Description, def.InputSchema, 0) {
 			t.Fatalf("row %s/%s embedding content hash = %q", serverID, rawName, row.EmbeddingContentHash)
 		}
 		if string(row.InputSchema) != string(def.InputSchema) {
@@ -240,46 +243,54 @@ func TestReloadReusesVectorsAndReembedsOnlyChangedText(t *testing.T) {
 	if !ok {
 		t.Fatal("the re-embedded tool has no current vector")
 	}
-	if reembedded.ContentHash != search.ContentHash("read", "alpha read revised") {
+	if reembedded.ContentHash != search.ContentHash("read", "alpha read revised", json.RawMessage(`{"type":"object"}`), 0) {
 		t.Fatalf("re-embedded vector content hash = %q", reembedded.ContentHash)
 	}
 	betaVector, _ := embeddingRow(after, "beta", "write")
-	if betaVector.ContentHash != search.ContentHash("write", "beta write") {
+	if betaVector.ContentHash != search.ContentHash("write", "beta write", json.RawMessage(`{"type":"object"}`), 0) {
 		t.Fatal("an unrelated change replaced the beta vector")
 	}
 	assertVectorsMatchRows(t, after)
 }
 
-// AC-13 "schema-only reuse": a definition whose schema changed needs no new
-// vector, while the exact definition hash must move.
-func TestReloadReusesVectorsAcrossASchemaOnlyChange(t *testing.T) {
+// GH #14 v2: a schema change visible to the formatter (a new top-level
+// property rendered into the indexed text) moves both the exact definition
+// hash and the embedding content identity, re-embeds exactly that tool, and
+// keeps unrelated vectors. Renderer-invisible schema changes keep the vector
+// (TestSchemaOnlyChangeReusesVectorV2).
+func TestReloadReembedsOnVisibleSchemaChange(t *testing.T) {
 	reloadEnv(t)
 	harness := newReloadHarness(t)
 	_ = reloaded(t, harness, newIndexingEmbedder(strings.Repeat("a", 64)))
 	before := harness.persisted()[0]
 
+	schema := json.RawMessage(`{"type":"object","properties":{"x":{"type":"string"}}}`)
 	harness.mu.Lock()
-	harness.defs["alpha"] = []core.ToolDefinition{{RawName: "read", Description: "alpha read",
-		InputSchema: json.RawMessage(`{"type":"object","properties":{"x":{"type":"string"}}}`)}}
+	harness.defs["alpha"] = []core.ToolDefinition{{RawName: "read", Description: "alpha read", InputSchema: schema}}
 	harness.mu.Unlock()
 	embedder := newIndexingEmbedder(strings.Repeat("a", 64))
 	after := reloaded(t, harness, embedder)
 
-	if got := embedder.requests(); got != 0 {
-		t.Fatalf("a schema-only change triggered %d embedding passes; want 0 (%v)", got, embedder.documents())
+	documents := embedder.documents()
+	if len(documents) != 1 || documents[0].ServerID != "alpha" || documents[0].RawName != "read" {
+		t.Fatalf("visible schema change re-embedded %v; want only alpha/read", documents)
 	}
 	alphaBefore := toolRow(t, before, "alpha", "read")
 	alphaAfter := toolRow(t, after, "alpha", "read")
 	if alphaAfter.DefinitionHash == alphaBefore.DefinitionHash {
-		t.Fatal("a schema-only change kept the exact definition hash")
+		t.Fatal("a schema change kept the exact definition hash")
 	}
-	if alphaAfter.EmbeddingContentHash != alphaBefore.EmbeddingContentHash {
-		t.Fatal("a schema-only change moved the embedding content identity")
+	wantHash := search.ContentHash("read", "alpha read", schema, 0)
+	if alphaAfter.EmbeddingContentHash != wantHash {
+		t.Fatalf("alpha row hash = %q; want v2 hash %q", alphaAfter.EmbeddingContentHash, wantHash)
 	}
-	vectorBefore, _ := embeddingRow(before, "alpha", "read")
 	vectorAfter, ok := embeddingRow(after, "alpha", "read")
-	if !ok || vectorAfter.ContentHash != vectorBefore.ContentHash {
-		t.Fatal("a schema-only change dropped a still-current vector")
+	if !ok || vectorAfter.ContentHash != wantHash {
+		t.Fatal("visible schema change left no current vector for the changed tool")
+	}
+	betaVector, ok := embeddingRow(after, "beta", "write")
+	if !ok || betaVector.ContentHash != search.ContentHash("write", "beta write", json.RawMessage(`{"type":"object"}`), 0) {
+		t.Fatal("a visible schema change replaced an unrelated vector")
 	}
 	assertVectorsMatchRows(t, after)
 }
@@ -304,10 +315,10 @@ func TestReloadKeepsOnlyReusableVectorsWhenEmbeddingFails(t *testing.T) {
 		t.Fatal("a failed pass kept a vector for text it no longer covers")
 	}
 	beta, ok := embeddingRow(after, "beta", "write")
-	if !ok || beta.ContentHash != search.ContentHash("write", "beta write") {
+	if !ok || beta.ContentHash != search.ContentHash("write", "beta write", json.RawMessage(`{"type":"object"}`), 0) {
 		t.Fatal("a failed pass dropped an unrelated current vector")
 	}
-	if row := toolRow(t, after, "alpha", "read"); row.EmbeddingContentHash != search.ContentHash("read", "alpha read revised") {
+	if row := toolRow(t, after, "alpha", "read"); row.EmbeddingContentHash != search.ContentHash("read", "alpha read revised", json.RawMessage(`{"type":"object"}`), 0) {
 		t.Fatalf("alpha row content hash = %q after the failed pass", row.EmbeddingContentHash)
 	}
 }
@@ -324,7 +335,7 @@ func TestReloadRefusesAMalformedEmbeddingPass(t *testing.T) {
 			name: "content hash of other text",
 			responses: func(documents []search.Document) ([]storage.Embedding, error) {
 				rows, _ := newIndexingEmbedder(strings.Repeat("a", 64)).embed(documents)
-				rows[0].ContentHash = search.ContentHash("read", "text that was never indexed")
+				rows[0].ContentHash = search.ContentHash("read", "text that was never indexed", nil, 0)
 				return rows, nil
 			},
 		},
@@ -357,7 +368,7 @@ func TestReloadRefusesAMalformedEmbeddingPass(t *testing.T) {
 				rows, _ := newIndexingEmbedder(strings.Repeat("a", 64)).embed(documents)
 				narrower := rows[0]
 				narrower.ToolIdentity = storage.ToolIdentity("beta", "write")
-				narrower.ContentHash = search.ContentHash("write", "beta write")
+				narrower.ContentHash = search.ContentHash("write", "beta write", json.RawMessage(`{"type":"object"}`), 0)
 				narrower.Dimensions = dimensions - 1
 				narrower.Vector = narrower.Vector[:dimensions-1]
 				return append(rows, narrower), nil
@@ -426,4 +437,189 @@ func TestStartupNeverAsksTheEmbedder(t *testing.T) {
 		t.Fatalf("startup kept %d durable vectors; want 2", got)
 	}
 	assertVectorsMatchRows(t, assembly.Snapshot())
+}
+
+// AC4 (GH #14 T3): a durable v1 embedding row - v1 content hash over the
+// schema-less v1 text and a model digest predating v2 - is never served under
+// v2: admission drops it, the first refresh lists the tool missing, and the
+// re-embedded row carries the v2 formatter hash and literal format_version
+// "v2".
+func TestV1VectorsInvalidatedOnUpgrade(t *testing.T) {
+	reloadEnv(t)
+	harness := newReloadHarness(t)
+	v2digest := strings.Repeat("a", 64)
+	before := reloaded(t, harness, newIndexingEmbedder(v2digest))
+	if len(before.Embeddings) != 2 {
+		t.Fatalf("setup stored %d vectors; want 2", len(before.Embeddings))
+	}
+
+	// Tamper the durable rows into their pre-upgrade v1 shape: content hash
+	// over "v1\n<name>\n<description>", format_version "v1", stale digest.
+	tampered := *before
+	tampered.Embeddings = append([]storage.Embedding(nil), before.Embeddings...)
+	for i := range tampered.Embeddings {
+		identity := tampered.Embeddings[i].ToolIdentity
+		var rawName, description string
+		for _, row := range tampered.Tools {
+			if storage.ToolIdentity(row.ServerID, row.RawName) == identity {
+				rawName, description = row.RawName, row.Description
+			}
+		}
+		sum := sha256.Sum256([]byte("v1\n" + rawName + "\n" + description))
+		tampered.Embeddings[i].ContentHash = hex.EncodeToString(sum[:])
+		tampered.Embeddings[i].FormatVersion = "v1"
+		tampered.Embeddings[i].ModelIdentityDigest = strings.Repeat("b", 64)
+	}
+	if err := tampered.Validate(); err != nil {
+		t.Fatalf("tampered v1 fixture is invalid: %v", err)
+	}
+
+	runtime := service.NewRuntime()
+	assembly, err := runtime.AdmitStartup(parseReloadConfig(t, reloadTwoServers), service.ReloadDeps{
+		NewClient:           func(config.Server) (core.Upstream, error) { return newFakeClient("startup"), nil },
+		Now:                 func() time.Time { return time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC) },
+		ModelIdentityDigest: v2digest,
+		Persist:             func(*storage.Snapshot) error { return nil },
+	}, &tampered)
+	if err != nil {
+		t.Fatalf("AdmitStartup: %v", err)
+	}
+	if got := len(assembly.Snapshot().Embeddings); got != 0 {
+		t.Fatalf("v1 vectors survived admission: %d embeddings attached; want 0", got)
+	}
+
+	embedder := newIndexingEmbedder(v2digest)
+	deps := harness.deps()
+	deps.Embed = embedder.embedder()
+	if _, err := runtime.Reload(parseReloadConfig(t, reloadTwoServers), deps); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	documents := embedder.documents()
+	if len(documents) != 2 {
+		t.Fatalf("re-embedded %d documents; want both v1-invalidated tools (%v)", len(documents), documents)
+	}
+	persisted := harness.persisted()
+	after := persisted[len(persisted)-1]
+	assertVectorsMatchRows(t, after)
+	for _, row := range after.Embeddings {
+		if row.FormatVersion != "v2" {
+			t.Fatalf("re-embedded row format_version = %q; want literal v2", row.FormatVersion)
+		}
+		if row.ModelIdentityDigest != v2digest {
+			t.Fatalf("re-embedded row digest = %q; want current v2 digest", row.ModelIdentityDigest)
+		}
+	}
+	for serverID, rawName := range map[string]string{"alpha": "read", "beta": "write"} {
+		row := toolRow(t, after, serverID, rawName)
+		def := harness.defs[serverID][0]
+		if want := search.ContentHash(rawName, def.Description, def.InputSchema, 0); row.EmbeddingContentHash != want {
+			t.Fatalf("row %s/%s hash = %q; want v2 hash %q", serverID, rawName, row.EmbeddingContentHash, want)
+		}
+	}
+}
+
+// AC5 service half (GH #14 T3): a schema-only change invisible to the
+// formatter (top-level property type string->integer plus an added nested
+// property, same name/description/enum) moves DefinitionDigest but not the
+// embedding content identity, keeps the vector, and never calls the embedder.
+func TestSchemaOnlyChangeReusesVectorV2(t *testing.T) {
+	reloadEnv(t)
+	harness := newReloadHarness(t)
+	digest := strings.Repeat("a", 64)
+	harness.setDefs("alpha", core.ToolDefinition{RawName: "read", Description: "alpha read",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"q":{"type":"string","enum":["x"]}}}`)})
+	before := reloaded(t, harness, newIndexingEmbedder(digest))
+
+	harness.setDefs("alpha", core.ToolDefinition{RawName: "read", Description: "alpha read",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"q":{"type":"integer","enum":["x"],"items":{"type":"object","properties":{"nestedonly":{"type":"string"}}}}}}`)})
+	embedder := newIndexingEmbedder(digest)
+	after := reloaded(t, harness, embedder)
+
+	if got := embedder.requests(); got != 0 {
+		t.Fatalf("schema-only invisible change triggered %d passes; want 0 (%v)", got, embedder.documents())
+	}
+	alphaBefore := toolRow(t, before, "alpha", "read")
+	alphaAfter := toolRow(t, after, "alpha", "read")
+	if alphaAfter.DefinitionHash == alphaBefore.DefinitionHash {
+		t.Fatal("schema-only change kept the exact definition hash")
+	}
+	if alphaAfter.EmbeddingContentHash != alphaBefore.EmbeddingContentHash {
+		t.Fatal("renderer-invisible schema change moved the embedding content identity")
+	}
+	vectorBefore, _ := embeddingRow(before, "alpha", "read")
+	vectorAfter, ok := embeddingRow(after, "alpha", "read")
+	if !ok || vectorAfter.ContentHash != vectorBefore.ContentHash {
+		t.Fatal("renderer-invisible schema change dropped a still-current vector")
+	}
+	assertVectorsMatchRows(t, after)
+}
+
+// reloadedWithBudget reloads with an explicit ReloadDeps indexed-text budget
+// and an embedder hashing at the same budget, as the production wiring does.
+func reloadedWithBudget(t *testing.T, harness *reloadHarness, embed *indexingEmbedder, budget int) *storage.Snapshot {
+	t.Helper()
+	deps := harness.deps()
+	deps.IndexedTextMaxChars = budget
+	if embed != nil {
+		deps.Embed = embed.embedder()
+	}
+	cfg := parseReloadConfig(t, reloadTwoServers)
+	if _, err := harness.runtime.Reload(cfg, deps); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	persisted := harness.persisted()
+	if len(persisted) == 0 {
+		t.Fatal("Reload persisted no snapshot")
+	}
+	return persisted[len(persisted)-1]
+}
+
+// AC5 budget-change clause (GH #14 T3): the same unchanged tool rendered at
+// budget 4096 then reloaded at effective budget 256 - a tool whose rendered
+// text truncates differently at 256 changes hash, is re-embedded, and the
+// merged snapshot carries its vector at the 256 hash; a tool fitting within
+// 256 keeps hash and vector and is not re-embedded.
+func TestBudgetChangeReembedsOnlyTruncatedTools(t *testing.T) {
+	reloadEnv(t)
+	harness := newReloadHarness(t)
+	digest := strings.Repeat("a", 64)
+	longDescription := "alpha read " + strings.Repeat("longtoken ", 60)
+	longSchema := json.RawMessage(`{"type":"object","properties":{"logqltoken":{"type":"string","description":"schema only words"}}}`)
+	harness.setDefs("alpha", core.ToolDefinition{RawName: "read", Description: longDescription, InputSchema: longSchema})
+	before := reloaded(t, harness, newIndexingEmbedder(digest))
+	betaBefore, ok := embeddingRow(before, "beta", "write")
+	if !ok {
+		t.Fatal("setup stored no beta vector")
+	}
+
+	embedder := newIndexingEmbedder(digest)
+	embedder.budget = 256
+	after := reloadedWithBudget(t, harness, embedder, 256)
+
+	documents := embedder.documents()
+	if len(documents) != 1 || documents[0].ServerID != "alpha" || documents[0].RawName != "read" {
+		t.Fatalf("re-embedded %v; want only the truncated alpha/read", documents)
+	}
+	alphaRow := toolRow(t, after, "alpha", "read")
+	wantAlphaHash := search.ContentHash("read", longDescription, longSchema, 256)
+	if alphaRow.EmbeddingContentHash != wantAlphaHash {
+		t.Fatalf("merged alpha row hash = %q; want ContentHash at 256 %q", alphaRow.EmbeddingContentHash, wantAlphaHash)
+	}
+	alphaVector, ok := embeddingRow(after, "alpha", "read")
+	if !ok {
+		t.Fatal("truncated tool has no merged vector at the new budget")
+	}
+	if alphaVector.ContentHash != wantAlphaHash {
+		t.Fatalf("merged alpha embedding hash = %q; want row hash %q (mergeVectors must accept the pass)", alphaVector.ContentHash, wantAlphaHash)
+	}
+	betaRow := toolRow(t, after, "beta", "write")
+	wantBetaHash := search.ContentHash("write", "beta write", json.RawMessage(`{"type":"object"}`), 256)
+	if betaRow.EmbeddingContentHash != wantBetaHash {
+		t.Fatalf("beta row hash = %q; want %q (fits in 256, unchanged)", betaRow.EmbeddingContentHash, wantBetaHash)
+	}
+	betaAfter, ok := embeddingRow(after, "beta", "write")
+	if !ok || betaAfter.ContentHash != betaBefore.ContentHash {
+		t.Fatal("a tool fitting the new budget lost its retained vector")
+	}
+	assertVectorsMatchRows(t, after)
 }

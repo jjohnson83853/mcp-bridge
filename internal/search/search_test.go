@@ -928,14 +928,14 @@ func TestDecodeRequestReadOnly(t *testing.T) {
 // formatter: the content identity is formatter-versioned and changes with the
 // indexed text (r8 §4.8).
 func TestContentHashFormatterV1(t *testing.T) {
-	base := search.ContentHash("read", "read one container")
-	if base != search.ContentHash("read", "read one container") {
+	base := search.ContentHash("read", "read one container", nil, search.DefaultIndexedTextMaxChars)
+	if base != search.ContentHash("read", "read one container", nil, search.DefaultIndexedTextMaxChars) {
 		t.Fatal("content hash is not stable for identical input")
 	}
-	if base == search.ContentHash("read", "read another container") {
+	if base == search.ContentHash("read", "read another container", nil, search.DefaultIndexedTextMaxChars) {
 		t.Fatal("content hash ignores the description")
 	}
-	if base == search.ContentHash("read_two", "read one container") {
+	if base == search.ContentHash("read_two", "read one container", nil, search.DefaultIndexedTextMaxChars) {
 		t.Fatal("content hash ignores the raw name")
 	}
 	raw := sha256.Sum256([]byte("read\nread one container"))

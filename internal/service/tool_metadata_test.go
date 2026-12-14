@@ -142,7 +142,7 @@ func TestMetadataSourceHashAndRestoreRoundtrip(t *testing.T) {
 		t.Fatalf("restore lost source metadata: %+v", restored.Metadata)
 	}
 
-	rows := indexedToolRows("alpha", []core.ToolDefinition{restored})
+	rows := indexedToolRows("alpha", []core.ToolDefinition{restored}, 0)
 	if len(rows) != 1 {
 		t.Fatalf("index returned %d rows; want 1", len(rows))
 	}
@@ -156,7 +156,7 @@ func TestMetadataSourceHashAndRestoreRoundtrip(t *testing.T) {
 
 	absent := restored
 	absent.Metadata = core.ToolMetadata{}
-	legacyRows := indexedToolRows("alpha", []core.ToolDefinition{absent})
+	legacyRows := indexedToolRows("alpha", []core.ToolDefinition{absent}, 0)
 	if legacyRows[0].DefinitionHash != legacyRowDigest {
 		t.Fatalf("metadata-absent row hash %s; want frozen legacy %s", legacyRows[0].DefinitionHash, legacyRowDigest)
 	}

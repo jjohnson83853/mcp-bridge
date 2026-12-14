@@ -1378,17 +1378,17 @@ func TestWiringEdgeCases(t *testing.T) {
 		t.Fatal("settings mismatch")
 	}
 	// embedder error branches (wiring.go:261, 271, 274)
-	embedFn := embedder(&mockEmbedProvider{}, search.ModelIdentity{}, config.EmbeddingSettings{Timeout: time.Second})
+	embedFn := embedder(&mockEmbedProvider{}, search.ModelIdentity{}, config.EmbeddingSettings{Timeout: time.Second}, 4096)
 	if res, err := embedFn(nil); res != nil || err != nil {
 		t.Fatal("expected nil, nil on empty documents")
 	}
 
-	embedFnErr := embedder(&mockEmbedProvider{err: errors.New("embed error")}, search.ModelIdentity{}, config.EmbeddingSettings{Timeout: time.Second})
+	embedFnErr := embedder(&mockEmbedProvider{err: errors.New("embed error")}, search.ModelIdentity{}, config.EmbeddingSettings{Timeout: time.Second}, 4096)
 	if _, err := embedFnErr([]search.Document{{RawName: "a"}}); err == nil {
 		t.Fatal("expected error from embed provider")
 	}
 
-	embedFnLen := embedder(&mockEmbedProvider{vectors: [][]float64{}}, search.ModelIdentity{}, config.EmbeddingSettings{Timeout: time.Second})
+	embedFnLen := embedder(&mockEmbedProvider{vectors: [][]float64{}}, search.ModelIdentity{}, config.EmbeddingSettings{Timeout: time.Second}, 4096)
 	if _, err := embedFnLen([]search.Document{{RawName: "a"}}); err == nil {
 		t.Fatal("expected length mismatch error from embed provider")
 	}

@@ -49,6 +49,10 @@ type ReloadDeps struct {
 	// this run; a change invalidates stored vectors without touching exact
 	// definitions.
 	ModelIdentityDigest string
+	// IndexedTextMaxChars is the raw indexed-text budget (0 = default) the
+	// durable rows are rendered and hashed at, converged with the embedder
+	// and the serving snapshot budget.
+	IndexedTextMaxChars int
 	// SystemScope is the single startup source for the authorization
 	// system scope (serve.go env read). It seeds the frozen startup
 	// Policy and digest; later builds ignore candidate scope changes.
@@ -896,7 +900,7 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 	// candidate whose rows cannot be admitted is rejected instead of being
 	// persisted partially.
 	for _, server := range in.candidate.Servers {
-		snapshot, err = storage.IndexTools(snapshot, server.ID, indexedToolRows(server.ID, definitions[server.ID]))
+		snapshot, err = storage.IndexTools(snapshot, server.ID, indexedToolRows(server.ID, definitions[server.ID], in.deps.IndexedTextMaxChars))
 		if err != nil {
 			return nil, fmt.Errorf("service: %s index server %q: %w", in.mode, server.ID, err)
 		}

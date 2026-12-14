@@ -47,6 +47,7 @@ func missingVectors(snapshot *storage.Snapshot, digest string) []search.Document
 			RawName:     tool.RawName,
 			PublicName:  tool.PublicName,
 			Description: tool.Description,
+			InputSchema: tool.InputSchema,
 		})
 	}
 	return documents

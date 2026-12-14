@@ -1,0 +1,2 @@
+Owner decision (2026-12-14 chat, verbatim answer): "extend budge by 4"
+Context: GH #14 discovery-enrichment planning reached S15 default budget of 5 completed CodeReviewer reviews (r1f, r2, r3, r4, r5). CR5 APPROVE, CT5 REVISE (CT-C1 MAJOR, CT-C2 MINOR). Owner extends budget by 4 review cycles (total 9) for r6 repair cycle onward.

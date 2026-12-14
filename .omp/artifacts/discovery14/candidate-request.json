@@ -1,0 +1,36 @@
+{
+ "candidateId": "discovery-enrichment-r1",
+ "revision": "r1",
+ "feature": "discovery-enrichment",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": ".omp/artifacts/discovery14/spec-r1.md",
+   "sha256": "8dfd77d6436399e722da4214c188eb40e30555eccedee45d188244f7150f7f32"
+  },
+  {
+   "path": ".omp/artifacts/discovery14/tickets/01-indexed-text-v2.md",
+   "sha256": "6af9cd0a8be3dbb40990e3987b499845a70ea16c829a995d6c6f8cf7e5c7ba29"
+  },
+  {
+   "path": ".omp/artifacts/discovery14/refiner-assessment.md",
+   "sha256": "54aab54bf4d04eadd2db66be56462ddb7a63683ec03754a351cd68ca8e1008f4"
+  }
+ ],
+ "reviewers": [
+  {
+   "name": "ReviewDiscovery14R1",
+   "taskId": "CR1",
+   "reviewerId": "code-reviewer",
+   "payloadPath": ".omp/artifacts/discovery14/cr-payload.json"
+  },
+  {
+   "name": "CriticDiscovery14R1",
+   "taskId": "CT1",
+   "reviewerId": "critic",
+   "payloadPath": ".omp/artifacts/discovery14/ct-payload.json"
+  }
+ ]
+}

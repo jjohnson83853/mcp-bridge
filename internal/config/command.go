@@ -49,14 +49,15 @@ type Command struct {
 
 // SearchSettings is the hybrid-search configuration the tool surface needs.
 type SearchSettings struct {
-	DefaultTopK       int
-	MaxTopK           int
-	Timeout           time.Duration
-	QueryCacheEntries int
-	QueryCacheTTL     time.Duration
-	KeywordWeight     float64
-	EmbeddingWeight   float64
-	RRFConstant       int
+	DefaultTopK         int
+	MaxTopK             int
+	Timeout             time.Duration
+	QueryCacheEntries   int
+	QueryCacheTTL       time.Duration
+	KeywordWeight       float64
+	EmbeddingWeight     float64
+	RRFConstant         int
+	IndexedTextMaxChars int
 }
 
 // EmbeddingSettings is the operator-selected embedding model identity. The
@@ -124,6 +125,11 @@ func (c Config) Command() (Command, error) {
 	read("embedding", "max_concurrency", &settings.Embedding.MaxConcurrency)
 	read("embedding", "batch_size", &settings.Embedding.BatchSize)
 	read("embedding", "max_response_bytes", &settings.Embedding.MaxResponseBytes)
+	// search.indexed_text_max_chars is OPTIONAL: absent leaves the raw zero
+	// (the search layer applies its default); present must be correctly typed.
+	if err == nil {
+		err = readOptionalSetting(c, "search", "indexed_text_max_chars", &settings.Search.IndexedTextMaxChars)
+	}
 	// The host/origin lists are OPTIONAL: an absent key leaves the slice nil
 	// and disables the check (plan §4.5/§4.6), unlike every other value above.
 	if err == nil {
@@ -215,6 +221,29 @@ func readSetting(c Config, section, key string, target any) error {
 		return fail("setting_internal", "destination", "unsupported_destination", "configuration reader has no destination")
 	}
 	return nil
+}
+
+// readOptionalSetting copies one optional scalar setting into its typed
+// destination. An absent section or key returns nil leaving the destination
+// zero; a present value delegates to readSetting typing, so a wrong type
+// fails closed with setting_type.
+func readOptionalSetting(c Config, section, key string, target any) error {
+	leaf := c.section(section)
+	if leaf == nil {
+		return nil
+	}
+	walk := splitDots(key)
+	for _, part := range walk[:len(walk)-1] {
+		child, ok := leaf[part].(map[string]any)
+		if !ok {
+			return nil
+		}
+		leaf = child
+	}
+	if _, ok := leaf[walk[len(walk)-1]]; !ok {
+		return nil
+	}
+	return readSetting(c, section, key, target)
 }
 
 // readOptionalSequence copies an optional sequence of strings into its typed

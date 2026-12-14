@@ -1,34 +1,56 @@
 {
-  "task_id": "T1",
-  "status": "COMPLETED",
-  "artifact_receipt": ".omp/artifacts/receipt_T1.json",
-  "telemetry_ref": null,
-  "summary": "T1 (oauth-scopes r11): Config authorization schema+snapshot. internal/config/authorization.go (new): Authorization/AuthorizationGrant/AuthorizationToolGrant types, Config.Authorization field, presence-based Enabled (block key present incl empty/null-normalized || any credential grants), AuthorizationPolicy(systemScope) conversion to auth.Policy (systemScope injected, never env-read), AuthorizationDigest (SHA-256 canonical JSON: sorted scope names, servers lexicographic, tools by (server,tool), deduped, credentials sorted by id, id-bearing only), semantic checks (unknown server authorization_server_unknown always; credential id required iff grants; duplicate credential id and ambiguous duplicate token value differing id/grants rejected only when Enabled; grantless duplicate-value doc parses under Enabled-via-scopes). config.go: validator sections (authorization/scopes/grant/tool_grant/bearer_token), wider bearer-entry ref resolution + overlap occurrences merged in document order, snapshot built in Parse.",
-  "error_code": null,
-  "evidence": [
-    {
-      "command": "go test ./internal/config/ -run 'TestAuthorization|TestParse' -count=1",
-      "phase": "RED",
-      "exit_code": 1,
-      "output": "build failed: cfg.AuthorizationPolicy / cfg.AuthorizationDigest undefined (expected RED before implementation)"
-    },
-    {
-      "command": "go test ./internal/config/ -run 'TestAuthorization|TestParse' -count=1",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/config 0.062s"
-    },
-    {
-      "command": "go test ./internal/config/ -count=1",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/config 0.201s"
-    }
-  ],
-  "decisions": [
-    "[AUTO-DECISION]: Diagnostics/secret stages were kept in config.go/authorization.go (T1 effect paths exclude diagnostics.go): wider-entry refs resolved via a synthetic-node secretWalk.resolve call before resolveSecrets; wider overlap occurrences merged into clientOccs sorted by bearer_tokens index.",
-    "[AUTO-DECISION]: Duplicate credential id rejected when Enabled for any duplicate id (assignment wording); token-value rule separately rejects differing id/grants when Enabled, identical grantless duplicates accepted.",
-    "[AUTO-DECISION]: Exported API AuthorizationPolicy(systemScope string) auth.Policy and AuthorizationDigest(systemScope string) [32]byte for T7 serve wiring injection."
-  ],
-  "unrun": []
+ "task_id": "T1",
+ "status": "COMPLETED",
+ "artifact_receipt": ".omp/artifacts/receipt_T1.json",
+ "telemetry_ref": null,
+ "error_code": null,
+ "summary": "Spec r6 T1: FormatIndexedText (+262144 pre-decode cap, rune budget, byte-exact numbers), EffectiveIndexedTextMaxChars + accessor, Config.IndexedTextMaxChars default/validate, 4-arg ContentHash, Document.InputSchema, newBM25Index(maxChars) via formatter; interim caller migration index.go/tools.go/wiring.go:329 + embedding.go missingVectors InputSchema. FormatVersion stays v1; wiring.go:314 unchanged. RED: targeted tests build-failed on v1 (undefined symbols).",
+ "commands": [
+  {
+   "command": "go test ./internal/search/ -count=1 -run 'TestFormatIndexedText|TestEffectiveIndexedTextMaxChars|TestSearchRespectsIndexedTextBudgetV2At256|TestSearchByPropertyNameOnlyV2|TestSearchByEnumValueOnlyV2|TestSearchResultDescriptorNotGrownV2'",
+   "exit_code": 0,
+   "result": "ok internal/search 0.022s (RED before impl: build failed, undefined new symbols on v1)"
+  },
+  {
+   "command": "go test ./internal/search/ -count=1",
+   "exit_code": 0,
+   "result": "ok internal/search 0.159s"
+  },
+  {
+   "command": "go build ./...",
+   "exit_code": 0,
+   "result": "whole-repo non-test compilation; no 2-arg ContentHash caller in internal/cmd non-test code (grep-verified)"
+  },
+  {
+   "command": "go test ./cmd/mcp-bridge/ -count=1",
+   "exit_code": 0,
+   "result": "ok cmd/mcp-bridge 9.252s"
+  },
+  {
+   "command": "go test ./internal/service/ -count=1",
+   "exit_code": 1,
+   "result": "KNOWN T1-boundary: compile fails only in T3-owned test files (durable_test.go:114, embedding_test.go 2-arg ContentHash callers); spec assigns those to T3, T1 gate is go build ./..."
+  }
+ ],
+ "acs": {
+  "AC1": "TestFormatIndexedTextIncludesSchemaSurface golden incl literal 9007199254740993",
+  "AC2": "TestFormatIndexedTextRespectsCharacterBudget + TestSearchRespectsIndexedTextBudgetV2At256",
+  "AC3_search_half": "TestEffectiveIndexedTextMaxChars: table -1/0->4096, 1/255->256, identity 256..16384, >16384->16384; accessor 4096/1024; NewSearcher rejects 255/16385",
+  "AC7": "TestFormatIndexedTextPathologicalSchemasBounded: 10k-deep, 100k enum, invalid/non-object, enum kinds, >262144 schema name+desc only",
+  "AC8": "TestSearchByPropertyNameOnlyV2 (logql)",
+  "AC9": "TestSearchByEnumValueOnlyV2 (enum-only token)",
+  "AC10a": "TestSearchResultDescriptorNotGrownV2: Result.Description verbatim upstream, no schema tokens"
+ },
+ "files_edited": [
+  "internal/search/search.go",
+  "internal/search/bm25.go",
+  "internal/search/formatter_test.go (new)",
+  "internal/search/search_test.go",
+  "internal/search/edge_test.go",
+  "internal/service/index.go",
+  "internal/service/tools.go",
+  "internal/service/embedding.go",
+  "cmd/mcp-bridge/wiring.go",
+  ".omp/artifacts/receipt_T1.json"
+ ]
 }

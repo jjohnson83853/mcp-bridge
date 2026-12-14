@@ -1,0 +1,130 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "discovery-enrichment-r4",
+ "revision": "r4",
+ "authorIds": [
+  "specdd-planner"
+ ],
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "CR-R4-01",
+   "class": "spec-feasibility",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "spec design Budget plumbing + T3 serve.go bullet; cmd/mcp-bridge/serve.go:120; internal/config/config.go:75; internal/config/command.go:39,51",
+   "summary": "CR-R3-01 repair names wrong settings type: serveReloadDepsInput carries settings config.Config but Config.Search is map[string]any; field access cannot type-check; AC5 cmd oracle unwritable as stated.",
+   "fix": "Carry settings config.Command (or config.SearchSettings); oracle config.Command{Search: config.SearchSettings{IndexedTextMaxChars: 256}}."
+  },
+  {
+   "id": "CR-R4-02",
+   "class": "r-ac-coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": "internal/config/command.go:171,177,130,133,227",
+   "summary": "T2 optional-key 'report blocked if cannot reuse helpers' contingency is deterministic path: every scalar via readSetting fails setting_missing when absent; only optional helper is readOptionalSequence for host/origin lists.",
+   "fix": "State T2 adds readOptionalSetting (absence->zero, wrong type fails closed) beside readOptionalSequence, reads search.indexed_text_max_chars through it."
+  },
+  {
+   "id": "CR-R4-03",
+   "class": "lifecycle-hazard",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "cmd/mcp-bridge/wiring.go:314,350; internal/service/embedding.go:32-45; internal/service/index.go:24",
+   "summary": "T1 interim can persist schema-less vectors under v2 identity: T1 bumps FormatVersion v2 while provider text stays RawName+Description; rows hash with schema, mergeVectors accepts; durable store touched by T1 binary holds schema-less vectors under v2 hashes never re-embedded by T2/T3.",
+   "fix": "Bump FormatVersion in T2 (renders provider input via formatter), or state T1 must not run against a live store; fix section 8 wording."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery14/review-cr4-output.md",
+ "recordedAt": "2026-12-14T21:20:00Z",
+ "output": "## Code Review Summary\n\nMode: specification \u00b7 repair pass 3 \u2014 candidate `discovery-enrichment-r4` (r4), answering CR-R3-01..03 with the retained CR-R1/R2 ledger. Sources read at HEAD via bounded reads/greps; no build, test, or LSP run.\n\nSeverity: CRITICAL 0 \u00b7 HIGH 0 \u00b7 MEDIUM 2 \u00b7 LOW 1\n\n### Issues\n\n**[MEDIUM][spec-feasibility] CR-R3-01 repair names the wrong settings type.** Evidence: `serve.go:120` binds `settings := holder.settings()` \u2192 `config.Command` (`wiring.go:61`); `config.Config.Search` is `map[string]any` (`config.go:75`); only `config.Command.Search` is `config.SearchSettings` (`command.go:39,51`). Confidence HIGH. The design \"Budget plumbing\" paragraph and T3's serve.go bullet say `serveReloadDepsInput` carries `settings config.Config` and sets `IndexedTextMaxChars: settings.Search.IndexedTextMaxChars` \u2014 that field access cannot type-check, and AC5's cmd oracle (\"built from settings with `Search.IndexedTextMaxChars=256`\") is unwritable as stated. The invariant and oracle are otherwise sound. Fix: carry `settings config.Command` (or `config.SearchSettings`); oracle: `config.Command{Search: config.SearchSettings{IndexedTextMaxChars: 256}}`.\n\n**[MEDIUM][r-ac-coverage-gap] T2's optional-key \"report blocked\" contingency is the deterministic path.** Evidence: every scalar goes through `readSetting`, which fails `setting_missing` when absent (`command.go:171,177`); the only optional helper is `readOptionalSequence` for host/origin lists (`command.go:130,133,227`). Confidence HIGH. No optional-scalar reader exists at HEAD, so \"if optional read cannot reuse existing helpers\" always fires while the design treats absent\u21920 as settled; a literal T2 dispatch stalls. Fix: state that T2 adds `readOptionalSetting` (absence\u2192zero, wrong type still fails closed) beside `readOptionalSequence` and reads `search.indexed_text_max_chars` through it.\n\n**[LOW][lifecycle-hazard] T1 interim state can persist schema-less vectors under v2 identity.** T1 bumps `FormatVersion` to v2 while deliberately leaving provider text at `wiring.go:314` (`RawName+\"\\n\"+Description`); `newEmbeddingProvider` folds FormatVersion into the model digest (`wiring.go:350`), and T1's `missingVectors`/row hash already include the schema (`embedding.go:32-45`, `index.go:24`), so `mergeVectors` accepts. A durable store touched by a T1 binary would hold schema-less vectors under v2 hashes/digest that T2/T3 never re-embed. Section 8's \"no persistent state touched\" describes the diff, not execution. Confidence MEDIUM. Fix: bump FormatVersion in T2 (the task that renders provider input via the formatter), or state T1 must not run against a live store.\n\n### Open Questions\n- AC7's \"100k-value enum\" may exceed `MaxIndexedSchemaBytes` and thus exercise only the over-cap short-circuit \u2014 add an under-cap large-enum case. Confidence MEDIUM.\n- T1/T2 leave service/cmd test packages uncompilable until their owners (declared; only `go build ./...` gates it). Confirm no per-commit CI runs `go test ./...`. Confidence LOW.\n\n### Closure Evidence\n- CR-R3-02 closed: T2's serve.go scope is now only the `Embed:` argument expression, and `serve.go:307` is exactly that line inside the 300-313 literal.\n- CR-R3-03 closed: `serve.go:300-313/307/314` and `search.go:367` withDefaults / `:368` validate verified; the rest of the cited set resolves (search.go 24/71/122/251/268/403/453-458; index.go 15/24; tools.go 33-34/667/683/1747/1776/1807/1814/1818; wiring.go 307/314/329/350; reload.go 24/899; embedding.go 32/60; bm25.go 17; edge_test 116; search_test 931-938; serve_oauth_test 1381/1386/1391; config.go 698/992; bounds.go 122; core.go 229; snapshot.go 83/407; reconcile.go 146-151).\n- CR-R3-01 substantively closed: the population oracle runs in `package main` and appears in T3 validation; residual defect is the type error above.\n- Caller sweeps complete: 3 non-test `ContentHash` sites, 2 `Document` producers, 1 production `ReloadDeps` literal, 1 production `newBM25Index` + 1 test. AC10(b)'s literal is arithmetically exact (45-byte input \u2192 33-byte prefix + `\u2026` = 36 bytes); every named oracle is matched by its owner's validation command.\n\n### Positive Observations\nSingle rendering rule with idempotent effective-budget mapping; every task boundary's compile story is stated; AC1 pins >2^53 literal spelling; AC3 layers raw config, cmd mapping, and effective values into separate observable oracles.\n\n### Review Limit\nSource-level feasibility only; no builds/tests executed. Provider tolerance at max budget remains an untested, non-blocking unknown (R6/AC11).\n\n### Recommendation\nREQUEST CHANGES",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery-enrichment-r4-spec-r4.md",
+   "sha256": "34dd3c284e07d6fa45e939244776103e3686e711849585a92cdda3ba03f78d90"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery14/review-scope-r4.json",
+   "sha256": "8a7ed19a1522e5e103e06e7404d113d75324a5fd45264ac65dbb36531fdd5068"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewDiscovery14R4",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "discovery-enrichment-r4",
+   "targetRevision": "r4",
+   "taskSha256": "b637b7e27477e064982ff54c6ad1b98d9b5e20ce1adac112e0f3ea9b21eadd61",
+   "instructionsSha256": "879d96ac963075e3bcc550942e279b4ca5d3d89d20d33cbcf2d7245e37922398",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticDiscovery14R4",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "discovery-enrichment-r4",
+   "targetRevision": "r4",
+   "taskSha256": "dd30c29a4bb812212cdc158320894ef7fe2f31e330f80a7055ecad944635b2af",
+   "instructionsSha256": "75a23de87b41a8ed98fadfac6d9d70a3a8bc6e57383c73172bd82bed5c128bd9",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/embedding_env_durable_test.go",
+     "cmd/mcp-bridge/serve.go",
+     "cmd/mcp-bridge/serve_oauth_test.go",
+     "cmd/mcp-bridge/wiring.go",
+     "internal/config/bounds.go",
+     "internal/config/bounds_edge_test.go",
+     "internal/config/command.go",
+     "internal/config/config.go",
+     "internal/config/config_test.go",
+     "internal/core/core.go",
+     "internal/search/bm25.go",
+     "internal/search/edge_test.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/durable_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/reload.go",
+     "internal/service/tool_metadata_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "4c2346ca-a72a-423b-b838-94cabca56a9f"
+}

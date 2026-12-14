@@ -1,0 +1,29 @@
+{
+ "candidateId": "discovery-enrichment-r6",
+ "revision": "r6",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "CR-R6-01",
+   "class": "statement-contradiction",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "spec:204 (evidence :49,:50,:106); internal/service/embedding.go:60-71",
+   "summary": "T3-only rollback overstates re-embedding: row/snapshot sites revert to interim 4096 while T2 embedder hashes at configured budget; at non-default budget hashes diverge, mergeVectors refuses whole pass, vectors stay absent (safe but 're-embeds at v2' false).",
+   "fix": "State T3-only rollback at non-default budget leaves search keyword-only with visible degraded reasons (AC11 shape) until key unset/restored to 4096."
+  },
+  {
+   "id": "CR-R6-02",
+   "class": "statement-contradiction",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "spec:50; internal/config/config_test.go:1; internal/config/bounds_edge_test.go:1",
+   "summary": "T2 test-file alternative config_test.go (package config_test) cannot host unexported readOptionalSetting subcases; only bounds_edge_test.go (package config) supports full oracle.",
+   "fix": "Pin TestIndexedTextMaxCharsConfig to bounds_edge_test.go, or split exported Parse->Command subcase out."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/discovery14/review-cr6-packet.json",
+ "dispatchName": "ReviewDiscovery14R6",
+ "recordedAt": "2026-12-14T22:20:00Z"
+}

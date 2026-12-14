@@ -1,0 +1,2 @@
+Owner authorization (2026-12-14 chat, verbatim): "start with #14 then pr://19"
+Scope: implement GH #14 discovery-enrichment ticket 01 (indexed-text-v2), then GH #19 (prompt cross-indexing; blocked-by #16 noted). Includes planner repair of spec r1 per CR-R1-01..07 and adoption of repaired revision.

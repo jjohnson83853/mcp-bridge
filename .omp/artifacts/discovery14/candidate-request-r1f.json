@@ -1,0 +1,80 @@
+{
+ "candidateId": "discovery-enrichment-r1f",
+ "revision": "r1",
+ "feature": "discovery-enrichment",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": ".omp/artifacts/discovery14/refiner-assessment.md",
+   "sha256": "54aab54bf4d04eadd2db66be56462ddb7a63683ec03754a351cd68ca8e1008f4"
+  },
+  {
+   "path": ".omp/artifacts/discovery14/spec-r1.md",
+   "sha256": "8dfd77d6436399e722da4214c188eb40e30555eccedee45d188244f7150f7f32"
+  },
+  {
+   "path": ".omp/artifacts/discovery14/tickets/01-indexed-text-v2.md",
+   "sha256": "6af9cd0a8be3dbb40990e3987b499845a70ea16c829a995d6c6f8cf7e5c7ba29"
+  },
+  {
+   "path": "cmd/mcp-bridge/serve.go",
+   "sha256": "c5780d43c128b8457d9bce86ebe440023b59ba1c398a94c5ad20983f656eff32"
+  },
+  {
+   "path": "cmd/mcp-bridge/wiring.go",
+   "sha256": "6da24fc0366ec317779a30976da4130f7702c1c5e9d8ac6a71b873472f1de7df"
+  },
+  {
+   "path": "internal/config/bounds.go",
+   "sha256": "ca5b65a32acdc583f064202da03bb050a59289f0672a0615ebaea564be0d4e13"
+  },
+  {
+   "path": "internal/config/command.go",
+   "sha256": "c4cc5a737fc41d21a6538e9dcc417de3d3d3dd96896c29f90c9bf3eb0f1372a3"
+  },
+  {
+   "path": "internal/config/config.go",
+   "sha256": "885de7184118d26143f3f1748448118e75dfb82a6b2dd506def6ba629d486a3a"
+  },
+  {
+   "path": "internal/search/bm25.go",
+   "sha256": "d95179d79b6ef2e9ae1a9ba3fb6d8a35f0735b6f7ad06d9b173efd457f94df70"
+  },
+  {
+   "path": "internal/search/search.go",
+   "sha256": "1b23fbc7fa58f074cf82c18d30997d6d2fb2b86d0818678ae924ca6c9dd4e285"
+  },
+  {
+   "path": "internal/service/embedding.go",
+   "sha256": "7e28d052d1ba2d728bab440840f0e4058e721e0d149bb9fed7699fd04f86f419"
+  },
+  {
+   "path": "internal/service/index.go",
+   "sha256": "7c42243644c7b982070c3d33cb5f32572d91f80c8b35936ea4ee94313d91e3da"
+  },
+  {
+   "path": "internal/service/reload.go",
+   "sha256": "17fa397612ada46582e5c0598ba4ae398f353c0496748076e054d78fb852acc3"
+  },
+  {
+   "path": "internal/service/tools.go",
+   "sha256": "e68ed819cc3c0ffbd22b7ca05878f9c65b9ac4280f60b57af69818975cfe7eb6"
+  }
+ ],
+ "reviewers": [
+  {
+   "name": "ReviewDiscovery14R1",
+   "taskId": "CR1",
+   "reviewerId": "code-reviewer",
+   "payloadPath": ".omp/artifacts/discovery14/cr-payload.json"
+  },
+  {
+   "name": "CriticDiscovery14R1",
+   "taskId": "CT1",
+   "reviewerId": "critic",
+   "payloadPath": ".omp/artifacts/discovery14/ct-payload.json"
+  }
+ ]
+}

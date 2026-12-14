@@ -1,0 +1,38 @@
+{
+ "candidateId": "discovery-enrichment-r5",
+ "revision": "r5",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "CR-R5-01",
+   "class": "statement-contradiction",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "spec release T3 bullet (spec:204)",
+   "summary": "T3 rollback text says next refresh recomputes v1 hashes; reverting T3 lands on T2 which stamps v2; only pre-change v1 binary recomputes v1.",
+   "fix": "Fix wording: recomputes v2 hashes and re-embeds at v2; only rollback to pre-change v1 binary recomputes v1 hashes."
+  },
+  {
+   "id": "CR-R5-OQ1",
+   "class": "r-ac-coverage-gap",
+   "severity": "MEDIUM",
+   "confidence": "MEDIUM",
+   "anchor": "spec AC7 (spec:108)",
+   "summary": "AC7 100k-value enum likely exceeds MaxIndexedSchemaBytes cap, exercising only cap short-circuit; in-cap enum truncation untested.",
+   "fix": "Add ~20k short-value enum under-cap case to TestFormatIndexedTextPathologicalSchemasBounded."
+  },
+  {
+   "id": "CR-R5-OQ2",
+   "class": "statement-contradiction",
+   "severity": "LOW",
+   "confidence": "MEDIUM",
+   "anchor": "spec release (spec:199)",
+   "summary": "'key may be added any time' overstates T2-only binary (interim 4096 rows vs configured embedder, mergeVectors refuses until T3).",
+   "fix": "Scope 'any time' to T3-complete binary."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/discovery14/review-cr5-packet.json",
+ "dispatchName": "ReviewDiscovery14R5",
+ "recordedAt": "2026-12-14T21:50:00Z"
+}

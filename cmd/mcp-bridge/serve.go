@@ -17,6 +17,7 @@ import (
 	"github.com/jjohnson83853/mcp-bridge/internal/auth"
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/observe"
+	"github.com/jjohnson83853/mcp-bridge/internal/search"
 	"github.com/jjohnson83853/mcp-bridge/internal/service"
 	"github.com/jjohnson83853/mcp-bridge/internal/storage"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -31,6 +32,43 @@ const (
 
 var testServeNow func() time.Time
 var serveListenerFn = serveListener
+
+// serveReloadDepsInput carries the collaborators of the one production
+// ReloadDeps construction in serve, plus the settings whose raw
+// indexed-text budget the durable rows render at.
+type serveReloadDepsInput struct {
+	registry       *upstreamRegistry
+	persist        func(snapshot *storage.Snapshot) error
+	loadPrompts    func() (*storage.PromptSnapshot, error)
+	persistPrompts func(snapshot *storage.PromptSnapshot) error
+	embed          func(documents []search.Document) ([]storage.Embedding, error)
+	modelDigest    string
+	systemScope    string
+	logger         *observe.Logger
+	settings       config.Command
+}
+
+// newServeReloadDeps is the sole production service.ReloadDeps construction
+// in serve.go. The indexed-text budget passes through raw from settings:
+// absent (0) keeps the formatter's effective default, a configured value
+// renders rows, snapshot, and embedder at that budget.
+func newServeReloadDeps(input serveReloadDepsInput) service.ReloadDeps {
+	return service.ReloadDeps{
+		Discover:            input.registry.discover,
+		DiscoverPrompts:     input.registry.discoverPrompts,
+		NewClient:           input.registry.newClient,
+		Persist:             input.persist,
+		LoadPrompts:         input.loadPrompts,
+		PersistPrompts:      input.persistPrompts,
+		Embed:               input.embed,
+		Close:               input.registry.close,
+		Now:                 time.Now,
+		ModelIdentityDigest: input.modelDigest,
+		IndexedTextMaxChars: input.settings.Search.IndexedTextMaxChars,
+		SystemScope:         input.systemScope,
+		Logger:              input.logger,
+	}
+}
 
 func sessionAdmissionEnabled(value string) bool {
 	return strings.EqualFold(value, "true") || value == "1"
@@ -297,20 +335,17 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 				checks.rejected(err)
 				published(nil)
 			},
-			ReloadDeps: service.ReloadDeps{
-				Discover:            registry.discover,
-				DiscoverPrompts:     registry.discoverPrompts,
-				NewClient:           registry.newClient,
-				Persist:             persist,
-				LoadPrompts:         promptLoader(store),
-				PersistPrompts:      persistPrompts,
-				Embed:               embedder(provider, model, settings.Embedding),
-				Close:               registry.close,
-				Now:                 time.Now,
-				ModelIdentityDigest: model.Digest(),
-				SystemScope:         authCfg.SystemScope,
-				Logger:              logger,
-			}},
+			ReloadDeps: newServeReloadDeps(serveReloadDepsInput{
+				registry:       registry,
+				persist:        persist,
+				loadPrompts:    promptLoader(store),
+				persistPrompts: persistPrompts,
+				embed:          embedder(provider, model, settings.Embedding, settings.Search.IndexedTextMaxChars),
+				modelDigest:    model.Digest(),
+				systemScope:    authCfg.SystemScope,
+				logger:         logger,
+				settings:       settings,
+			})},
 		Interval:      settings.RefreshInterval,
 		Signals:       reloads,
 		Metrics:       func(serverID, status, reason string) { metrics.RecordRefresh(serverID, status, reason) },

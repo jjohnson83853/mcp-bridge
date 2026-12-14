@@ -1960,3 +1960,194 @@ func TestToolSurfaceCallToolUpstreamErrorAttribution(t *testing.T) {
 		t.Fatalf("failure structuredContent violates advertised schema: %v (%s)", err, encoded)
 	}
 }
+
+// AC10(b) service-layer half (GH #14 T3): the marshaled search_tools
+// description is the pre-change bounded projection literal, never the raw
+// upstream description and never carrying schema-only tokens; the tools/list
+// descriptor field set for the enriched tool is exactly the pre-change set.
+func TestSearchResultBoundedProjectionNotGrownV2(t *testing.T) {
+	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	defs := []core.ToolDefinition{
+		{RawName: "read", Description: "alpha beta gamma delta epsilon zeta eta theta",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"logqltoken":{"type":"string","enum":["enumonlytoken"],"description":"schema only words"}}}`)},
+		{RawName: "write", Description: "write one row", InputSchema: json.RawMessage(`{"type":"object"}`)},
+	}
+	h := newToolHarnessWithDefinitions(t, parseReloadConfig(t, toolSurfaceConfig), service.ToolSurfaceConfig{
+		Model: search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+	}, defs)
+
+	payload := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "logqltoken"}))
+	results, ok := payload["results"].([]any)
+	if !ok || len(results) == 0 {
+		t.Fatalf("search by schema-only token returned no results: %v", payload)
+	}
+	var found map[string]any
+	for _, item := range results {
+		entry, _ := item.(map[string]any)
+		if entry["tool_name"] == config.WireToolName("alpha", "read") {
+			found = entry
+		}
+	}
+	if found == nil {
+		t.Fatalf("search results = %v; want pinned read tool", results)
+	}
+	const wantDescription = "alpha beta gamma delta epsilon ze…"
+	if found["description"] != wantDescription {
+		t.Fatalf("marshaled description = %q; want bounded literal %q (raw upstream is %q)", found["description"], wantDescription, defs[0].Description)
+	}
+	marshaled, err := json.Marshal(found)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(marshaled), `"description":"alpha beta gamma delta epsilon ze…"`) {
+		t.Fatalf("marshaled result = %s; want bounded description literal", marshaled)
+	}
+	for _, token := range []string{"logqltoken", "enumonlytoken"} {
+		if strings.Contains(string(marshaled), token) {
+			t.Fatalf("marshaled result leaks schema-only token %q: %s", token, marshaled)
+		}
+	}
+
+	listed, err := h.session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("tools/list: %v", err)
+	}
+	for _, tool := range listed.Tools {
+		if tool.Name != config.WireToolName("alpha", "read") {
+			continue
+		}
+		raw, err := json.Marshal(tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fields map[string]any
+		if err := json.Unmarshal(raw, &fields); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"name", "description", "inputSchema"} {
+			if _, present := fields[want]; !present {
+				t.Fatalf("tools/list descriptor for enriched tool missing field %q: %s", want, raw)
+			}
+		}
+		if len(fields) != 3 {
+			t.Fatalf("tools/list descriptor fields = %v; want exactly the pre-change set {name,description,inputSchema}: %s", fields, raw)
+		}
+		return
+	}
+	t.Fatal("tools/list omitted the pinned enriched tool")
+}
+
+// AC11 (GH #14 T3): post-upgrade degradation over a directly injected
+// reconciled snapshot. Starting from v1 embeddings reconciled against the v2
+// model digest, the injected snapshot holds zero embeddings; with a failing
+// embedder on refresh and a non-nil provider, search answers keyword mode
+// with vectors_absent and still hits via BM25 over the v2 indexed text.
+func TestSearchDegradesVisiblyWhenVectorsInvalidAndEmbedFails(t *testing.T) {
+	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	enriched := core.ToolDefinition{RawName: "read", Description: "alpha read",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"logqltoken":{"type":"string","description":"schema only words"}}}`)}
+	base := publishedSnapshot(t)
+	durable := durableSnapshot(t, base,
+		durableServer{serverID: "alpha", def: enriched, fingerprint: strings.Repeat("a", 64), status: storage.StatusFresh, digest: durableStaleDigest},
+		durableServer{serverID: "beta", def: core.ToolDefinition{RawName: "write", Description: "beta write", InputSchema: json.RawMessage(`{"type":"object"}`)}, fingerprint: strings.Repeat("b", 64), status: storage.StatusFresh, digest: durableStaleDigest},
+	)
+	model := search.ModelIdentity{Provider: "fixture", Model: "embed-1", Dimensions: dimensions, FormatVersion: search.FormatVersion}
+	var configured []storage.ConfiguredServer
+	for _, binding := range durable.Bindings {
+		configured = append(configured, storage.ConfiguredServer{ServerID: binding.ServerID, EndpointFingerprint: binding.EndpointFingerprint})
+	}
+	reconciled, err := storage.Reconcile(durable, storage.ReconcileInput{
+		CreatedAt:               base.Envelope.CreatedAt,
+		ConfigPublicFingerprint: base.Envelope.ConfigPublicFingerprint,
+		CatalogRevision:         base.Envelope.CatalogRevision,
+		ModelIdentityDigest:     model.Digest(),
+		Servers:                 configured,
+	})
+	if err != nil {
+		t.Fatalf("Reconcile: %v", err)
+	}
+	if len(reconciled.Embeddings) != 0 {
+		t.Fatalf("fixture precondition: reconciled snapshot carries %d embeddings; want 0", len(reconciled.Embeddings))
+	}
+
+	h := newAdmittedToolHarness(t, parseReloadConfig(t, toolSurfaceConfig), service.ToolSurfaceConfig{
+		Search:   search.Config{MaxQueryLength: 128, TopKDefault: 3, TopKMax: 4},
+		Provider: durableProvider{},
+		Model:    model,
+	}, reconciled, model.Digest())
+
+	if _, err := h.runtime.Reload(parseReloadConfig(t, toolSurfaceConfig), service.ReloadDeps{
+		Discover:            func(config.Server) ([]core.ToolDefinition, error) { return []core.ToolDefinition{enriched}, nil },
+		NewClient:           func(config.Server) (core.Upstream, error) { return h.upstream, nil },
+		Now:                 func() time.Time { return time.Date(2026, 10, 9, 0, 0, 0, 0, time.UTC) },
+		ModelIdentityDigest: model.Digest(),
+		Persist:             func(*storage.Snapshot) error { return nil },
+		Embed:               func([]search.Document) ([]storage.Embedding, error) { return nil, errors.New("provider unavailable") },
+	}); err != nil {
+		t.Fatalf("Reload with failing embedder: %v", err)
+	}
+
+	payload := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "logqltoken"}))
+	for _, key := range []string{"catalog_revision", "mode", "results", "servers", "degraded_reasons"} {
+		if _, present := payload[key]; !present {
+			t.Fatalf("search envelope missing key %q: %v", key, payload)
+		}
+	}
+	if payload["mode"] != "keyword" {
+		t.Fatalf("mode = %v; want keyword (%v)", payload["mode"], payload)
+	}
+	reasons := searchPayloadReasons(payload)
+	foundReason := false
+	for _, reason := range reasons {
+		if reason == "vectors_absent" {
+			foundReason = true
+		}
+	}
+	if !foundReason {
+		t.Fatalf("degraded_reasons = %v; want vectors_absent", reasons)
+	}
+	results, _ := payload["results"].([]any)
+	hit := false
+	for _, item := range results {
+		if entry, _ := item.(map[string]any); entry["tool_name"] == config.WireToolName("alpha", "read") {
+			hit = true
+		}
+	}
+	if !hit {
+		t.Fatalf("property-name-only query missed via BM25 v2 text: %v", payload)
+	}
+}
+
+// AC6 (GH #14 T3): tools/list bytes for a fixed multi-tool fixture including
+// an enriched-schema tool equal the pre-change golden exactly.
+func TestToolsListWireByteIdenticalV2(t *testing.T) {
+	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	defs := []core.ToolDefinition{
+		{RawName: "read", Description: "alpha read", InputSchema: json.RawMessage(`{"type":"object","properties":{"logqltoken":{"type":"string","description":"schema only words"}}}`)},
+		{RawName: "write", Description: "beta write", InputSchema: json.RawMessage(`{"type":"object"}`)},
+	}
+	h := newToolHarnessWithDefinitions(t, parseReloadConfig(t, toolSurfaceConfig), service.ToolSurfaceConfig{
+		Model: search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+	}, defs)
+	listed, err := h.session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("tools/list: %v", err)
+	}
+	var upstream []*mcp.Tool
+	for _, tool := range listed.Tools {
+		if strings.HasPrefix(tool.Name, "alpha__") {
+			upstream = append(upstream, tool)
+		}
+	}
+	raw, err := json.Marshal(upstream)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const golden = `[{"description":"alpha read","inputSchema":{"properties":{"logqltoken":{"description":"schema only words","type":"string"}},"type":"object"},"name":"alpha__read"}]`
+	if string(raw) != golden {
+		t.Fatalf("tools/list bytes changed:\n got %s\nwant %s", raw, golden)
+	}
+}

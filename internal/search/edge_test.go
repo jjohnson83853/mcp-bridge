@@ -113,7 +113,7 @@ func TestConfigValidationBranches(t *testing.T) {
 	}
 }
 func TestBM25AndFusionEmptyAndStableTies(t *testing.T) {
-	if got := newBM25Index(nil).rank([]string{"x"}, 1, 0.5); len(got) != 0 {
+	if got := newBM25Index(nil, DefaultIndexedTextMaxChars).rank([]string{"x"}, 1, 0.5); len(got) != 0 {
 		t.Fatalf("empty corpus rank=%v", got)
 	}
 	docs := []Document{{PublicName: "z"}, {PublicName: "a"}}

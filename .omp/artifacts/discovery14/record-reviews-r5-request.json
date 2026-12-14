@@ -1,0 +1,8 @@
+{
+ "codeReviewer": {
+  "packetPath": ".omp/artifacts/discovery14/review-cr5-packet.json"
+ },
+ "critic": {
+  "packetPath": ".omp/artifacts/discovery14/review-ct5-packet.json"
+ }
+}

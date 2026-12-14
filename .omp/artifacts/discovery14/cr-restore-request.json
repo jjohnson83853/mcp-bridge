@@ -1,0 +1,7 @@
+{
+ "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+ "candidateId": "discovery-enrichment-r1",
+ "revision": "r1",
+ "payloadPath": ".omp/artifacts/discovery14/cr-payload.json",
+ "expectedPayloadSha256": "286a0c96bbba8dd612346097050e73b5b4e69f9513c60281b4c6454d49050ce2"
+}
