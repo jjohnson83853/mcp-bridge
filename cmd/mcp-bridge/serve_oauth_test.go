@@ -870,6 +870,60 @@ func TestServeOAuthSessionBoundAdmissionLifecycle(t *testing.T) {
 	invalidToken.Body.Close()
 }
 
+// With session admission disabled, a tokenless request carrying a
+// previously Bearer-initialized session is not admitted: 401.
+func TestServeOAuthSessionAdmissionDisabledTokenlessRejected(t *testing.T) {
+	t.Setenv("MCP_RESOURCE_URL", oauthResource)
+	t.Setenv("MCP_SESSION_ADMISSION_ENABLED", "false")
+	harness := startOAuthHarness(t)
+	harness.awaitReady(t)
+
+	post := func(token, sessionID, body string) *http.Response {
+		request, err := http.NewRequest(http.MethodPost, harness.httpURL+"/mcp", bytes.NewBufferString(body))
+		if err != nil {
+			t.Fatalf("create MCP request: %v", err)
+		}
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Accept", "application/json, text/event-stream")
+		if token != "" {
+			request.Header.Set("Authorization", "Bearer "+token)
+		}
+		if sessionID != "" {
+			request.Header.Set("Mcp-Session-Id", sessionID)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatalf("send MCP request: %v", err)
+		}
+		return response
+	}
+
+	token := harness.oauthToken(t, time.Now(), nil)
+	initialized := post(token, "", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"disabled-gate","version":"1"}}}`)
+	if initialized.StatusCode != http.StatusOK {
+		payload, _ := readAll(initialized)
+		initialized.Body.Close()
+		t.Fatalf("initialize with admission disabled: status = %d; want 200 (body=%s)", initialized.StatusCode, payload)
+	}
+	sessionID := initialized.Header.Get("Mcp-Session-Id")
+	initialized.Body.Close()
+	if sessionID == "" {
+		t.Fatal("initialize omitted Mcp-Session-Id")
+	}
+
+	tokenless := post("", sessionID, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
+	if tokenless.StatusCode != http.StatusUnauthorized {
+		payload, _ := readAll(tokenless)
+		tokenless.Body.Close()
+		t.Fatalf("tokenless tools/list with admission disabled: status = %d; want 401 (body=%s)", tokenless.StatusCode, payload)
+	}
+	if got := tokenless.Header.Get("WWW-Authenticate"); !strings.HasPrefix(got, `Bearer realm="mcp"`) || !strings.Contains(got, "resource_metadata=") {
+		tokenless.Body.Close()
+		t.Fatalf("tokenless tools/list challenge = %q; want Bearer realm=\"mcp\" with resource_metadata", got)
+	}
+	tokenless.Body.Close()
+}
+
 func TestServeOAuthActionDiscoveryEndToEnd(t *testing.T) {
 	const (
 		resourceURL    = "https://mcp.bullprog.com/mcp"

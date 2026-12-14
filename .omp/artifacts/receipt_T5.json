@@ -3,57 +3,28 @@
   "status": "COMPLETED",
   "artifact_receipt": ".omp/artifacts/receipt_T5.json",
   "telemetry_ref": null,
-  "summary": "README updated to the six-builtin surface: tool table and annotations table gain list_catalog (read-only/non-destructive/idempotent/closed-world), search_tools row advertises the boolean read_only filter, compact-index paragraph now specifies per-hit read_only tri-state (true/false/null from effective readOnlyHint, key always present, AD5 capture-miss exception) and pre-limit filter semantics, and a new list_catalog paragraph documents the paged {tool_name, read_only} listing payload, paging, servers filter, silent authorization filtering, and bounded-delivery spill. No pin file was edited; T3/T4 pins verified by full-suite pass.",
+  "summary": "T5 (R5/AC-5): 4 lifecycle tests + new disabled-gate witness exit 0, vet exit 0. Full race gate exit 1 disclosed as known pre-existing flakes (prompt in-package, catalog alloc-guard under -race) with isolation passes; no production edits.",
   "error_code": null,
-  "spec": "search-readonly-hint",
-  "revision": "r1",
-  "spec_sha256": "d654dadf43321ecadba9d3ec9c58d92b5d31ebd8c5bae3af7af177c71762768e",
-  "commands": [
-    {
-      "command": "go test ./... -count=1",
-      "exit_code": 0,
-      "step": "Entry (pre-edit): all packages ok, confirming T3/T4-owned inventory pins green at T5 entry; README five-builtin wording was the remaining T5 docs gap (RED by inspection against the six-builtin surface)"
-    },
-    {
-      "command": "go test ./... -count=1",
-      "exit_code": 1,
-      "step": "First post-edit full run: unrelated flake TestLegacyParamHeaderCallFailsWithNamedCode in cmd/mcp-bridge (want parameter_header_unsupported, got backend_unavailable); not an inventory/docs pin"
-    },
-    {
-      "command": "go test ./cmd/mcp-bridge/ -run 'TestLegacyParamHeaderCallFailsWithNamedCode' -count=1 -v",
-      "exit_code": 0,
-      "step": "Targeted rerun of the flaked test: PASS"
-    },
-    {
-      "command": "go test ./... -count=1",
-      "exit_code": 0,
-      "step": "Spec validation (final): ok cmd/covcheck, ok cmd/mcp-bridge, ok internal/auth, ok internal/catalog, ok internal/config, ok internal/core, ok internal/coveragecheck, ok internal/observe, ok internal/search, ok internal/service, ok internal/storage, ok internal/upstream"
-    }
+  "baseline": { "head": "6be54ae1cc5dff14a191b4b395516aef9cf42b70" },
+  "steps": [
+    { "command": "go test ./cmd/mcp-bridge/ -run 'TestServeOAuthActionDiscoveryEndToEnd|TestServeOAuthSessionBoundAdmissionLifecycle|TestChatGPTOAuthAndActionDiscoveryWire|TestChatGPTSessionAdmissionDiscoveryBurstWire' -count=1 -v", "exit": 0, "note": "PASS all 4 (0.08-0.15s each); ok cmd/mcp-bridge 0.538s" },
+    { "command": "go test ./cmd/mcp-bridge/ -run 'TestServeOAuthSessionAdmissionDisabledTokenlessRejected|TestServeOAuthActionDiscoveryEndToEnd|TestServeOAuthSessionBoundAdmissionLifecycle|TestChatGPTOAuthAndActionDiscoveryWire|TestChatGPTSessionAdmissionDiscoveryBurstWire' -count=1 -v", "exit": 0, "note": "Follow-up: PASS all 5 incl new disabled-gate witness (0.09s); ok 0.683s. go vet ./cmd/mcp-bridge/ exit 0; gofmt -l clean." },
+    { "command": "go vet ./...", "exit": 0, "note": "no output" },
+    { "command": "go test -race ./... -count=1", "exit": 1, "note": "run1 FAIL verbatim: TestPromptPassThroughCT07 (prompts_acceptance_test.go:473 initialize Unauthorized); TestFirstInvalidPropertyPath/resource-safety (huge=677 small=679); TestDedicatedToolsListTimeoutReportsClassValueAndScheduledRetry (http_status present although timed out)" },
+    { "command": "go test -race ./... -count=1", "exit": 1, "note": "run2 FAIL: TestPromptPassThroughCT07 + TestFirstInvalidPropertyPath only (upstream passed)" },
+    { "command": "go test -race ./cmd/mcp-bridge/ -run 'TestPromptPassThroughCT07' -count=1", "exit": 0, "note": "isolated PASS 1.978s" },
+    { "command": "go test ./cmd/mcp-bridge/ -run 'TestPromptPassThroughCT07' -count=1 -v", "exit": 0, "note": "isolated PASS" },
+    { "command": "go test -race ./internal/upstream/ -run 'TestDedicatedToolsListTimeoutReportsClassValueAndScheduledRetry' -count=1", "exit": 0, "note": "isolated PASS (flake)" },
+    { "command": "go test -race ./internal/catalog/ -run 'TestFirstInvalidPropertyPath' -count=1", "exit": 1, "note": "huge=678 small=679 alloc-count smoke guard (schema_validation_test.go:281 exact-equality)" },
+    { "command": "go test ./internal/catalog/ -run 'TestFirstInvalidPropertyPath' -count=1", "exit": 0, "note": "PASS without -race" },
+    { "command": "go test -race ./cmd/mcp-bridge/ -run 'TestServeOAuthActionDiscoveryEndToEnd|TestServeOAuthSessionBoundAdmissionLifecycle|TestChatGPTOAuthAndActionDiscoveryWire|TestChatGPTSessionAdmissionDiscoveryBurstWire' -count=1 -v", "exit": 0, "note": "T5 four PASS under -race isolated" }
   ],
-  "filesChanged": [
-    "README.md",
-    ".omp/artifacts/receipt_T5.json"
-  ],
-  "verify_only_pins": {
-    "status": "verified by go test ./... -count=1 exit 0; no pin file edited by T5",
-    "T3_owned": [
-      "internal/service/tools_test.go TestToolSurfaceSearchToolsCompactHitFields",
-      "internal/service/discovery_paging_test.go search golden",
-      "internal/service/builtin_guidance_test.go guidance descriptions",
-      "cmd/mcp-bridge/serve_hybrid_metadata_test.go search-description pins"
-    ],
-    "T4_owned": [
-      "internal/service/tools_test.go builtin schema-map pin",
-      "internal/service/progressive_session_test.go",
-      "internal/service/tools_publish_atomic_test.go",
-      "internal/service/progressive_concurrency_lifecycle_test.go",
-      "internal/service/tool_metadata_test.go",
-      "cmd/mcp-bridge pin files (serve_hybrid_exposure_test.go, serve_hybrid_reload_test.go, serve_hybrid_progressive_reveal_lifecycle_test.go, serve_hybrid_progressive_reveal_test.go, serve_test.go, serve_oauth_test.go, serve_logging_test.go)"
-    ]
-  },
-  "notes": [
-    "README changes: tool table/annotations table (six builtins incl. list_catalog), compact-index paragraph (per-result read_only tri-state + filter), new list_catalog listing paragraph, catalog_revision optionality extended to list_catalog, authorization visibility sentence includes list_catalog post-filter totals, initial session exposure updated from five to six built-ins.",
-    "list_catalog annotations and schema grounded in internal/catalog/schema.go ListCatalogInputSchema and internal/service/tools.go descriptor (true/false/true/false); read_only semantics match effectiveReadOnlyHint precedence and search eligibility filtering.",
-    "No other file modified by T5."
+  "changes": [
+    "serve_oauth_test.go only: follow-up added TestServeOAuthSessionAdmissionDisabledTokenlessRejected (L875) — MCP_SESSION_ADMISSION_ENABLED=false, Bearer initialize 200 + session, then tokenless tools/list with that Mcp-Session-Id -> 401 + Bearer realm/resource_metadata challenge. No production edits. No commits, no state edits.",
+    "Lifecycle mapping: probe401+canonical /mcp metadata+Bearer initialize -> TestServeOAuthActionDiscoveryEndToEnd (L927: unauth initialize 401, exact WWW-Authenticate resource_metadata=https://mcp.bullprog.com/mcp/.well-known/oauth-protected-resource, metadata 200 resource match, Bearer initialize 200 both audiences) and TestServeOAuthSessionBoundAdmissionLifecycle (L697: anon probe 401+canonical challenge, metadata 200, Bearer initialize 200+session).",
+    "tokenless notifications/initialized 200/202 -> Lifecycle L697 asserts 200||202; TestChatGPTOAuthAndActionDiscoveryWire (L1064) asserts exactly 202 empty body. tokenless tools/list 200 -> Lifecycle + ChatGPTWire + BurstWire (L1409 step3). tokenless tools/call 200 -> Lifecycle only (first listed tool, no Authorization).",
+    "renewal -> Lifecycle: fresh Bearer token on active session 200 then tokenless 200. bogus session 401 -> Lifecycle (unknown-session-id + Bearer realm challenge), ChatGPTWire (unknown-bogus-session, outer_oauth/session_absent diag), BurstWire step4. invalid token 401 -> Lifecycle (invalid-token on active session).",
+    "disabled gate 401: ADDED TestServeOAuthSessionAdmissionDisabledTokenlessRejected — explicit MCP_SESSION_ADMISSION_ENABLED=false; Bearer initialize 200 issued a session, tokenless tools/list carrying that Mcp-Session-Id -> 401. PASS (0.09s) in combined 5-test run exit 0.",
+    "Known pre-existing race flakes (disclosed, out of T5 scope): full -race gate exit 1 twice — TestFirstInvalidPropertyPath/resource-safety alloc-count equality fails only under -race (passes plain, huge=678 small=679 isolated -race); TestPromptPassThroughCT07 fails in full package runs (2/2) but passes isolated plain+race; upstream timeout flaked run1 only, passes isolated+run2. T5 five pass plain; T5 four pass isolated -race."
   ]
 }

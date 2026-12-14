@@ -394,3 +394,34 @@ func TestClientTokenHashesExposeFingerprintsNotTokenValues(t *testing.T) {
 		t.Fatalf("client hashes=%v", hashes)
 	}
 }
+
+func TestSessionAdmissionEnabledAccessor(t *testing.T) {
+	t.Setenv("TEST_UPSTREAM_SECRET", "upstream")
+	t.Setenv("TEST_CLIENT_SECRET", "client-private-value")
+	cases := []struct {
+		name  string
+		value string
+		want  bool
+	}{
+		{name: "true", value: "true", want: true},
+		{name: "false", value: "false", want: false},
+		{name: "absent", value: "", want: false},
+		{name: "non-bool", value: `"true"`, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			input := valid
+			if tc.value != "" {
+				input = strings.Replace(input, "client_auth:\n",
+					"client_auth:\n  session_admission_enabled: "+tc.value+"\n", 1)
+			}
+			cfg, err := config.Parse([]byte(input), ".")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := cfg.SessionAdmissionEnabled(); got != tc.want {
+				t.Errorf("SessionAdmissionEnabled() = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}

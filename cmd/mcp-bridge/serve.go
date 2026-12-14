@@ -272,7 +272,7 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 		auth.WithStaticFallback(true),
 		auth.WithNow(diagnosticNowFromContext(ctx)),
 	}
-	if sessionAdmissionEnabled(os.Getenv("MCP_SESSION_ADMISSION_ENABLED")) {
+	if authCfg.SessionAdmissionEnabled || candidate.SessionAdmissionEnabled() {
 		authOptions = append(authOptions, auth.WithSessionAdmission(inbound.SessionAdmission))
 	}
 	authMiddleware := auth.NewAuthMiddleware(authCfg, jwksCache, authOptions...)

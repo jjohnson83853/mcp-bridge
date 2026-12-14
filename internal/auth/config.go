@@ -2,16 +2,20 @@
 // MCP bridge's Pocket ID based authentication flow.
 package auth
 
-import "os"
+import (
+	"os"
+	"strings"
+)
 
 // Config holds the authentication settings resolved from the environment.
 type Config struct {
-	PocketIDIssuer      string
-	PocketIDJWKSURL     string
-	MCPResourceURL      string
-	MCPRequiredScope    string
-	SystemScope         string
-	PocketIDGroupsClaim string
+	PocketIDIssuer          string
+	PocketIDJWKSURL         string
+	MCPResourceURL          string
+	MCPRequiredScope        string
+	SystemScope             string
+	PocketIDGroupsClaim     string
+	SessionAdmissionEnabled bool
 }
 
 // Default values applied when the corresponding environment variables are unset.
@@ -28,13 +32,25 @@ const (
 // to the package defaults for any variable that is unset or empty.
 func NewConfigFromEnv() Config {
 	return Config{
-		PocketIDIssuer:      envOr("POCKET_ID_ISSUER", DefaultPocketIDIssuer),
-		PocketIDJWKSURL:     envOr("POCKET_ID_JWKS_URL", DefaultPocketIDJWKSURL),
-		MCPResourceURL:      envOr("MCP_RESOURCE_URL", DefaultMCPResourceURL),
-		MCPRequiredScope:    envOr("MCP_REQUIRED_SCOPE", DefaultMCPRequiredScope),
-		SystemScope:         envOr("MCP_SYSTEM_SCOPE", DefaultSystemScope),
-		PocketIDGroupsClaim: envOr("POCKET_ID_GROUPS_CLAIM", DefaultPocketIDGroupsClaim),
+		PocketIDIssuer:          envOr("POCKET_ID_ISSUER", DefaultPocketIDIssuer),
+		PocketIDJWKSURL:         envOr("POCKET_ID_JWKS_URL", DefaultPocketIDJWKSURL),
+		MCPResourceURL:          envOr("MCP_RESOURCE_URL", DefaultMCPResourceURL),
+		MCPRequiredScope:        envOr("MCP_REQUIRED_SCOPE", DefaultMCPRequiredScope),
+		SystemScope:             envOr("MCP_SYSTEM_SCOPE", DefaultSystemScope),
+		PocketIDGroupsClaim:     envOr("POCKET_ID_GROUPS_CLAIM", DefaultPocketIDGroupsClaim),
+		SessionAdmissionEnabled: envBool("MCP_SESSION_ADMISSION_ENABLED"),
 	}
+}
+
+// envBool returns true when the named environment variable is set to
+// "true" (case-insensitive) or "1"; it returns false otherwise, including
+// when the variable is unset.
+func envBool(name string) bool {
+	value, ok := lookupEnv(name)
+	if !ok {
+		return false
+	}
+	return strings.EqualFold(value, "true") || value == "1"
 }
 
 // envOr returns the value of the named environment variable, or the fallback

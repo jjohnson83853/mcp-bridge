@@ -3,67 +3,37 @@
   "status": "COMPLETED",
   "artifact_receipt": ".omp/artifacts/receipt_T3.json",
   "telemetry_ref": null,
-  "summary": "Service search reveal: effectiveReadOnlyHint (pin view > configured derivation > source, derive-error source fallback, absent/null -> nil) populates snapshot Document.ReadOnly; searchPayloadForCaller emits read_only on every hit (typed nil marshals present null); search guidance gains the read_only clause after the describe_tool sentence and before the pinned clause in both branches. Pins updated: compact-hit fields, paging golden, builtin/hybrid guidance descriptions, byte-budget fixture names (34->16 x's, 50->32 chars) to keep the <=2048 serialized budget with the new field, plus config null/non-boolean hint rejection tests. Spec validation passes.",
+  "summary": "T3 VERIFY-ONLY (AC-3, spec 2.3/2.4): credential precedence + dynamic renewal confirmed at HEAD; all three targeted selectors exit 0, witnesses pass, zero code edits.",
   "error_code": null,
-  "spec": "search-readonly-hint",
-  "revision": "r1",
-  "spec_sha256": "b66e23eb6c5fbd5e2d119c37900512681717e37a2a2c4a7f1d47c2ebd7ea7b59",
-  "commands": [
+  "baseline": {
+    "head": "6be54ae1cc5dff14a191b4b395516aef9cf42b70"
+  },
+  "steps": [
     {
-      "command": "go test ./internal/service/ -run 'TestToolSurfaceSearchToolsReadOnlyTriState|TestEffectiveReadOnlyHintPrecedence' -count=1",
-      "exit_code": 1,
-      "step": "RED (compile): undefined effectiveReadOnlyHint in new internal precedence test"
+      "command": "go test ./internal/auth/ -count=1",
+      "exit": 0,
+      "note": "ok github.com/jjohnson83853/mcp-bridge/internal/auth 3.388s"
     },
     {
-      "command": "go test ./internal/service/ -run 'TestToolSurfaceSearchToolsReadOnlyTriState|TestToolSurfaceSearchToolsReadOnlyPrecedence|TestEffectiveReadOnlyHintPrecedence|TestToolSurfaceSearchToolsCompactHitFields' -count=1 -v",
-      "exit_code": 1,
-      "step": "RED (behavioral, helper implemented but unwired): TestEffectiveReadOnlyHintPrecedence PASS; payload hits lack read_only key (want read_only key always present); compact-hit pin fails fields=description/score/tool_name"
+      "command": "go test ./internal/service/ -run 'Renew|Precedence|SessionAdmission|Bearer' -count=1 -v",
+      "exit": 0,
+      "note": "ok internal/service 0.194s. Matching T3 witnesses PASS: TestInboundSessionTokenRenewal/matching_identity_renews_token_binding, /conflicting_subject_rejected, /conflicting_issuer_rejected; TestInboundSessionAuthorizationCeilingAndRenewal; TestInboundHandler_SessionAdmission_DeadlineBoundary/{nonexistent,nil_claims,before_deadline,at_deadline,after_deadline}; TestInboundSessionAdmissionDiscoveryBurst; TestInboundRehydratedSessionRemainsBearerBound. (Regex also matched unrelated Precedence tests: TestEffectiveReadOnlyHintPrecedence, TestRetrieveValidationPrecedence, TestMetadataExactToolPrecedence, TestToolSurfaceSearchToolsReadOnlyPrecedence.)"
     },
     {
-      "command": "go test ./internal/config/ -run 'TestToolMetadataAnnotationHintBooleanOnly|TestValidateMetadataMemberAnnotations' -count=1 -v",
-      "exit_code": 0,
-      "step": "Config gate cases pass pre-implementation: existing !!bool YAML gate already rejects null/string/number hints and programmatic nil; tests pin that behavior (core.Validate not asserted)"
+      "command": "go test ./cmd/mcp-bridge/ -run 'TestServeOAuthSessionBoundAdmissionLifecycle|TestChatGPTSessionAdmissionDiscoveryBurstWire' -count=1 -v",
+      "exit": 0,
+      "note": "--- PASS: TestServeOAuthSessionBoundAdmissionLifecycle (0.14s); --- PASS: TestChatGPTSessionAdmissionDiscoveryBurstWire (0.24s); ok cmd/mcp-bridge 0.388s"
     },
     {
-      "command": "go test ./internal/service/ -run 'TestToolSurfaceSearchToolsReadOnlyTriState|TestToolSurfaceSearchToolsReadOnlyPrecedence|TestEffectiveReadOnlyHintPrecedence|TestToolSurfaceSearchToolsCompactHitFields|TestBuiltinGuidance|TestPagingAllSurfaces' -count=1 -v",
-      "exit_code": 0,
-      "step": "GREEN targeted: tri-state true/false/null/null payload, precedence (server-default, exact-tool, pinned), paging golden with read_only null, guidance pins"
-    },
-    {
-      "command": "go test ./internal/service/ ./internal/config/ ./cmd/mcp-bridge/ -count=1",
-      "exit_code": 0,
-      "step": "Spec validation command; ok service, ok config, ok cmd/mcp-bridge (one earlier full run flaked TestChatGPTOAuthAndActionDiscoveryWire 401 under load; passed solo and on rerun)"
-    },
-    {
-      "command": "go vet ./internal/service/ ./internal/config/ ./cmd/mcp-bridge/",
-      "exit_code": 0,
-      "step": "vet"
-    },
-    {
-      "command": "gofmt -l internal/service/tools.go internal/service/tool_metadata.go internal/service/tools_test.go internal/service/builtin_guidance_test.go internal/service/discovery_paging_test.go internal/config/tool_metadata_test.go cmd/mcp-bridge/serve_hybrid_metadata_test.go",
-      "exit_code": 0,
-      "step": "format check (no files listed)"
+      "command": "go test ./internal/auth/ -count=1 -v",
+      "exit": 0,
+      "note": "Supplementary witness listing (exit 0, ok 3.400s): TestCredentialPrecedenceOverSessionAdmission/{malformed_credentials,expired_credentials,insufficient_scope,empty_explicit_authorization} PASS; TestMiddlewareWrongAudience PASS; TestMiddlewareWrongIssuer PASS; TestMiddlewareExpiredToken PASS; TestFreshOrdinaryLackingRequired403 PASS."
     }
   ],
-  "red_evidence": {
-    "compile": "undefined: effectiveReadOnlyHint (builtin_guidance_test.go:312,317)",
-    "behavioral": "search hit = map[description:pinned zzrotrue tool score:... tool_name:alpha__read]; want read_only key always present; compact hit fields lacked read_only"
-  },
-  "green_evidence": "ok internal/service; ok internal/config; ok cmd/mcp-bridge (exit 0). Payload tri-state true/false/null/null with key present; precedence server-default true over source false, exact-tool false over source true/default, pin view wins with no per-key fall-through, pinned-no-view falls through to source true/false, derive-error (unknownHint patch -> Validate failure) falls back to source.",
-  "filesChanged": [
-    "internal/service/tools.go",
-    "internal/service/tool_metadata.go",
-    "internal/service/tools_test.go",
-    "internal/service/builtin_guidance_test.go",
-    "internal/service/discovery_paging_test.go",
-    "internal/config/tool_metadata_test.go",
-    "cmd/mcp-bridge/serve_hybrid_metadata_test.go",
-    ".omp/artifacts/receipt_T3.json"
-  ],
-  "unchanged_effect_path": "internal/service/discovery_paging_test.go describe golden unchanged apart from search hits gaining read_only null; name_grammar_test.go not edited (clause placed before pinned clause, split intact, full service suite passes).",
-  "notes": [
-    "Guidance clause: 'Every search result carries read_only (true, false, or null when unknown); pass read_only to filter by it.' inserted immediately after the describe_tool full-schemas sentence in both renderBuiltinDescriptors branches.",
-    "Byte-budget fixture retuned (names 50->32 chars) because read_only appears in both text and structured content (~36 bytes/hit); the <=2048 serialized invariant and description-at-max intent are preserved.",
-    "Precedence/direct helper cases that YAML config cannot reach (pin view without hint, pinned-no-view with derivation present, derive-error) are pinned by TestEffectiveReadOnlyHintPrecedence in internal/service/builtin_guidance_test.go (internal package seam); payload-level cases run through the external harness in tools_test.go."
+  "changes": [
+    "none — VERIFY-ONLY: zero code edits; no witness test failed, so no RED/fix within the T3 write set was triggered. No commits, no state edits.",
+    "(a) Invalid/expired/malformed bearer WITH valid session ->401, insufficient scope ->403: TestCredentialPrecedenceOverSessionAdmission (middleware_test.go:95) — validSessionClaims admitted by stub, yet malformed_credentials want 401, expired_credentials want 401, empty_explicit_authorization want 401, insufficient_scope want 403 (StatusForbidden); asserts downstream not called and sessionAdmissionCalls==0 (explicit Authorization never falls back to session admission). Corroborated by TestMiddlewareSessionAdmissionRejectsInsufficientScope and TestFreshOrdinaryLackingRequired403.",
+    "(b) Matching fresh bearer renews bound fingerprint + authDeadline=now+8h without teardown: TestInboundSessionTokenRenewal/matching_identity_renews_token_binding ->202 on the same sessionID (bound.token replaced only when Subject+Issuer match, inbound.go binding gate; fingerprint basis in TestSessionBoundToTokenFingerprint); TestInboundSessionAuthorizationCeilingAndRenewal — tokenless at +8h1s after bind ->401, fresh token-two bearer ->202, tokenless again 1s before renewed deadline ->202 (applyAuthBinding sets authDeadline=now.Add(8*time.Hour), inbound.go:148/155).",
+    "(c) Identity mismatch (iss/sub/aud) ->401: TestInboundSessionTokenRenewal/conflicting_subject_rejected ->401 and /conflicting_issuer_rejected ->401 (inbound gate compares Subject+Issuer vs bound.claims); audience mismatch is rejected at the verifier before inbound: TestMiddlewareWrongAudience PASS (401) and TestAudienceMatches/unrelated_endpoint_audience_rejected + /no_match PASS."
   ]
 }

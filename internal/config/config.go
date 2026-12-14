@@ -104,6 +104,13 @@ func (c Config) ClientTokenHashes() [][32]byte {
 	return append([][32]byte(nil), c.clientTokenHashes...)
 }
 
+// SessionAdmissionEnabled reports whether session-bound admission is enabled
+// by the client_auth YAML key; only a boolean true enables it.
+func (c Config) SessionAdmissionEnabled() bool {
+	enabled, ok := c.ClientAuth["session_admission_enabled"].(bool)
+	return ok && enabled
+}
+
 // yamlLine extracts the one safe datum a YAML syntax error carries — the line
 // number — without ever echoing decoder prose (spec §4.1/§4.3).
 var yamlLinePattern = regexp.MustCompile(`yaml: line (\d+):`)
@@ -691,7 +698,7 @@ var fields = map[string]map[string]bool{
 	"catalog":           set("refresh_interval stale_after max_tools_per_server max_tools_total max_pages_per_server max_schema_bytes max_description_bytes"),
 	"search":            set("default_top_k max_top_k timeout query_cache_entries query_cache_ttl keyword_weight embedding_weight rrf_constant"),
 	"embedding":         set("provider model model_revision base_url dimensions api_key timeout max_concurrency batch_size max_response_bytes"),
-	"client_auth":       set("bearer_tokens"),
+	"client_auth":       set("bearer_tokens session_admission_enabled"),
 	"upstream_defaults": set("connect_timeout call_timeout refresh_timeout max_concurrent_calls max_event_bytes max_response_bytes breaker"),
 	"server":            set("id endpoint prompts_disabled credentials limits tool_metadata stateless"), "credentials": set("bearer headers"),
 	"retained_results": set("delivery_ceiling_bytes preview_ceiling_bytes max_retained_result_bytes max_bytes_per_namespace max_entries_per_namespace max_bytes_aggregate handle_ttl tombstone_ttl max_upstream_code_bytes max_markers_per_namespace"),

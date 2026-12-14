@@ -3,86 +3,39 @@
   "status": "COMPLETED",
   "artifact_receipt": ".omp/artifacts/receipt_T4.json",
   "telemetry_ref": null,
-  "summary": "AD3 listing surface implemented: list_catalog builtin (ToolListCatalog const + ListCatalogInputSchema in internal/catalog/schema.go; descriptor with read-only annotations and registration in internal/service/tools.go; requiresExposure case in session_exposure.go) mirroring describe_tool admission (strict *int limit/offset decode, revision rules, directRequestOwner/discoveryOwnerValid before and after assembly via testAfterDiscoveryAdmission, search-identical servers validation with invalid_filter, policy silent filtering with post-filter total_count). Entries are exactly {tool_name: effectiveWireName, read_only: effectiveReadOnlyHint} in Bindings() public-name order (AD6/AD7); payload {catalog_revision,total_count,limit,offset,has_more,tools} delivered through boundedCallToolResult. AC10: list_catalog added to operationVocabulary (httpdiagnostics.go) and reasonVocabulary (log.go) plus invalid_filter usage case in envelope.go RuntimeErrorInfo, so success emits exactly one info mcp_complete and admission failures emit warn records with nested codes invalid_arguments/catalog_changed/invalid_filter; metrics requestOperations unchanged (tools_call aggregate, list_catalog refused). Exact-inventory pins updated to six builtins across owned files, plus serve_logging_test.go SessionBinding byte bound 4096->8192 for the sixth descriptor.",
+  "summary": "T4 VERIFY-ONLY (spec 2.4, AC-4, feature session-bound-oauth-admission r1): 8h authorization ceiling + dynamic scope recheck confirmed at HEAD; all four assigned selectors exit 0 plus supplementary expired-admission run exit 0; witnesses pass; zero code edits (no RED/fix triggered).",
   "error_code": null,
-  "spec": "search-readonly-hint",
-  "revision": "r1",
-  "spec_sha256": "d654dadf43321ecadba9d3ec9c58d92b5d31ebd8c5bae3af7af177c71762768e",
-  "commands": [
+  "baseline": { "head": "6be54ae1cc5dff14a191b4b395516aef9cf42b70" },
+  "steps": [
     {
-      "command": "go test ./internal/service/ -run 'TestListCatalog' -count=1",
-      "exit_code": 1,
-      "step": "RED (pre-implementation): undefined catalog.ToolListCatalog / tool unregistered"
+      "command": "go test ./internal/service/ -run 'Ceiling|Deadline|Scope' -count=1 -v",
+      "exit": 0,
+      "note": "ok internal/service 0.181s. PASS: TestInboundSessionAuthorizationCeilingAndRenewal; TestInboundHandler_SessionAdmission_DeadlineBoundary/{nonexistent,nil_claims,before_deadline,at_deadline,after_deadline}; TestCacheScopeModernAuthenticatedToolsList/{modern,unauthenticated,legacy,surfaceless-ad2}; plus unrelated Ceiling matches (TestCeilingPlusOneBoundary, TestCeilingsPinnedAcrossReload, TestEscapingHeavyPagesWithinCeiling, TestDuplicateUnderCeilingFirstDeliveryByteIdentical, over-ceiling catalog/upstream tests)."
     },
     {
-      "command": "go test ./internal/observe/ -run 'TestLogLabelEnumeration|TestInboundRequestsUseTheAggregateLabel' -count=1",
-      "exit_code": 1,
-      "step": "RED (pre-implementation): operationVocabulary lacks list_catalog"
+      "command": "go test ./internal/auth/ -run 'Scope|Audience' -count=1 -v",
+      "exit": 0,
+      "note": "ok internal/auth 0.350s. PASS: TestMiddlewareSessionAdmissionRejectsInsufficientScope; TestMiddlewareMissingRequiredScope; TestTokenlessSystemScopeSatisfiesRequired; TestFreshSystemScopeSatisfiesRequiredAndSetsExpiry; TestAudienceMatches (12 subtests); TestParseScopes (5 subtests); TestMiddlewareWrongAudience."
     },
     {
-      "command": "go test ./internal/service/ -run 'TestListCatalog' -count=1",
-      "exit_code": 0,
-      "step": "GREEN targeted: paging concatenation (limit 2), totals/has_more/offset-past-end, admission codes, policy filtering, late-owner catalog_changed, over-ceiling retrieve_result reconstruction, log capture (incl. nested invalid_filter)"
+      "command": "go test ./cmd/mcp-bridge/ -run 'TestServeOAuthSessionAuthorizationCeilingWire' -count=1 -v",
+      "exit": 0,
+      "note": "--- PASS: TestServeOAuthSessionAuthorizationCeilingWire (0.00s); ok cmd/mcp-bridge 0.007s"
     },
     {
-      "command": "go test ./internal/observe/ -run 'TestLogLabelEnumeration|TestInboundRequestsUseTheAggregateLabel' -count=1",
-      "exit_code": 0,
-      "step": "GREEN targeted AC10 pins: vocabulary enumeration, tools_call exposition accepted, list_catalog refused as metric operation"
+      "command": "go test ./internal/service/ ./internal/auth/ -count=1",
+      "exit": 0,
+      "note": "ok internal/service 5.151s; ok internal/auth 3.075s"
     },
     {
-      "command": "go test ./internal/service/ ./internal/observe/ ./internal/catalog/ ./cmd/mcp-bridge/ -count=1",
-      "exit_code": 1,
-      "step": "First full run: only TestServeLoggingHTTP/SessionBinding failed (4679 > 4096 byte bound from sixth descriptor); fixed by raising bound to 8192 under amendment"
-    },
-    {
-      "command": "go test ./internal/service/ ./internal/observe/ ./internal/catalog/ ./cmd/mcp-bridge/ -count=1",
-      "exit_code": 0,
-      "step": "Spec validation (final): ok service, ok observe, ok catalog, ok cmd/mcp-bridge"
-    },
-    {
-      "command": "go test ./internal/config/ -count=1",
-      "exit_code": 0,
-      "step": "Config regression validation"
-    },
-    {
-      "command": "go vet ./internal/service/ ./internal/observe/ ./internal/catalog/ ./cmd/mcp-bridge/",
-      "exit_code": 0,
-      "step": "vet"
-    },
-    {
-      "command": "gofmt -l <all changed files>",
-      "exit_code": 0,
-      "step": "format check (no files listed)"
+      "command": "go test ./internal/auth/ -run 'TestMiddlewareSessionAdmissionRejectionDiagnostics' -count=1 -v",
+      "exit": 0,
+      "note": "Supplementary: expired-admission WWW-Authenticate witness is not matched by the Scope|Audience selector. PASS TestMiddlewareSessionAdmissionRejectionDiagnostics/{unknown_session,unauthenticated_session,expired_session,no_session_ID}; ok internal/auth 0.524s"
     }
   ],
-  "filesChanged": [
-    "internal/catalog/schema.go",
-    "internal/service/tools.go",
-    "internal/service/session_exposure.go",
-    "internal/service/list_catalog_test.go",
-    "internal/service/tools_test.go",
-    "internal/service/progressive_session_test.go",
-    "internal/service/tools_publish_atomic_test.go",
-    "internal/service/progressive_concurrency_lifecycle_test.go",
-    "internal/service/tool_metadata_test.go",
-    "internal/observe/httpdiagnostics.go",
-    "internal/observe/log.go",
-    "internal/observe/envelope.go",
-    "internal/observe/log_test.go",
-    "internal/observe/metrics_test.go",
-    "cmd/mcp-bridge/serve_hybrid_exposure_test.go",
-    "cmd/mcp-bridge/serve_hybrid_reload_test.go",
-    "cmd/mcp-bridge/serve_hybrid_progressive_reveal_lifecycle_test.go",
-    "cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go",
-    "cmd/mcp-bridge/serve_test.go",
-    "cmd/mcp-bridge/serve_oauth_test.go",
-    "cmd/mcp-bridge/serve_logging_test.go",
-    ".omp/artifacts/receipt_T4.json"
-  ],
-  "unchanged_effect_path": "internal/observe/metrics.go: method-level requestOperations unchanged per spec (tools/call surfaces as tools_call; no operation=list_catalog series).",
-  "notes": [
-    "AD6 order is Bindings() order (core.PublicName hash-key order); test oracle sorts hand-written expectations by core.PublicName while tri-state expectations remain hand-written per tool.",
-    "invalid_filter nested log code required envelope.go RuntimeErrorInfo usage case; added under amended effects (candidate oracle anchor envelope.go:114).",
-    "serve_logging_test.go SessionBinding bound raised 4096->8192 under amended effects; all other assertions in that test unchanged."
+  "changes": [
+    "none — VERIFY-ONLY: zero code edits; no selector failed, so no RED/fix within the T4 write set was triggered. No commits, no state edits.",
+    "(a) Tokenless after authDeadline -> 401 + WWW-Authenticate, protocol session survives (not torn down): TestInboundSessionAuthorizationCeilingAndRenewal (inbound_test.go:241) — initialize 202 deadline-session; tokenless at bind+8h1s -> 401; fresh token-two bearer on SAME sessionID -> 202; tokenless 1s before renewed deadline -> 202. SessionAdmission returns AdmissionExpired without deleting the record (inbound.go:93-99), so renewal rebinds the same session. Corroborated by TestServeOAuthSessionAuthorizationCeilingWire (serve_oauth_test.go:942, identical 401 -> renewal 202 -> tokenless 202) and TestInboundHandler_SessionAdmission_DeadlineBoundary/{at_deadline,after_deadline} -> AdmissionExpired, SessionClaims not admitted. WWW-Authenticate asserted by TestMiddlewareSessionAdmissionRejectionDiagnostics/expired_session (middleware_test.go:600): 401, body 'unauthorized', WWW-Authenticate Bearer realm=\"mcp\" with resource_metadata URL, failure_reason jwt_expired, session_state existing.",
+    "(b) Stored scopes rechecked vs current MCP_REQUIRED_SCOPE every request -> 403 scope_insufficient: TestMiddlewareSessionAdmissionRejectsInsufficientScope (middleware_test.go:660) — admitted session claims Scopes=[openid] vs testConfig MCPRequiredScope=mcp:connect -> 403, handler not called, body 'insufficient scope', WWW-Authenticate Bearer error=\"insufficient_scope\", scope=\"mcp:connect\", diagnostics failure_reason scope_insufficient / credential_state accepted / scope_state rejected. Production: middleware.go AdmissionAdmitted branch calls scopeSatisfied(claims.Scopes, cfg) per request before serving (403 + insufficient_scope challenge when unsatisfied); fresh-token path likewise (TestMiddlewareMissingRequiredScope PASS in Scope selector)."
   ]
 }
