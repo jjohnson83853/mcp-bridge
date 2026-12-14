@@ -1,0 +1,20 @@
+{
+ "candidateId": "search-readonly-hint-r25",
+ "revision": "r1",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "ADOPT-ENVELOPE-RECEIPTS-LABEL",
+   "class": "ledger-state-drift",
+   "severity": "LOW",
+   "anchor": "delta-r24-completed.json:3",
+   "summary": "Delta/scope packets label r24 while dispatched candidate is r25; content sha binding correct (be99f640). Informational.",
+   "fix": "Bind by spec sha at recording; no spec edit required."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/issue166/review-cr7-output.md",
+ "dispatchName": "ReviewSearchReadonlyR25",
+ "format": "installed",
+ "recordedAt": "2026-12-14T10:59:25Z"
+}

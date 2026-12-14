@@ -1,11 +1,60 @@
 {
-  "task": "T6",
-  "spec": ".scratch/upstream-catalog-absence/spec-r1.md r9 sha256 763476daea14d88d072926adf2fb46122540b6934eb48c723bfe2ce3478cc23f",
-  "filesChanged": ["internal/service/catalog_absence_lifecycle_test.go"],
+  "task_id": "T6",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T6.json",
+  "telemetry_ref": null,
+  "summary": "AC9 cross-surface oracle implemented in read_only_discovery_test.go: one mixed source/patch/pin fixture catalog (alpha default+exact patches, beta title-only patch, patch-free zeta pins) asserts hand-written search == listing == describe tri-states for all 9 tools across initial discovery, a real storage save/load + AdmitStartup reload, and a rediscovery Reload. The describe oracle is decoded from the payload per AC9 (metadata block first with no source fall-through, else upstream_metadata, else null) and per-tool branch expectations are asserted; the production effectiveReadOnlyHint helper is never used as the oracle.",
+  "error_code": null,
+  "spec": "search-readonly-hint",
+  "revision": "r1",
+  "spec_sha256": "d654dadf43321ecadba9d3ec9c58d92b5d31ebd8c5bae3af7af177c71762768e",
   "commands": [
-    {"command": "go test ./internal/service -run 'CatalogAbsence|Lifecycle' -count=1", "exit": 0, "summary": "ok 0.416s; TestCatalogAbsenceLifecycle BranchA/BranchB/BranchC pass"},
-    {"command": "go test ./internal/service -count=1", "exit": 0, "summary": "ok 4.915s; full package pass, no rerun needed"}
+    {
+      "command": "go test ./internal/service/ -run 'TestReadOnlyHintCrossSurfaceEquality' -count=1 -v",
+      "exit_code": 0,
+      "step": "GREEN: TestReadOnlyHintCrossSurfaceEquality passes all three phases (initial discovery, storage reload, rediscovery)"
+    },
+    {
+      "command": "go test ./... -count=1",
+      "exit_code": 0,
+      "step": "spec validation command 1 (full suite)"
+    },
+    {
+      "command": "go vet ./...",
+      "exit_code": 0,
+      "step": "spec validation command 2"
+    },
+    {
+      "command": "gofmt -l internal/service/read_only_discovery_test.go",
+      "exit_code": 0,
+      "step": "format check (no files listed)"
+    }
   ],
-  "exit": 0,
-  "summary": "New catalog_absence_lifecycle_test.go composes reloadHarness/refreshDeps with startToolHarness ToolSurface glue only (no harness edits). Branch A: AdmitStartup beta-only baseline (never admitted, tools==0 none), first failing pass stamps stale pinning R_A, asserted peer-stable failed pass has degraded upstream_unavailable:beta + lookup upstream_unavailable/miss_segment beta + servers tools==0 stale/upstream_unavailable + revision==R_A + no catalog_server_removed + metrics (beta,stale,upstream_unavailable); recovery re-admits fresh with catalog_server_admitted and metrics (beta,fresh,\"\"). Branch B: LKG retained tools>0 stale, revision==S0, no upstream degraded entry, no removed/admitted, metrics stale tuple, conjunction all-false-for-absence. Branch C: empty-list success drops beta fresh tools==0 degraded+lookup+servers, revision change, catalog_server_removed 1->0 exact identity, metrics (beta,fresh,\"\"); restore re-admits. Full conjunction asserted per branch incl Branch B. AC5 JSON-log identity (exact 13 keys for publication records, D-D pins, no vocabulary violations, no secret keys) and callback tuples asserted; scrape exposition remain T4-owned, no operations polling added. Known #171 flakes: none observed."
+  "green_evidence": {
+    "phases": [
+      "initial discovery: Reload over per-server fixture definitions, Persist=real storage.Store.Save in t.TempDir()",
+      "storage reload: store.Load() then AdmitStartup (Discover returns an error if called, proving admission from the stored snapshot)",
+      "rediscovery: Reload on the reloaded runtime returning the same fresh source definitions, surface republished"
+    ],
+    "fixture_expectations": [
+      {"server": "alpha", "tool": "read", "want": true, "describe_branch": "metadata", "case": "pinned, pin view derives server-default true over source false"},
+      {"server": "alpha", "tool": "defaulttrue", "want": true, "describe_branch": "metadata", "case": "unpinned server-default true over source false"},
+      {"server": "alpha", "tool": "exactfalse", "want": false, "describe_branch": "metadata", "case": "unpinned exact-tool false over source true and server default"},
+      {"server": "beta", "tool": "keyless", "want": null, "describe_branch": "metadata-nokey", "case": "title-only patch; derived metadata block annotations {} carry no readOnlyHint key, no source fall-through"},
+      {"server": "zeta", "tool": "upstrue", "want": true, "describe_branch": "upstream", "case": "unpinned patch-free source true"},
+      {"server": "zeta", "tool": "upsfalse", "want": false, "describe_branch": "upstream", "case": "unpinned patch-free source false"},
+      {"server": "zeta", "tool": "neither", "want": null, "describe_branch": "neither", "case": "no metadata at all; neither describe block emitted"},
+      {"server": "zeta", "tool": "pinstrue", "want": true, "describe_branch": "upstream", "case": "pinned with no pin view (patch-free server); source true on all surfaces"},
+      {"server": "zeta", "tool": "pinsfalse", "want": false, "describe_branch": "upstream", "case": "pinned with no pin view (patch-free server); source false on all surfaces"}
+    ],
+    "surfaces_per_tool": "search via unique-token query (read_only key asserted present), listing via paginated list_catalog concatenation (limit 3, exactly {tool_name, read_only} per entry), describe via payload-decoded oracle; all three asserted equal to the hand-written expectation and to each other in every phase"
+  },
+  "filesChanged": [
+    "internal/service/read_only_discovery_test.go",
+    ".omp/artifacts/receipt_T6.json"
+  ],
+  "notes": [
+    "Search and listing carry wire tool names (config.WireToolName, e.g. alpha__read); describe_tool resolves the same wire name.",
+    "No production code changes: T6 is a test-only oracle over the T1-T5 surfaces; full suite and vet pass."
+  ]
 }

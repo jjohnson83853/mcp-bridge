@@ -62,6 +62,10 @@ func TestSearchToolsSchemaMatchesContract(t *testing.T) {
 	if items["pattern"] != catalog.ServerIDPattern {
 		t.Fatalf("search_tools servers items pattern = %v; want %s", items["pattern"], catalog.ServerIDPattern)
 	}
+	readOnly, ok := properties["read_only"].(map[string]any)
+	if !ok || readOnly["type"] != "boolean" {
+		t.Fatalf("search_tools read_only = %v; want boolean property", properties["read_only"])
+	}
 	// The removed namespace field must never reappear.
 	if _, present := properties["namespace"]; present {
 		t.Fatalf("search_tools advertises a namespace field: %v", properties)

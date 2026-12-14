@@ -1,0 +1,12 @@
+{
+  "intent": "Repairing search-readonly-hint envelope receipt paths derivation",
+  "instructions": "Planner ENVELOPE-REPAIR round 12 for GH #166. Prior (adopted r1): .omp/artifacts/issue166/spec-r1-r1-retained-7f9f0105.md sha256 7f9f01056d29766317fe1647bf4901e5369b09438d9e2f6f18a7aea8b28d35ba. Defect (observed at T1 record-completion): canonical state envelope writePaths omit .omp/artifacts/receipt_T1.json (and T2-T6), so completion capture fails E_PATH_ESCAPE tasks.effects.paths although projection effects include receipts and envelope prose claims union = projection effects. Derivation only picks up paths named literally. Task: ONE delta against prior, envelope claim only: explicitly enumerate .omp/artifacts/receipt_T1.json, .omp/artifacts/receipt_T2.json, .omp/artifacts/receipt_T3.json, .omp/artifacts/receipt_T4.json, .omp/artifacts/receipt_T5.json, .omp/artifacts/receipt_T6.json in the envelope authorized-write text (in addition to existing union statement), nothing else changed. PriorRevision path .omp/artifacts/issue166/spec-r1-r1-retained-7f9f0105.md sha256 7f9f01056d29766317fe1647bf4901e5369b09438d9e2f6f18a7aea8b28d35ba. Delta candidateId search-readonly-hint-r24, revision r1, suppliedFindingIds [ADOPT-ENVELOPE-RECEIPTS]. Structured yield only, valid JSON (escape inner quotes); no file writes.",
+  "tasks": [
+    {
+      "name": "RepairIssue166R12",
+      "agent": "planner",
+      "task": "Return ONE revision-delta JSON against prior .omp/artifacts/issue166/spec-r1-r1-retained-7f9f0105.md sha256 7f9f01056d29766317fe1647bf4901e5369b09438d9e2f6f18a7aea8b28d35ba: envelope claim only, explicitly enumerate .omp/artifacts/receipt_T1.json through receipt_T6.json in authorized-write text. Delta candidateId search-readonly-hint-r24, revision r1, suppliedFindingIds [ADOPT-ENVELOPE-RECEIPTS]. Valid JSON escaping required. Structured yield only.",
+      "solutionSpace": "envelope-only literal receipt enumeration"
+    }
+  ]
+}

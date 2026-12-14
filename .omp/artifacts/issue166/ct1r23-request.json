@@ -1,0 +1,40 @@
+{
+ "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+ "schemaVersion": 1,
+ "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+ "feature": "search-readonly-hint",
+ "revision": "r1",
+ "requests": [
+  {
+   "name": "CriticSearchReadonlyR23",
+   "taskId": "CT1",
+   "agent": "critic",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     ".omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+     ".omp/artifacts/issue166/refiner-assessment.md",
+     "internal/service/tools.go",
+     "internal/service/session_exposure.go",
+     "internal/observe/httpdiagnostics.go",
+     "internal/observe/metrics.go",
+     "internal/config/bounds.go",
+     "README.md"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r23",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   }
+  }
+ ]
+}

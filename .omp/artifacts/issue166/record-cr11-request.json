@@ -1,0 +1,28 @@
+{
+ "candidateId": "search-readonly-hint-r33",
+ "revision": "r1",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "CR33-1",
+   "class": "ledger-state-drift",
+   "severity": "MEDIUM",
+   "anchor": "spec:84",
+   "summary": "Envelope phrasing double-counts: canonical already holds 17 additions; literal delta is one path. Amendment artifact correctly encodes full 45-path replacement. Pre-existing, non-blocking.",
+   "fix": "Wording on next envelope touch."
+  },
+  {
+   "id": "CR33-2",
+   "class": "rationale",
+   "severity": "LOW",
+   "anchor": "spec:106",
+   "summary": "8192 magnitude unargued (~75% headroom over 4679).",
+   "fix": "State margin on next touch; engineer uses 8192 as specd."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/issue166/review-cr11-output.md",
+ "dispatchName": "ReviewSearchReadonlyR33",
+ "format": "installed",
+ "recordedAt": "2026-12-14T11:59:57Z"
+}

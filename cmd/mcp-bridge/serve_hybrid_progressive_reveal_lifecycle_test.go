@@ -281,6 +281,7 @@ func assertProgressiveRevealNameSet(t *testing.T, names []string, allowedDynamic
 		"call_tool":       true,
 		"retrieve_result": true,
 		"expose_tools":    true,
+		"list_catalog":    true,
 		"alpha__read":     true,
 	}
 	if allowedDynamic != "" {

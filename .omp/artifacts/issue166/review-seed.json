@@ -1,0 +1,90 @@
+{
+ "intent": "Plan-stage reviews for search-readonly-hint r0 (initial pass)",
+ "instructions": "# Shared review packet \u2014 GH #166 search-readonly-hint (specification review)\n\nRepo: /home/opencode/projects/default/mcp-bridge (Go MCP bridge). Read-only; no edits, no mutating commands.\n\nCandidate: `.omp/artifacts/issue166/spec-r1.md`, sha256 1d925eea5f6d915196ec3009f34b85bcf1b2bf062329d82a2cc7e8468074ab3f, candidateId search-readonly-hint-r1b, revision r0, author planner. Mode: specification, initial pass. Review budget: S15 default 5 (unit 1/5).\n\n## Binding inputs\n- Spec above; staged ticket `.omp/artifacts/issue166/tickets/01-search-readonly-hint.md` sha256 e0c7f5bfc33138b59516669c1b3bbc2c06167ee543e6c8575a74438b8408dff9 (AC-1..AC-12 anchors); snapshot `.omp/artifacts/issue166/issue.json` sha256 d293b95da4d7f1b4616c340a36efa653ecfe5449c308876bc7f2428b06c62a8f; refiner `.omp/artifacts/issue166/refiner-assessment.md` sha256 017817cbbcb83ccebeca5957cf57e7a2a2cd3661c5ade7a46aa627bd679cd829 (READY, A1-A3).\n- Ticket GH-166 digest (body sha256): 06d9f2eef94651ddd573d92dc2e3b5c95aa85439c867ead8cec3b9b5c704b08a.\n\n## Risk evidence\nW09E: go-sdk v1.8.0 always emits readOnlyHint/idempotentHint bools on marshal, so absent-vs-false is destroyed at discovery today (planner AD2 HTTP-tee presence capture + deletion correction, T1 BLOCKED-not-collapse if fixture fails); search index currently drops Metadata entirely (tools.go snapshot); top_k cap 4 + required query make search-extension for full listing impossible (AD1 list_catalog builtin, six-builtin inventory blast radius T5); filter-before-limiting oracle must separate eligibility from post-limit under keyword+vector modes; effective precedence pin > tool_metadata exact/server > source must match describe_tool incl derive-error fallback; listing totals must not leak principal-filtered counts; *bool-in-map null marshaling for tri-state. spec-lint --strict exit 0, 1 advisory (symbol-drift tools.go:661->942). No implementation exists yet; this reviews the specification only.\n\n## Read set\nSuggested starting reads (not a scope restriction; independent inspection of producers/consumers/tests remains yours):\n\n```review-read-set\n{\"paths\":[\"internal/catalog/schema.go\",\"internal/search/search.go\",\"internal/service/session_exposure.go\",\"internal/service/tool_metadata.go\",\"internal/service/tools.go\",\"internal/upstream/dedicated.go\",\"internal/upstream/tool_metadata.go\"]}\n```\n",
+ "workflowDispatch": {
+  "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "search-readonly-hint",
+  "revision": "r0",
+  "requests": [
+   {
+    "name": "ReviewSearchReadonlyR1a",
+    "taskId": "CR1",
+    "agent": "code-reviewer",
+    "effects": {
+     "kind": "read",
+     "paths": [
+      ".omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+      ".omp/artifacts/issue166/refiner-assessment.md",
+      "internal/search/search.go",
+      "internal/catalog/schema.go",
+      "internal/service/tools.go",
+      "internal/upstream/tool_metadata.go",
+      "internal/upstream/dedicated.go",
+      "internal/core/tool_metadata.go",
+      "internal/service/tool_metadata.go"
+     ]
+    },
+    "targetCandidateId": "search-readonly-hint-r1b",
+    "targetRevision": "r0",
+    "readSet": {
+     "paths": [
+      "internal/catalog/schema.go",
+      "internal/search/search.go",
+      "internal/service/session_exposure.go",
+      "internal/service/tool_metadata.go",
+      "internal/service/tools.go",
+      "internal/upstream/dedicated.go",
+      "internal/upstream/tool_metadata.go"
+     ]
+    }
+   },
+   {
+    "name": "CriticSearchReadonlyR1a",
+    "taskId": "CT1",
+    "agent": "critic",
+    "effects": {
+     "kind": "read",
+     "paths": [
+      ".omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+      ".omp/artifacts/issue166/refiner-assessment.md",
+      "internal/service/tools.go",
+      "internal/service/session_exposure.go",
+      "internal/observe/httpdiagnostics.go",
+      "internal/observe/metrics.go",
+      "internal/config/bounds.go",
+      "README.md"
+     ]
+    },
+    "targetCandidateId": "search-readonly-hint-r1b",
+    "targetRevision": "r0",
+    "readSet": {
+     "paths": [
+      "internal/catalog/schema.go",
+      "internal/search/search.go",
+      "internal/service/session_exposure.go",
+      "internal/service/tool_metadata.go",
+      "internal/service/tools.go",
+      "internal/upstream/dedicated.go",
+      "internal/upstream/tool_metadata.go"
+     ]
+    }
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "name": "ReviewSearchReadonlyR1a",
+   "agent": "code-reviewer",
+   "task": "Independent specification review of search-readonly-hint candidate search-readonly-hint-r1b r0 (artifact .omp/artifacts/issue166/spec-r1.md) for GH #166. Verify: AD2 presence-capture seam claim against go-sdk v1.8.0 sources (always-emit MarshalJSON, internal jsonrpc visibility) and upstream Discover path; eligible() insertion point for filter-before-limiting; describe_tool precedence parity for search/listing; list_catalog revision/servers/paging semantics vs describe_tool/expose_tools contracts; six-builtin blast radius; W09E matrix completeness; AC falsifiability (AC1-AC12) and T1-T6 effect-path coverage incl named tests. Cite file:line per finding. Return verdict APPROVE/REQUEST CHANGES/COMMENT with findings list. Read-only.",
+   "solutionSpace": "independent specification feasibility review"
+  },
+  {
+   "name": "CriticSearchReadonlyR1a",
+   "agent": "critic",
+   "task": "Independent critic review of search-readonly-hint candidate search-readonly-hint-r1b r0 (artifact .omp/artifacts/issue166/spec-r1.md) for GH #166. Attack: absent-vs-false at every hop (wire/struct/storage/index/payload/patch-null); filter-before-limiting oracle strength; listing leak via totals/has_more; exposure-classification omission for new builtin; *bool map null marshaling; capture SSE/JSON framing assumptions; derive-error fallback parity; inventory blast radius beyond named tests. Cite file:line per finding. Return verdict PASS/REVISE with findings list. Read-only.",
+   "solutionSpace": "independent specification critic review"
+  }
+ ]
+}

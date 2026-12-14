@@ -177,9 +177,9 @@ func TestProgressiveMetadataSessionEnrollment(t *testing.T) {
 				t.Errorf("concurrent tools/list %d status = %d, want 200", index, response.StatusCode)
 			}
 			names := decodeListedToolNames(t, response.body)
-			wantNames := []string{catalog.ToolCallTool, catalog.ToolDescribeTool, catalog.ToolSearchTools, catalog.ToolRetrieveResult, catalog.ToolExposeTools, config.WireToolName("alpha", "old")}
+			wantNames := []string{catalog.ToolCallTool, catalog.ToolDescribeTool, catalog.ToolSearchTools, catalog.ToolRetrieveResult, catalog.ToolExposeTools, catalog.ToolListCatalog, config.WireToolName("alpha", "old")}
 			if !sameStrings(names, wantNames) {
-				t.Errorf("concurrent tools/list %d names = %q, want the five bridge built-ins and current pin %q", index, names, wantNames)
+				t.Errorf("concurrent tools/list %d names = %q, want the six bridge built-ins and current pin %q", index, names, wantNames)
 			}
 		}(index)
 	}

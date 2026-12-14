@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "kind": "spec-review-scope",
+  "candidateId": "search-readonly-hint-r24",
+  "revision": "r1",
+  "prior": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/spec-r1-r1-retained-7f9f0105.md",
+    "sha256": "7f9f01056d29766317fe1647bf4901e5369b09438d9e2f6f18a7aea8b28d35ba"
+  },
+  "next": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/search-readonly-hint-r24-spec-r1.md",
+    "sha256": "be99f640e58b7d82ed939a4ee817d2c994005e47a7f28d0fc8118982eec6ba49"
+  },
+  "changed": [
+    {
+      "id": "envelope",
+      "sha256": "a2d8b8d8fe77d18b8547568e53a40110a950b2b92d1c25a53c7406d51d79ee05",
+      "text": "<!-- specdd:envelope:start -->\n## ENVELOPE\nReceipt write paths (named literally, authorized for the owning task completion capture): `.omp/artifacts/receipt_T1.json`; `.omp/artifacts/receipt_T2.json`; `.omp/artifacts/receipt_T3.json`; `.omp/artifacts/receipt_T4.json`; `.omp/artifacts/receipt_T5.json`; `.omp/artifacts/receipt_T6.json`.\nAuthorized write union is exactly the per-task effect paths in the projection (T1 upstream capture/correction + tests; T2 search/catalog; T3 service search reveal + `internal/service/tools_test.go` compact-hit pin + `internal/service/discovery_paging_test.go` search golden + `internal/service/builtin_guidance_test.go` guidance descriptions + `cmd/mcp-bridge/serve_hybrid_metadata_test.go` search-description pins + `internal/config/tool_metadata_test.go` null-hint rejection test; T4 listing + exposure + observe vocabularies (AC10 seams `internal/observe/log_test.go` `TestLogLabelEnumeration` and `internal/observe/metrics_test.go` exposition/`TestInboundRequestsUseTheAggregateLabel`, already in T4 projection effects; the closed `list_catalog` operation-vocabulary entry lands in `internal/observe/httpdiagnostics.go`, already T4-owned, and `internal/observe/metrics.go` `requestOperations` stays unchanged — method-level vocabulary, no `list_catalog` metric series) — including every exact-inventory pin file its `list_catalog` (sixth-builtin) descriptor landing breaks, named here in full: `internal/service/tools_test.go` schema map, `internal/service/progressive_session_test.go`, `internal/service/tools_publish_atomic_test.go`, `internal/service/progressive_concurrency_lifecycle_test.go`, `internal/service/tool_metadata_test.go`, `cmd/mcp-bridge/serve_hybrid_exposure_test.go`, `cmd/mcp-bridge/serve_hybrid_reload_test.go`, `cmd/mcp-bridge/serve_hybrid_progressive_reveal_lifecycle_test.go`, `cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go`, `cmd/mcp-bridge/serve_test.go`, and `cmd/mcp-bridge/serve_oauth_test.go` — where `internal/observe/metrics.go`/`log.go` are otherwise untouched for AC10; T5 `README.md` + receipt only, with every T3/T4-owned pin file above verify-only in T5 (no T5 edit work assigned to them, and no pin file in T5 effects); T6 one new integration test file; together with each implementation task's receipt path (`.omp/artifacts/receipt_T1.json`, `.omp/artifacts/receipt_T2.json`, `.omp/artifacts/receipt_T3.json`, `.omp/artifacts/receipt_T4.json`, `.omp/artifacts/receipt_T5.json`, `.omp/artifacts/receipt_T6.json`), each included in that task's projection effects). Swept pin enumeration (HEAD ca20b67, every `*_test.go` under `cmd/mcp-bridge` and `internal` for builtin-count 5/`len(tools)`, `exposed_tools`, tool-name-map, exact search-result shape and search-description pins; falsifiable — any further pin in these categories refutes it): T3-owned edits — `internal/service/tools_test.go` compact-hit pin, `internal/service/discovery_paging_test.go` search golden, `internal/service/builtin_guidance_test.go` search-guidance descriptions, `cmd/mcp-bridge/serve_hybrid_metadata_test.go` four search-description pins; T4-owned edits — `internal/service/tools_test.go` schema map, `internal/service/progressive_session_test.go`, `internal/service/tools_publish_atomic_test.go`, `internal/service/progressive_concurrency_lifecycle_test.go`, `internal/service/tool_metadata_test.go`, `cmd/mcp-bridge/serve_hybrid_exposure_test.go`, `cmd/mcp-bridge/serve_hybrid_reload_test.go`, `cmd/mcp-bridge/serve_hybrid_progressive_reveal_lifecycle_test.go`, `cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go`, `cmd/mcp-bridge/serve_test.go` (:618-619), `cmd/mcp-bridge/serve_oauth_test.go` (:449-450, :500-501); verified no-edit negatives — `internal/observe/httpdiagnostics_test.go` literal `ContributeExposedTools(...,5)` unit inputs (:642/:650, :748/:763), `internal/service/name_grammar_test.go` pinned-clause split (:153-164), `cmd/mcp-bridge/serve_oauth_test.go` named-tool selection (:1723-1756, no count/shape assertion beyond the two owned pins), `cmd/mcp-bridge/serve_hybrid_metadata_{defaults,exceptions,source}_test.go` pinned-tool hint checks, `internal/service/result_paging_integration_test.go` and `internal/service/builtin_guidance_test.go` (:206 subset) loops, `internal/service/pin_blocker_test.go` (:117-164 discovered-tool names). Forbidden: `go.mod`/`go.sum`, storage schema (`internal/storage` formats), pinned-publication encoding, `internal/service/projection.go` descriptor plumbing (generic over the descriptor list; no edit expected), any enforcement/policy change, any new dependency. Read paths for engineers are the task files plus `internal/core/tool_metadata.go`, `internal/service/tool_metadata.go`, `internal/storage/snapshot.go`, `internal/config/bounds.go`, and go-sdk v1.8.0 module sources. No task may weaken an existing assertion except the named builtin-inventory expectations (five -> six tools; traversal 1055 -> 1056; search goldens and the compact-hit pin gain per-result `read_only`), which T3/T4 update as part of the authorized surface change. Failure reporting: per-task machine-readable blocked/failed result with RED command output; T1 fixture-handshake failure is BLOCKED with wire evidence, never a silent semantic collapse.\n<!-- specdd:envelope:end -->"
+    }
+  ],
+  "unchanged": [
+    {
+      "id": "requirements",
+      "sha256": "78abaf7cebc0cc729cb93425ffd77feac72a62cfab0c2a07978473f874207bec"
+    },
+    {
+      "id": "design",
+      "sha256": "803720a49b4a03edea969b50f787fbc2f32f0c659ede46989335f457adf45eb6"
+    },
+    {
+      "id": "tasks",
+      "sha256": "db30e7e407bec3a052591805aa9ff2b6ec66811195569c524ee264241ea7f143"
+    },
+    {
+      "id": "status",
+      "sha256": "484a083d9da817721a4cc7861eae143a104cb1252f6f1913ac9a34cf5982293a"
+    },
+    {
+      "id": "acceptance",
+      "sha256": "a17f89639f1baaeeca321b3227f600e657dd7b9f54d8bbfafa9a3cfe59a06ddb"
+    },
+    {
+      "id": "evidence",
+      "sha256": "226106c3bbf2d918392fa570ff8754e165cd5319cd5d3ad84bde261c2c17e686"
+    },
+    {
+      "id": "observability",
+      "sha256": "a5e775a768be756ea158ceb5e74863af394c9ada79d230e892c81b3a53df85b6"
+    },
+    {
+      "id": "release",
+      "sha256": "3677e6d0ccfd6b7882c6e35bbc2c1c4bf109114aeb48853eeba42341009c474e"
+    },
+    {
+      "id": "critic",
+      "sha256": "ea4c9123cba8f0407dfd4689f65feb040ccbcb0a953009778dde797ef5d4a00d"
+    },
+    {
+      "id": "ledger",
+      "sha256": "d4ccd30b3a94c63fbcbefa1465e9ff157a83dd4ed94fe0375008155686abefa4"
+    }
+  ],
+  "suppliedFindingIds": [
+    "ADOPT-ENVELOPE-RECEIPTS"
+  ],
+  "findings": {
+    "ADOPT-ENVELOPE-RECEIPTS": {
+      "class": "ledger-state-drift",
+      "disposition": "fixed envelope-only: envelope authorized-write text now explicitly enumerates .omp/artifacts/receipt_T1.json, .omp/artifacts/receipt_T2.json, .omp/artifacts/receipt_T3.json, .omp/artifacts/receipt_T4.json, .omp/artifacts/receipt_T5.json and .omp/artifacts/receipt_T6.json as literal receipt write paths in addition to the existing union-of-projection-effects statement, so envelope derivation includes the six receipts whose omission caused E_PATH_ESCAPE at T1 record-completion; every other envelope sentence byte-identical to prior, no other section changed, all prior closures preserved; closure to be independently verified by coordinator derivation, not planner-claimed"
+    }
+  }
+}

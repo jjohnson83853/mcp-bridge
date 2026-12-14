@@ -295,9 +295,9 @@ func renderBuiltinDescriptors(resolvedPins []core.ResolvedPin, topKDefault, topK
 	}
 	sort.Strings(pinnedNames)
 
-	searchDescription := "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. Tools declared in your tools list MUST be invoked directly instead of searching. Unpinned tools remain discoverable through this tool."
+	searchDescription := "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. Every search result carries read_only (true, false, or null when unknown); pass read_only to filter by it. Tools declared in your tools list MUST be invoked directly instead of searching. Unpinned tools remain discoverable through this tool."
 	if len(pinnedNames) > 0 && !omitPinned {
-		searchDescription = "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. The following tools are already directly declared in your tools list and MUST be invoked directly instead of searching: " +
+		searchDescription = "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. Every search result carries read_only (true, false, or null when unknown); pass read_only to filter by it. The following tools are already directly declared in your tools list and MUST be invoked directly instead of searching: " +
 			strings.Join(pinnedNames, ", ") +
 			". Unpinned tools remain discoverable through this tool."
 	}
@@ -372,6 +372,17 @@ func renderBuiltinDescriptors(resolvedPins []core.ResolvedPin, topKDefault, topK
 				OpenWorldHint:   boolPtr(false),
 			},
 		},
+		{
+			Name:        catalog.ToolListCatalog,
+			Description: "List the visible catalog as paged tool_name and read_only entries in stable order, so a client can rebuild a read-only allowlist from one catalog_revision without per-tool describe_tool calls.",
+			InputSchema: catalog.ListCatalogInputSchema(),
+			Annotations: &mcp.ToolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: boolPtr(false),
+				IdempotentHint:  true,
+				OpenWorldHint:   boolPtr(false),
+			},
+		},
 	}
 }
 
@@ -388,6 +399,8 @@ func (t *ToolSurface) registerBuiltinTools(server *mcp.Server, descriptors []*mc
 			server.AddTool(descriptor, t.retrieveResult)
 		case catalog.ToolExposeTools:
 			server.AddTool(descriptor, t.exposeTools)
+		case catalog.ToolListCatalog:
+			server.AddTool(descriptor, t.listCatalog)
 		}
 	}
 }
@@ -674,6 +687,7 @@ func (t *ToolSurface) snapshot(assembly *Assembly) search.Snapshot {
 			PublicName:  core.PublicName(binding.ServerID, binding.RawName),
 			Description: binding.Def.Description,
 			Pinned:      pinned[core.PublicName(binding.ServerID, binding.RawName)],
+			ReadOnly:    effectiveReadOnlyHint(assembly, &binding),
 		}
 		identity := storage.ToolIdentity(binding.ServerID, binding.RawName)
 		if embedding, ok := embeddings[identity]; ok &&
@@ -1010,6 +1024,159 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 		StructuredContent: payload,
 	}
 	return t.boundedCallToolResult(req, result, "", errorAttribution{toolName: boundedAttributionValue(wire.ToolName, maxAttributedToolNameBytes), server: binding.ServerID}, emptyContract()), nil
+}
+
+// listCatalogWire is the strict list_catalog argument shape. Limit and
+// offset are pointers so an explicit zero limit rejects instead of falling
+// back to the default.
+type listCatalogWire struct {
+	CatalogRevision string    `json:"catalog_revision"`
+	Servers         *[]string `json:"servers"`
+	Limit           *int      `json:"limit"`
+	Offset          *int      `json:"offset"`
+}
+
+// listCatalog lists the principal-visible catalog as paged
+// {tool_name, read_only} entries in stable public-name order.
+func (t *ToolSurface) listCatalog(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var requestID string
+	corrState := "unavailable"
+	if req != nil && req.Extra != nil && req.Extra.Header != nil {
+		carrier := req.Extra.Header.Get("X-Mcp-Bridge-Internal-Request-Id")
+		if len(carrier) == 32 && validHex(carrier) {
+			requestID = carrier
+			corrState = "valid"
+		}
+	}
+	operationID := observe.CorrelationID("")
+	start := time.Now()
+	principal, _ := t.resolvePrincipal(ctx, req)
+	var wire listCatalogWire
+	if err := decodeStrict(rawArguments(req), &wire); err != nil {
+		t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "list_catalog", "invalid_arguments")
+		return errorResult(search.CodeInvalidArguments, "list_catalog arguments are not a valid list request", core.ExecutionNotStarted), nil
+	}
+	assembly := t.runtime.Current()
+	if assembly == nil {
+		return errorResult(codeBackendUnavailable, "no catalog generation is published", core.ExecutionNotStarted), nil
+	}
+	if wire.CatalogRevision == "" {
+		wire.CatalogRevision = assembly.CatalogRevision()
+	} else {
+		if !isValidCatalogRevision(wire.CatalogRevision) {
+			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "list_catalog", "invalid_arguments")
+			return errorResult(search.CodeInvalidArguments, "catalog_revision is not a valid 64-character hexadecimal digest", core.ExecutionNotStarted), nil
+		}
+		if wire.CatalogRevision != assembly.CatalogRevision() {
+			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "list_catalog", "catalog_changed")
+			return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
+		}
+	}
+	limit := 50
+	if wire.Limit != nil {
+		if *wire.Limit < 1 || *wire.Limit > 100 {
+			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "list_catalog", "invalid_arguments")
+			return errorResult(search.CodeInvalidArguments, "limit must be between 1 and 100", core.ExecutionNotStarted), nil
+		}
+		limit = *wire.Limit
+	}
+	offset := 0
+	if wire.Offset != nil {
+		if *wire.Offset < 0 {
+			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "list_catalog", "invalid_arguments")
+			return errorResult(search.CodeInvalidArguments, "offset must not be negative", core.ExecutionNotStarted), nil
+		}
+		offset = *wire.Offset
+	}
+	var servers map[string]bool
+	if wire.Servers != nil && len(*wire.Servers) > 0 {
+		if len(*wire.Servers) > 32 {
+			t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "list_catalog", "invalid_arguments")
+			return errorResult(search.CodeInvalidArguments, "servers exceeds maximum of 32 entries", core.ExecutionNotStarted), nil
+		}
+		configured := make(map[string]bool, len(assembly.ServerIDs()))
+		for _, serverID := range assembly.ServerIDs() {
+			configured[serverID] = true
+		}
+		servers = make(map[string]bool, len(*wire.Servers))
+		for _, serverID := range *wire.Servers {
+			if !configured[serverID] {
+				t.logAdmissionFailure(ctx, requestID, operationID, corrState, start, "list_catalog", "invalid_filter")
+				return failureResult(&search.Failure{Code: search.CodeInvalidFilter, Message: "servers must name configured servers"}), nil
+			}
+			servers[serverID] = true
+		}
+	}
+	owner, ownerOK := t.directRequestOwner(req)
+	if !ownerOK {
+		return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
+	}
+	if !t.discoveryOwnerValid(owner, assembly) {
+		return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
+	}
+	visible := make([]map[string]any, 0)
+	if assembly.catalog != nil {
+		for _, binding := range assembly.catalog.Bindings() {
+			if servers != nil && !servers[binding.ServerID] {
+				continue
+			}
+			if t.cfg.Policy.Enabled && !t.allowsTool(principal, binding.ServerID, binding.RawName) {
+				continue
+			}
+			visible = append(visible, map[string]any{
+				"tool_name": effectiveWireName(binding.ServerID, binding.RawName),
+				"read_only": effectiveReadOnlyHint(assembly, &binding),
+			})
+		}
+	}
+	total := len(visible)
+	page := make([]map[string]any, 0)
+	if offset < total {
+		end := offset + limit
+		if end > total {
+			end = total
+		}
+		page = append(page, visible[offset:end]...)
+	}
+	payload := map[string]any{
+		"catalog_revision": assembly.CatalogRevision(),
+		"total_count":      total,
+		"limit":            limit,
+		"offset":           offset,
+		"has_more":         offset+len(page) < total,
+		"tools":            page,
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return errorResult(codeInternalError, "failed to marshal list response", core.ExecutionNotStarted), nil
+	}
+	if t.testAfterDiscoveryAdmission != nil {
+		t.testAfterDiscoveryAdmission()
+	}
+	if !t.discoveryOwnerValid(owner, assembly) {
+		return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
+	}
+	t.contributeOperation(requestID, operationID, "not_attempted")
+	if t.logger != nil {
+		t.logger.Log(observe.Entry{
+			Level:     "info",
+			Event:     "mcp_complete",
+			RequestID: requestID,
+			Operation: "list_catalog",
+			Duration:  time.Since(start),
+			Outcome:   "success",
+			Fields: map[string]any{
+				"operation_id":      operationID,
+				"mcp_method":        "tools_call",
+				"correlation_state": corrState,
+			},
+		})
+	}
+	result := &mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{Text: string(raw)}},
+		StructuredContent: payload,
+	}
+	return t.boundedCallToolResult(req, result, "", errorAttribution{}, emptyContract()), nil
 }
 
 type exposeToolsWire struct {
@@ -1633,6 +1800,7 @@ func searchPayloadForCaller(response, preFilter search.Response, enabled bool) m
 			"tool_name":   toolName,
 			"description": description,
 			"score":       result.Score,
+			"read_only":   result.ReadOnly,
 		})
 	}
 	reasons := make([]string, 0, len(response.DegradedReasons))

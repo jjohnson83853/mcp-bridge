@@ -1,0 +1,106 @@
+{
+ "candidateId": "search-readonly-hint-r13",
+ "revision": "r1",
+ "feature": "search-readonly-hint",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/search-readonly-hint-r9-spec-r1.md",
+   "sha256": "12218a47d0e6b85a8d986a1eaaac32ed175b8f11848b8808c0342177551180fb"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-scope-r9.json",
+   "sha256": "64443f1d1419d50fd2c814d35f29ab5da30a43baead2ed5f9cdf31d1c7c4d4f0"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/delta-r9-completed.json",
+   "sha256": "2757d4d93df0ba0ca5fa9b67b379e8a9bbe7f2fe27b00cd37aaf7264038d6947"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+   "sha256": "e0c7f5bfc33138b59516669c1b3bbc2c06167ee543e6c8575a74438b8408dff9"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/refiner-assessment.md",
+   "sha256": "017817cbbcb83ccebeca5957cf57e7a2a2cd3661c5ade7a46aa627bd679cd829"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/issue.json",
+   "sha256": "d293b95da4d7f1b4616c340a36efa653ecfe5449c308876bc7f2428b06c62a8f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-cr1-output.md",
+   "sha256": "a3bd4367562683d8b95d109ef5db729f91df4d2a85a609c3285632e558b13757"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/search/search.go",
+   "sha256": "04649e4cc5ccd612ae854dda610408a8c4f642315d2c985787216149b0776d8d"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/catalog/schema.go",
+   "sha256": "3375590ab43a7a5ee7197b6d262d40201dbdfe732c084858e7048fc6c1c2b68f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+   "sha256": "071f6f3101be424a3b6b8531f40599fa5b5e96bf01de6f61febf78a3bf7289f5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+   "sha256": "ae955b77c568b25c726a6002c3413f22b8ce70f9db12d387b4e7d8008875d7c7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/dedicated.go",
+   "sha256": "d46a317c04e06a61efa5ffe737d570aae7de2becacff44337f6eb939f1e722ad"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/tool_metadata.go",
+   "sha256": "c6e299f018dc7868388f7b4c224f5c2f424892875281a2ed20c9e71e9f11eae6"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tool_metadata.go",
+   "sha256": "33f05a86a797d62e6c7b7a574c8948f4d3f174a143a859e8c95d13e795d6d8cf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/core/tool_metadata.go",
+   "sha256": "53959a59ae8545bd6ca6965202eb7d26db7a9fa12cdddfbfa4ff12d36953cda9"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/httpdiagnostics.go",
+   "sha256": "d7e1f6247cc93d3f6a53cfc95b263576711e7586d1a3396f71dad18d7d6b49bf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+   "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/bounds.go",
+   "sha256": "193bfe5f1251726b088875c07b4eae250149ae514070706a34704086efea5ceb"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/README.md",
+   "sha256": "733ce0b54a55ccec1e461cf1cf0de739f819a5cab702049bede4e9c65bddcab3"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/spec-r1-retained-1d925eea.md",
+   "sha256": "1d925eea5f6d915196ec3009f34b85bcf1b2bf062329d82a2cc7e8468074ab3f"
+  }
+ ],
+ "reviewers": [
+  {
+   "name": "ReviewSearchReadonlyR13",
+   "taskId": "CR1",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "payloadPath": ".omp/artifacts/issue166/payload-r13.json"
+  },
+  {
+   "name": "CriticSearchReadonlyR13",
+   "taskId": "CT1",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "payloadPath": ".omp/artifacts/issue166/payload-r13.json"
+  }
+ ]
+}

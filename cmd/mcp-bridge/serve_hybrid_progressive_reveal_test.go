@@ -401,6 +401,7 @@ func TestServeHybridProgressiveRevealPages(t *testing.T) {
 		catalog.ToolCallTool:       false,
 		catalog.ToolRetrieveResult: false,
 		catalog.ToolExposeTools:    false,
+		catalog.ToolListCatalog:    false,
 		"alpha__read":              false,
 	}
 	seen := make(map[string]bool, len(expected))

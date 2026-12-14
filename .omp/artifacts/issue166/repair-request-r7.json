@@ -1,0 +1,31 @@
+{
+ "schemaVersion": 1,
+ "kind": "spec-repair-round",
+ "lineage": "search-readonly-hint",
+ "candidateId": "search-readonly-hint-r7",
+ "installCandidateId": "search-readonly-hint-r7",
+ "reviewedCandidateId": "search-readonly-hint-r1b",
+ "revision": "r1",
+ "authorIds": [
+  "planner"
+ ],
+ "mode": "repair",
+ "priorPath": ".omp/artifacts/issue166/spec-r1.md",
+ "resultPath": ".omp/artifacts/issue166/delta-r7.json",
+ "deltaOutPath": ".omp/artifacts/issue166/delta-r7-completed.json",
+ "scopePacketPath": ".omp/artifacts/issue166/review-scope-r7.json",
+ "costPath": ".omp/artifacts/issue166/repair-cost-r7.json",
+ "reviewers": [
+  {
+   "name": "ReviewSearchReadonlyR7",
+   "taskId": "CR1",
+   "reviewerId": "code-reviewer"
+  },
+  {
+   "name": "CriticSearchReadonlyR7",
+   "taskId": "CT1",
+   "reviewerId": "critic"
+  }
+ ],
+ "payloadPath": ".omp/artifacts/issue166/payload-r7.json"
+}

@@ -70,6 +70,7 @@ func NewDedicated(opts DedicatedOptions) (*Dedicated, error) {
 // server. Every page must succeed: a partial or malformed discovery is an error
 // so the caller keeps its last-known-good catalog instead of a truncated one.
 func (d *Dedicated) Discover(ctx context.Context) ([]core.ToolDefinition, error) {
+	d.client.annotations.beginAttempt()
 	status := &discoveryHTTPStatus{}
 	ctx = context.WithValue(ctx, discoveryHTTPStatusKey{}, status)
 	var session *mcp.ClientSession
@@ -129,7 +130,11 @@ func (d *Dedicated) Discover(ctx context.Context) ([]core.ToolDefinition, error)
 			if err != nil {
 				return nil, d.reportDiscoveryFailure(ctx, status, "tools_list", started, err)
 			}
-			metadata, err := metadataFromSDKTool(tool)
+			var captured *annotationRecord
+			if record, ok := d.client.annotations.lookup(tool.Name); ok {
+				captured = &record
+			}
+			metadata, err := metadataFromSDKTool(tool, captured)
 			if err != nil {
 				return nil, d.reportDiscoveryFailure(ctx, status, "tools_list", started, err)
 			}

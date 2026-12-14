@@ -213,6 +213,24 @@ func TestToolMetadataAnnotationsShape(t *testing.T) {
 	}
 }
 
+// TestToolMetadataAnnotationHintBooleanOnly verifies the YAML shape gate
+// rejects null and non-boolean readOnlyHint patch values: patch hints are
+// boolean-only (!!bool required), so no patch-null effective value can
+// reach derivation. core.Validate is not the oracle for this rejection.
+func TestToolMetadataAnnotationHintBooleanOnly(t *testing.T) {
+	requireClientSecret(t)
+	for name, hint := range map[string]string{
+		"null":   "",
+		"string": `"true"`,
+		"number": "1",
+	} {
+		cfgText := metadataDefaultsConfig("    tool_metadata:\n      defaults:\n        annotations:\n          readOnlyHint: " + hint + "\n")
+		if _, err := Parse([]byte(cfgText), "."); err == nil {
+			t.Errorf("%s readOnlyHint patch: Parse accepted a non-boolean hint; want rejection at the config shape gate", name)
+		}
+	}
+}
+
 // TestValidateMetadataMemberAnnotations verifies the programmatic shape gate
 // mirrors the parse-time annotation contract: unknown keys, non-string
 // titles and non-boolean hints are rejected.
@@ -224,6 +242,7 @@ func TestValidateMetadataMemberAnnotations(t *testing.T) {
 		{"unknown key", map[string]any{"audience": "user"}},
 		{"non-string title", map[string]any{"title": true}},
 		{"non-boolean hint", map[string]any{"readOnlyHint": "yes"}},
+		{"null hint", map[string]any{"readOnlyHint": nil}},
 	}
 	for _, tc := range cases {
 		if err := validateMetadataMember("annotations", tc.member); err == nil {
@@ -458,6 +477,7 @@ func TestToolMetadataExceptionsPublicFingerprint(t *testing.T) {
 		t.Fatal("credential identity changed with a metadata-only config edit (RED)")
 	}
 }
+
 // TestProgressiveMetadataEligibility accepts an exact same-server selector
 // even when the config does not pin the target; the accepted candidate
 // catalog validates that selector later.

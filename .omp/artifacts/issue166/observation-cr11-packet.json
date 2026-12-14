@@ -1,0 +1,201 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "search-readonly-hint-r33",
+ "revision": "r1",
+ "invocationId": "3f8da4cb-7a3b-4523-aa38-59ebddd57d56",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/search-readonly-hint-r32-spec-r1.md",
+   "sha256": "d654dadf43321ecadba9d3ec9c58d92b5d31ebd8c5bae3af7af177c71762768e"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/spec-r1-r1-retained-e2307848.md",
+   "sha256": "e230784835ff5d77f5b9b02610e7e7276be7cb1a6757f6565ede5f729a9c6b3c"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-scope-r32.json",
+   "sha256": "1e305c8a5a087b76b20c5ec2aec42a4e6c9a068d6accdff1dc1f6ef80fa251a8"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/delta-r32-completed.json",
+   "sha256": "984e1d6e71aadaafe45738a3ea71b6bedfd45ed60f861fb4710fa0b82a2efd4a"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/envelope-amendment-r32.json",
+   "sha256": "f498eb1f52ed045a9cb5f615aed8420256263f13a14003186fd7626084745e18"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+   "sha256": "d993269ae815ddf70fe0f5df253fc094e14e7987692accd7df620eb0a8c006ba"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/refiner-assessment.md",
+   "sha256": "017817cbbcb83ccebeca5957cf57e7a2a2cd3661c5ade7a46aa627bd679cd829"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/issue.json",
+   "sha256": "d293b95da4d7f1b4616c340a36efa653ecfe5449c308876bc7f2428b06c62a8f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/search/search.go",
+   "sha256": "1b23fbc7fa58f074cf82c18d30997d6d2fb2b86d0818678ae924ca6c9dd4e285"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/catalog/schema.go",
+   "sha256": "476674e05de7179591f6906f012d3763533100b85b8f8ffbc48935128eec57d5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+   "sha256": "cd015de0a4e72a9fffbfd72b81f231b155f2bf7c4d007782b4aa183c052da4ab"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+   "sha256": "cdcb04a8360f4e12d9ec7f353e9e807dcead65fe89370ca1f48e720a68507cc6"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/dedicated.go",
+   "sha256": "e5909ca1dd70db811f16d1b081fed3748bc1a1f3b71af411e00fe099c53299b7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/tool_metadata.go",
+   "sha256": "7fd13a425c1e205fe6f87d003d4c8bb5912fecd7795f7f9ba1f8a30f9b71a8b5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tool_metadata.go",
+   "sha256": "09517b05d041db7a37d517bdeb067f03883c3634866066b9b87e5cf330b45f30"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/core/tool_metadata.go",
+   "sha256": "53959a59ae8545bd6ca6965202eb7d26db7a9fa12cdddfbfa4ff12d36953cda9"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata.go",
+   "sha256": "ad3b1842c0a07c75e1a8f343093a41319c12d7ef8d83581c1616542fa7de8886"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata_test.go",
+   "sha256": "6d5b8699661cf5a975ebb5dd5c542edcbf02f221f2c893ea54283d2c9d1f6dbf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/httpdiagnostics.go",
+   "sha256": "dc2bc85f7a73b21d0dac56983923bc68138b94ef255cb60c20bafbfd96e45d1a"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+   "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/envelope.go",
+   "sha256": "71c6e0daeb55cd5a7c7055df508785df9c1bdd77d3fbfb972a7c9ed51a6a20c7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
+   "sha256": "21d670d7da6fb68bc5f4275fd84057d8bc72f286dd0efe797fa9f5ab87f11525"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/bounds.go",
+   "sha256": "193bfe5f1251726b088875c07b4eae250149ae514070706a34704086efea5ceb"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/README.md",
+   "sha256": "733ce0b54a55ccec1e461cf1cf0de739f819a5cab702049bede4e9c65bddcab3"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_logging_test.go",
+   "sha256": "e58eeb5d6584c3eb52ed98518fbbb8e6c97a4159df60d547eea1200fc0b1a18c"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewSearchReadonlyR33",
+   "taskId": "CR1",
+   "agent": "code-reviewer",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r33",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "code-reviewer",
+   "taskSha256": "a44c8b74a56e68fe178bf796680129a0adbab75ec5e72c83b4366af00329f44c",
+   "instructionsSha256": "24faaa8110d219e465dbc0cd39f28487de1eb7b74b8ce93cee27323450ccee14",
+   "requestSha256": "5adf4e1d5a3c3cd85450b3c1c6ff545c794cd0b26b7efbb6fc43c2153b5a7162"
+  },
+  {
+   "name": "CriticSearchReadonlyR33",
+   "taskId": "CT1",
+   "agent": "critic",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r33",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "critic",
+   "taskSha256": "385f969efd22b765db3a8bb7f1ac25a14049768ab76132fb9ad26bef23fcaa3a",
+   "instructionsSha256": "24faaa8110d219e465dbc0cd39f28487de1eb7b74b8ce93cee27323450ccee14",
+   "requestSha256": "616b17e892f620497ca2d95b6ee39112e18004a86416024759bc47f6cc665944"
+  }
+ ],
+ "output": "## Code Review Summary\n\n**Mode:** specification, repair pass. **Candidate:** `search-readonly-hint-r33` r1 = `.omp/artifacts/search-readonly-hint-r32-spec-r1.md` sha256 `d654dadf\u2026` (bound by `candidate-request-r33.json:13-16`), prior `e2307848\u2026`, delta `delta-r32-completed.json`.\n**Files Reviewed:** 17\n**Total Issues:** 3 (0 blocking: 0 CRITICAL / 0 HIGH / 1 MEDIUM / 2 LOW)\n\n### Closure verification \u2014 T4-LOGGING-BOUND: CLOSED\nAll four required surfaces now name `cmd/mcp-bridge/serve_logging_test.go`:\n- T4 projection effects (`\u2026-r32-spec-r1.md:74`); prior projection is identical minus exactly this path, matching the delta.\n- Envelope addition enumeration is now 18 paths and distinct from the prior 17 only by this file (`:84`); 18-count verified.\n- AC12 T4-owned enumeration states file, `:158`, category, and `go test ./cmd/mcp-bridge/` (`:106`).\n- No-weaken exception lists `4096 -> 8192` (`:85`); `:46` task text repeats the byte-bound rationale.\nBound confirmed: `serve_logging_test.go:156-159` (`maxResponseBytes = 4096` for SessionBinding). `4679` is consistent with supplied evidence (`issue166/planner-repair16-prepare.json`: baseline ~4019 + sixth descriptor ~660B); the post-T3 baseline fitting 4096 is corroborated by `t3-completion.json` (`./cmd/mcp-bridge/` exit 0). The response-size bucket (`serve_logging_test.go:193-203`) maps both 4019 and 4679 to `le_16k`, so the bound is the only needed edit. A repo sweep found no other response-size bound (only `serve_oauth_diagnostics_test.go` record limits and a request-length fixture, both independent).\n\n### Issues\n[MEDIUM][ledger-state-drift][pre-existing, not repair-introduced] Envelope phrasing now double-counts\nFile: `.omp/artifacts/search-readonly-hint-r32-spec-r1.md:84`\nID: CR33-1\nConfidence: HIGH\nIssue: \"replace canonical `writePaths` with the prior list plus exactly these 18 paths\" \u2014 canonical already contains all 17 prior additions (`.omp/plans/execution-state.json:106-151`, incl. `internal/observe/envelope.go`), so the literal delta is one path. `envelope-amendment-r32.json` correctly encodes the full 45-path replacement; the prose does not. Non-blocking because the authoritative artifact is consistent and the prior revision carried the same construction when canonical already held its 17.\nFix: \"the prior list plus `cmd/mcp-bridge/serve_logging_test.go`\", or enumerate the full 45-path list.\n\n[LOW][rationale] 8192 magnitude unargued\nFile: `\u2026-r32-spec-r1.md:106`\nID: CR33-2\nConfidence: HIGH\nIssue: The clause proves 4096 is insufficient but not why 8192 (\u224875% headroom over 4679); it weakly guards future descriptor growth.\nFix: State the chosen margin, or use the nearest sufficient value.\n\n### Open Questions (low-confidence findings \u2014 surfaced, not blocking)\n[LOW] Falsifiable-negative sweep omits two inspected assertions\nFile: `cmd/mcp-bridge/serve_hybrid_coexistence_test.go:189-192`, `cmd/mcp-bridge/prompts_pagesize_serve_test.go:100-145`\nConfidence: LOW\nIssue: The sweep claims exact completeness over \"search-description pins\"/builtin-count categories, yet the coexistence guidance check (substring) and the pagesize core-tool subset are unnamed. Both were inspected and pass unchanged with six builtins (no exact count/description pin), so the T4 effect set remains complete; only the \"any further pin refutes\" wording is overbroad.\nFix: Add both to the no-edit negatives or soften the enumeration claim.\n\n### Positive Observations\n- Correct category distinction: response-size-bound fallout, explicitly separated from count/name pins.\n- Four-place consistency (task effects, envelope, AC12, exception clause) means the failed T4 dispatch is now fully authorized.\n- No requirement/AC semantic change; AC12 names owner, anchor, category, and verifying command.\n\n### Review limits\nRead-only, no shell or Go execution: byte counts and test outcomes are taken from supplied evidence and consistency-checked against source, not re-executed; section sha256 values were not independently recomputed.\n\n### Recommendation\nAPPROVE",
+ "findings": [
+  {
+   "id": "CR33-1",
+   "class": "ledger-state-drift",
+   "severity": "MEDIUM",
+   "anchor": "spec:84",
+   "summary": "Envelope phrasing double-counts: canonical already holds 17 additions; literal delta is one path. Amendment artifact correctly encodes full 45-path replacement. Pre-existing, non-blocking.",
+   "fix": "Wording on next envelope touch."
+  },
+  {
+   "id": "CR33-2",
+   "class": "rationale",
+   "severity": "LOW",
+   "anchor": "spec:106",
+   "summary": "8192 magnitude unargued (~75% headroom over 4679).",
+   "fix": "State margin on next touch; engineer uses 8192 as specd."
+  }
+ ]
+}

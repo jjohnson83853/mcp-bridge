@@ -160,6 +160,28 @@ func TestInboundRequestsUseTheAggregateLabel(t *testing.T) {
 	if m.RecordRequest("", "success") || m.RecordRequest("request", "") {
 		t.Fatal("an empty operation or outcome must be refused")
 	}
+
+	// list_catalog is a tools/call at the metric seam: it surfaces as
+	// tools_call, never as an operation="list_catalog" series, and the
+	// method-level metric vocabulary refuses the tool name outright.
+	compat := NewMetrics([]string{"alpha"})
+	if !compat.RecordRequest("tools_call", "success") {
+		t.Fatal("expected tools_call to be recorded for a list_catalog tool call")
+	}
+	exp = exposition(t, compat)
+	if !strings.Contains(exp, `bridge_requests_total{operation="tools_call",outcome="success",server="_bridge"} 1`) {
+		t.Fatalf("tools_call aggregate series missing: %s", exp)
+	}
+	if compat.RecordRequest("list_catalog", "success") {
+		t.Fatal("list_catalog must be refused as a metric operation")
+	}
+	exp = exposition(t, compat)
+	if strings.Contains(exp, `operation="list_catalog"`) {
+		t.Fatalf("exposition carries a list_catalog series: %s", exp)
+	}
+	if strings.Contains(exp, `bridge_requests_total{operation="tools_call",outcome="success",server="_bridge"} 1`) != true {
+		t.Fatal("refused list_catalog record mutated the tools_call series")
+	}
 }
 
 // TestCatalogAgeAndReadinessArePerServer pins that both gauges carry the finite

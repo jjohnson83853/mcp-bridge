@@ -1,0 +1,589 @@
+{
+  "schemaVersion": 2,
+  "feature": "search-readonly-hint",
+  "revision": "r0",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "spec": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/spec-r1.md",
+    "sha256": "1d925eea5f6d915196ec3009f34b85bcf1b2bf062329d82a2cc7e8468074ab3f",
+    "sectionBindings": {
+      "requirements": {
+        "revision": "r0",
+        "sha256": "3b364123ed1fa4b2342043f3e6ab4417be838de665083a62c0abcf756ed792ea"
+      },
+      "design": {
+        "revision": "r0",
+        "sha256": "6646335decdf6ce047fb64ccb88cbaa672a4765a3a983667788f7969ebeae9aa"
+      },
+      "tasks": {
+        "revision": "r0",
+        "sha256": "86f8604998fa68cde0d8a9eadd3b74d593718aebbd8a7c3eafbf6596a6b9a69a"
+      },
+      "envelope": {
+        "revision": "r0",
+        "sha256": "fad70d42be938f3d3a831421b35a8a751d2bf2b2717bd85754b782ac120e5e12"
+      }
+    }
+  },
+  "packet": {
+    "digest": "c2d89f31ef85ddd0d1b0f3aa3440b7bfc44a256c4bf73b6ccbb765450a0690f3",
+    "branches": [
+      {
+        "id": "search-readonly-hint-r1",
+        "answerIds": [],
+        "taskIds": [
+          "CR1",
+          "CT1",
+          "T1",
+          "T2",
+          "T3",
+          "T4",
+          "T5",
+          "T6"
+        ],
+        "envelopeId": "env-search-readonly-hint-r1",
+        "sectionBindings": {
+          "requirements": {
+            "revision": "r0",
+            "sha256": "3b364123ed1fa4b2342043f3e6ab4417be838de665083a62c0abcf756ed792ea"
+          },
+          "design": {
+            "revision": "r0",
+            "sha256": "6646335decdf6ce047fb64ccb88cbaa672a4765a3a983667788f7969ebeae9aa"
+          },
+          "tasks": {
+            "revision": "r0",
+            "sha256": "86f8604998fa68cde0d8a9eadd3b74d593718aebbd8a7c3eafbf6596a6b9a69a"
+          },
+          "envelope": {
+            "revision": "r0",
+            "sha256": "fad70d42be938f3d3a831421b35a8a751d2bf2b2717bd85754b782ac120e5e12"
+          }
+        }
+      }
+    ],
+    "selectedBranchId": "search-readonly-hint-r1"
+  },
+  "envelope": {
+    "id": "env-search-readonly-hint-r1",
+    "root": "/home/opencode/projects/default/mcp-bridge",
+    "allowedTaskIds": [
+      "CR1",
+      "CT1",
+      "T1",
+      "T2",
+      "T3",
+      "T4",
+      "T5",
+      "T6"
+    ],
+    "readPaths": [
+      ".omp/artifacts/issue166",
+      ".omp/artifacts/issue166/refiner-assessment.md",
+      ".omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+      "README.md",
+      "go.mod",
+      "internal/catalog",
+      "internal/catalog/schema.go",
+      "internal/config",
+      "internal/config/bounds.go",
+      "internal/core",
+      "internal/core/tool_metadata.go",
+      "internal/observe",
+      "internal/observe/httpdiagnostics.go",
+      "internal/observe/metrics.go",
+      "internal/search",
+      "internal/search/search.go",
+      "internal/service",
+      "internal/service/session_exposure.go",
+      "internal/service/tool_metadata.go",
+      "internal/service/tools.go",
+      "internal/storage",
+      "internal/upstream",
+      "internal/upstream/dedicated.go",
+      "internal/upstream/tool_metadata.go"
+    ],
+    "writePaths": [
+      "README.md",
+      "internal/catalog/catalog_test.go",
+      "internal/catalog/schema.go",
+      "internal/observe/httpdiagnostics.go",
+      "internal/observe/log.go",
+      "internal/observe/log_test.go",
+      "internal/observe/metrics.go",
+      "internal/observe/metrics_test.go",
+      "internal/search/edge_test.go",
+      "internal/search/search.go",
+      "internal/search/search_test.go",
+      "internal/service/builtin_guidance_test.go",
+      "internal/service/list_catalog_test.go",
+      "internal/service/progressive_session_test.go",
+      "internal/service/read_only_discovery_test.go",
+      "internal/service/session_exposure.go",
+      "internal/service/tool_metadata.go",
+      "internal/service/tool_metadata_test.go",
+      "internal/service/tools.go",
+      "internal/service/tools_publish_atomic_test.go",
+      "internal/service/tools_test.go",
+      "internal/upstream/annotations_presence_test.go",
+      "internal/upstream/dedicated.go",
+      "internal/upstream/raw_annotations.go",
+      "internal/upstream/runtime.go",
+      "internal/upstream/tool_metadata.go",
+      "internal/upstream/tool_metadata_test.go"
+    ],
+    "allowedEffects": [
+      "read",
+      "write",
+      "test"
+    ],
+    "forbiddenEffects": [
+      "network",
+      "publish",
+      "deploy",
+      "schedule",
+      "credentials",
+      "infrastructure"
+    ],
+    "decisionPolicy": {
+      "technicalDecisionIds": [],
+      "ownerCategories": []
+    },
+    "retryPolicy": {
+      "maxAttempts": 1,
+      "resetOn": [
+        "owner-signal",
+        "material-evidence"
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "id": "CR1",
+      "stage": "research",
+      "status": "pending",
+      "blockedBy": [],
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+          ".omp/artifacts/issue166/refiner-assessment.md",
+          "internal/search/search.go",
+          "internal/catalog/schema.go",
+          "internal/service/tools.go",
+          "internal/upstream/tool_metadata.go",
+          "internal/upstream/dedicated.go",
+          "internal/core/tool_metadata.go",
+          "internal/service/tool_metadata.go"
+        ]
+      },
+      "acceptanceIds": [],
+      "evidenceIds": [],
+      "agentRoles": [
+        "code-reviewer"
+      ],
+      "requires": []
+    },
+    {
+      "id": "CT1",
+      "stage": "research",
+      "status": "pending",
+      "blockedBy": [],
+      "effects": {
+        "kind": "read",
+        "paths": [
+          ".omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+          ".omp/artifacts/issue166/refiner-assessment.md",
+          "internal/service/tools.go",
+          "internal/service/session_exposure.go",
+          "internal/observe/httpdiagnostics.go",
+          "internal/observe/metrics.go",
+          "internal/config/bounds.go",
+          "README.md"
+        ]
+      },
+      "acceptanceIds": [],
+      "evidenceIds": [],
+      "agentRoles": [
+        "critic"
+      ],
+      "requires": []
+    },
+    {
+      "id": "T1",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/upstream/dedicated.go",
+          "internal/upstream/tool_metadata.go",
+          "internal/upstream/raw_annotations.go",
+          "internal/upstream/runtime.go",
+          "internal/upstream/tool_metadata_test.go",
+          "internal/upstream/annotations_presence_test.go"
+        ]
+      },
+      "acceptanceIds": [
+        "AC1"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ],
+      "requires": []
+    },
+    {
+      "id": "T2",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/search/search.go",
+          "internal/search/search_test.go",
+          "internal/search/edge_test.go",
+          "internal/catalog/schema.go",
+          "internal/catalog/catalog_test.go"
+        ]
+      },
+      "acceptanceIds": [
+        "AC4",
+        "AC5",
+        "AC11"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ],
+      "requires": []
+    },
+    {
+      "id": "T3",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [
+        "T2"
+      ],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/service/tools.go",
+          "internal/service/tool_metadata.go",
+          "internal/service/tools_test.go",
+          "internal/service/builtin_guidance_test.go"
+        ]
+      },
+      "acceptanceIds": [
+        "AC2",
+        "AC3"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ],
+      "requires": []
+    },
+    {
+      "id": "T4",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [
+        "T3"
+      ],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/catalog/schema.go",
+          "internal/service/tools.go",
+          "internal/service/session_exposure.go",
+          "internal/service/list_catalog_test.go",
+          "internal/observe/httpdiagnostics.go",
+          "internal/observe/log.go",
+          "internal/observe/metrics.go",
+          "internal/observe/log_test.go",
+          "internal/observe/metrics_test.go"
+        ]
+      },
+      "acceptanceIds": [
+        "AC6",
+        "AC7",
+        "AC8",
+        "AC10",
+        "AC12"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ],
+      "requires": []
+    },
+    {
+      "id": "T5",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [
+        "T4"
+      ],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "README.md",
+          "internal/service/builtin_guidance_test.go",
+          "internal/service/tools_test.go",
+          "internal/service/tools_publish_atomic_test.go",
+          "internal/service/progressive_session_test.go",
+          "internal/service/tool_metadata_test.go"
+        ]
+      },
+      "acceptanceIds": [
+        "AC12"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ],
+      "requires": []
+    },
+    {
+      "id": "T6",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [
+        "T1",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/service/read_only_discovery_test.go"
+        ]
+      },
+      "acceptanceIds": [
+        "AC9"
+      ],
+      "evidenceIds": [],
+      "agentRoles": [
+        "engineer"
+      ],
+      "requires": []
+    }
+  ],
+  "gate": {
+    "markerPath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/search-readonly-hint/gate-marker.md",
+    "activationEvidenceIds": []
+  },
+  "acceptance": [
+    {
+      "id": "AC1",
+      "requirementIds": [
+        "R3"
+      ],
+      "ownerTaskIds": [
+        "T1"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC2",
+      "requirementIds": [
+        "R1"
+      ],
+      "ownerTaskIds": [
+        "T3"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC3",
+      "requirementIds": [
+        "R4"
+      ],
+      "ownerTaskIds": [
+        "T3"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC4",
+      "requirementIds": [
+        "R2"
+      ],
+      "ownerTaskIds": [
+        "T2"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC5",
+      "requirementIds": [
+        "R2"
+      ],
+      "ownerTaskIds": [
+        "T2"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC6",
+      "requirementIds": [
+        "R5"
+      ],
+      "ownerTaskIds": [
+        "T4"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC7",
+      "requirementIds": [
+        "R5"
+      ],
+      "ownerTaskIds": [
+        "T4"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC8",
+      "requirementIds": [
+        "R5"
+      ],
+      "ownerTaskIds": [
+        "T4"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC9",
+      "requirementIds": [
+        "R4"
+      ],
+      "ownerTaskIds": [
+        "T6"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC10",
+      "requirementIds": [
+        "R6"
+      ],
+      "ownerTaskIds": [
+        "T4"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC11",
+      "requirementIds": [
+        "R1"
+      ],
+      "ownerTaskIds": [
+        "T2"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC12",
+      "requirementIds": [
+        "R6"
+      ],
+      "ownerTaskIds": [
+        "T4",
+        "T5"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    }
+  ],
+  "actors": {
+    "plannerId": "planner",
+    "implementerIds": [
+      "engineer"
+    ]
+  },
+  "authorization": null,
+  "blockers": [],
+  "capabilities": [],
+  "decisions": [],
+  "evidence": [],
+  "reviews": null,
+  "sources": [
+    {
+      "id": "src-ticket-166",
+      "kind": "repository",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/plans/search-readonly-hint/sources/src-ticket-166.snapshot",
+        "sha256": "e0c7f5bfc33138b59516669c1b3bbc2c06167ee543e6c8575a74438b8408dff9"
+      },
+      "locator": ".omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+      "recordedAt": "2026-12-14T02:12:43Z"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "R1",
+      "summary": "Tri-state read_only on every search_tools result from effective annotations.readOnlyHint"
+    },
+    {
+      "id": "R2",
+      "summary": "read_only boolean filter at eligibility before ranking/limiting, intersected with servers filter"
+    },
+    {
+      "id": "R3",
+      "summary": "Absent-vs-false retention across wire/discovery/storage/index/payload hops"
+    },
+    {
+      "id": "R4",
+      "summary": "Effective precedence pin > tool_metadata > source identical on search/listing/describe_tool"
+    },
+    {
+      "id": "R5",
+      "summary": "Full catalog listing list_catalog: complete principal-visible catalog, tri-state per entry, revision-pinned paging"
+    },
+    {
+      "id": "R6",
+      "summary": "Surface integration and observability vocabulary on existing pipeline, no new endpoint/stack"
+    }
+  ]
+}

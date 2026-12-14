@@ -1,0 +1,36 @@
+{
+ "candidateId": "search-readonly-hint-r29",
+ "revision": "r1",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "CR29-L1",
+   "class": "evidence-scope",
+   "severity": "LOW",
+   "anchor": "spec:84",
+   "summary": "Completion T1/T2 only proves containment for already-rooted effects; receipts exempt from dispatch write check. Harmless additions.",
+   "fix": "Name pre-T3 gate asserting canonical writePaths equals 43-path list (coordinator verifies post-amendment)."
+  },
+  {
+   "id": "CR29-L2",
+   "class": "ambiguity",
+   "severity": "LOW",
+   "anchor": "spec:84 prior list",
+   "summary": "Prior list referent unnamed (27-path canonical writePaths).",
+   "fix": "Wording on next envelope touch."
+  },
+  {
+   "id": "CR29-L3",
+   "class": "evidence-precision",
+   "severity": "LOW",
+   "anchor": "spec:84 invariant",
+   "summary": "receipt_<id>.json exempt from WRITE-root dispatch check; 6 of 16 additions unnecessary-but-harmless.",
+   "fix": "None required."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/issue166/review-cr9-output.md",
+ "dispatchName": "ReviewSearchReadonlyR29",
+ "format": "installed",
+ "recordedAt": "2026-12-14T11:19:03Z"
+}

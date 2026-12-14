@@ -1,6 +1,69 @@
 {
-  "task": "T3",
-  "command": "go test ./internal/search ./internal/service -count=1",
-  "exit_code": 0,
-  "summary": "GREEN: searchPayloadForCaller adds always-present sorted servers array copied from Response.Backends (server/status/availability/reason/tools); searchTools policy filtering intersects servers entries and upstream_unavailable degraded reasons with principal-visible set (AllowsServer OR allowed published binding; absent server visible only via server grant), global reasons/results filtering unchanged, no search.go/eligible/revision/descriptor changes. RED first: payload missing servers key, servers empty, upstream_unavailable:beta leaked under policy. Tests: extended payload-key test in tools_test.go and TestToolSurfaceSearchToolsServersBlock (policy-disabled mirror + Servers narrowing, hidden present/absent beta, per-tool present beta published count 2 vs allowed 1, absent beta per-tool hidden); updated discovery_paging_test.go search golden for additive servers block and tools_test.go byte-budget fixture sizing. Files changed: internal/service/tools.go, internal/service/tools_test.go, internal/service/discovery_paging_test.go, .omp/artifacts/receipt_T3.json."
+  "task_id": "T3",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T3.json",
+  "telemetry_ref": null,
+  "summary": "Service search reveal: effectiveReadOnlyHint (pin view > configured derivation > source, derive-error source fallback, absent/null -> nil) populates snapshot Document.ReadOnly; searchPayloadForCaller emits read_only on every hit (typed nil marshals present null); search guidance gains the read_only clause after the describe_tool sentence and before the pinned clause in both branches. Pins updated: compact-hit fields, paging golden, builtin/hybrid guidance descriptions, byte-budget fixture names (34->16 x's, 50->32 chars) to keep the <=2048 serialized budget with the new field, plus config null/non-boolean hint rejection tests. Spec validation passes.",
+  "error_code": null,
+  "spec": "search-readonly-hint",
+  "revision": "r1",
+  "spec_sha256": "b66e23eb6c5fbd5e2d119c37900512681717e37a2a2c4a7f1d47c2ebd7ea7b59",
+  "commands": [
+    {
+      "command": "go test ./internal/service/ -run 'TestToolSurfaceSearchToolsReadOnlyTriState|TestEffectiveReadOnlyHintPrecedence' -count=1",
+      "exit_code": 1,
+      "step": "RED (compile): undefined effectiveReadOnlyHint in new internal precedence test"
+    },
+    {
+      "command": "go test ./internal/service/ -run 'TestToolSurfaceSearchToolsReadOnlyTriState|TestToolSurfaceSearchToolsReadOnlyPrecedence|TestEffectiveReadOnlyHintPrecedence|TestToolSurfaceSearchToolsCompactHitFields' -count=1 -v",
+      "exit_code": 1,
+      "step": "RED (behavioral, helper implemented but unwired): TestEffectiveReadOnlyHintPrecedence PASS; payload hits lack read_only key (want read_only key always present); compact-hit pin fails fields=description/score/tool_name"
+    },
+    {
+      "command": "go test ./internal/config/ -run 'TestToolMetadataAnnotationHintBooleanOnly|TestValidateMetadataMemberAnnotations' -count=1 -v",
+      "exit_code": 0,
+      "step": "Config gate cases pass pre-implementation: existing !!bool YAML gate already rejects null/string/number hints and programmatic nil; tests pin that behavior (core.Validate not asserted)"
+    },
+    {
+      "command": "go test ./internal/service/ -run 'TestToolSurfaceSearchToolsReadOnlyTriState|TestToolSurfaceSearchToolsReadOnlyPrecedence|TestEffectiveReadOnlyHintPrecedence|TestToolSurfaceSearchToolsCompactHitFields|TestBuiltinGuidance|TestPagingAllSurfaces' -count=1 -v",
+      "exit_code": 0,
+      "step": "GREEN targeted: tri-state true/false/null/null payload, precedence (server-default, exact-tool, pinned), paging golden with read_only null, guidance pins"
+    },
+    {
+      "command": "go test ./internal/service/ ./internal/config/ ./cmd/mcp-bridge/ -count=1",
+      "exit_code": 0,
+      "step": "Spec validation command; ok service, ok config, ok cmd/mcp-bridge (one earlier full run flaked TestChatGPTOAuthAndActionDiscoveryWire 401 under load; passed solo and on rerun)"
+    },
+    {
+      "command": "go vet ./internal/service/ ./internal/config/ ./cmd/mcp-bridge/",
+      "exit_code": 0,
+      "step": "vet"
+    },
+    {
+      "command": "gofmt -l internal/service/tools.go internal/service/tool_metadata.go internal/service/tools_test.go internal/service/builtin_guidance_test.go internal/service/discovery_paging_test.go internal/config/tool_metadata_test.go cmd/mcp-bridge/serve_hybrid_metadata_test.go",
+      "exit_code": 0,
+      "step": "format check (no files listed)"
+    }
+  ],
+  "red_evidence": {
+    "compile": "undefined: effectiveReadOnlyHint (builtin_guidance_test.go:312,317)",
+    "behavioral": "search hit = map[description:pinned zzrotrue tool score:... tool_name:alpha__read]; want read_only key always present; compact hit fields lacked read_only"
+  },
+  "green_evidence": "ok internal/service; ok internal/config; ok cmd/mcp-bridge (exit 0). Payload tri-state true/false/null/null with key present; precedence server-default true over source false, exact-tool false over source true/default, pin view wins with no per-key fall-through, pinned-no-view falls through to source true/false, derive-error (unknownHint patch -> Validate failure) falls back to source.",
+  "filesChanged": [
+    "internal/service/tools.go",
+    "internal/service/tool_metadata.go",
+    "internal/service/tools_test.go",
+    "internal/service/builtin_guidance_test.go",
+    "internal/service/discovery_paging_test.go",
+    "internal/config/tool_metadata_test.go",
+    "cmd/mcp-bridge/serve_hybrid_metadata_test.go",
+    ".omp/artifacts/receipt_T3.json"
+  ],
+  "unchanged_effect_path": "internal/service/discovery_paging_test.go describe golden unchanged apart from search hits gaining read_only null; name_grammar_test.go not edited (clause placed before pinned clause, split intact, full service suite passes).",
+  "notes": [
+    "Guidance clause: 'Every search result carries read_only (true, false, or null when unknown); pass read_only to filter by it.' inserted immediately after the describe_tool full-schemas sentence in both renderBuiltinDescriptors branches.",
+    "Byte-budget fixture retuned (names 50->32 chars) because read_only appears in both text and structured content (~36 bytes/hit); the <=2048 serialized invariant and description-at-max intent are preserved.",
+    "Precedence/direct helper cases that YAML config cannot reach (pin view without hint, pinned-no-view with derivation present, derive-error) are pinned by TestEffectiveReadOnlyHintPrecedence in internal/service/builtin_guidance_test.go (internal package seam); payload-level cases run through the external harness in tools_test.go."
+  ]
 }

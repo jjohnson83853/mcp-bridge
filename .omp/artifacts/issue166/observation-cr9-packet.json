@@ -1,0 +1,201 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "search-readonly-hint-r29",
+ "revision": "r1",
+ "invocationId": "fc0271cd-701d-4d63-8243-ff7a2e8e500e",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/search-readonly-hint-r28-spec-r1.md",
+   "sha256": "b66e23eb6c5fbd5e2d119c37900512681717e37a2a2c4a7f1d47c2ebd7ea7b59"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/spec-r1-r1-retained-abb3c8f9.md",
+   "sha256": "abb3c8f9cc45eb2de3d1046506d2d6c477aed7dcc395907d9a2e51b1cd433121"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-scope-r28.json",
+   "sha256": "548b2d416675033e237cfdeed51f2542244ce37b15425b517bb55a430ceb753a"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/delta-r28-completed.json",
+   "sha256": "2372eed2f8eb5b24cc759535997663715bda939867ef45894e273ad0d2074fa5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/envelope-amendment-r28.json",
+   "sha256": "4c199c6be394d1e8ab498acecabb6caa5e23945619f747dcda2d9dd4f61b3782"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+   "sha256": "d993269ae815ddf70fe0f5df253fc094e14e7987692accd7df620eb0a8c006ba"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/refiner-assessment.md",
+   "sha256": "017817cbbcb83ccebeca5957cf57e7a2a2cd3661c5ade7a46aa627bd679cd829"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/issue.json",
+   "sha256": "d293b95da4d7f1b4616c340a36efa653ecfe5449c308876bc7f2428b06c62a8f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-ct1r27-output.md",
+   "sha256": "872f184a5f82ee77f863b4c1a5871fb544c098f0315c96712993f346c5a8e0a8"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/search/search.go",
+   "sha256": "1b23fbc7fa58f074cf82c18d30997d6d2fb2b86d0818678ae924ca6c9dd4e285"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/catalog/schema.go",
+   "sha256": "a03607592d1ccc197c1336298c5c9597640c0278f4a78396b3bdd5fd5ae43bd3"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+   "sha256": "071f6f3101be424a3b6b8531f40599fa5b5e96bf01de6f61febf78a3bf7289f5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+   "sha256": "ae955b77c568b25c726a6002c3413f22b8ce70f9db12d387b4e7d8008875d7c7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/dedicated.go",
+   "sha256": "e5909ca1dd70db811f16d1b081fed3748bc1a1f3b71af411e00fe099c53299b7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/tool_metadata.go",
+   "sha256": "7fd13a425c1e205fe6f87d003d4c8bb5912fecd7795f7f9ba1f8a30f9b71a8b5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tool_metadata.go",
+   "sha256": "33f05a86a797d62e6c7b7a574c8948f4d3f174a143a859e8c95d13e795d6d8cf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/core/tool_metadata.go",
+   "sha256": "53959a59ae8545bd6ca6965202eb7d26db7a9fa12cdddfbfa4ff12d36953cda9"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata.go",
+   "sha256": "ad3b1842c0a07c75e1a8f343093a41319c12d7ef8d83581c1616542fa7de8886"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata_test.go",
+   "sha256": "a3a55da92e14eaba6496e1d466eb759d23b6ec6f34811376c11951fbbbb306d2"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/httpdiagnostics.go",
+   "sha256": "d7e1f6247cc93d3f6a53cfc95b263576711e7586d1a3396f71dad18d7d6b49bf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+   "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/bounds.go",
+   "sha256": "193bfe5f1251726b088875c07b4eae250149ae514070706a34704086efea5ceb"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/README.md",
+   "sha256": "733ce0b54a55ccec1e461cf1cf0de739f819a5cab702049bede4e9c65bddcab3"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewSearchReadonlyR29",
+   "taskId": "CR1",
+   "agent": "code-reviewer",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r29",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "code-reviewer",
+   "taskSha256": "2856e3a84091a8a8005fa79be797062119f60ecb75fe78bc82e07dc84c90e8bc",
+   "instructionsSha256": "7683973153aece945a06780b96ec7627281661ee6e48dd565370484d10c5c032",
+   "requestSha256": "35af38324e062c7748955342047d49f216fd76c80bb0a1e9188e0409411618d2"
+  },
+  {
+   "name": "CriticSearchReadonlyR29",
+   "taskId": "CT1",
+   "agent": "critic",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r29",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "critic",
+   "taskSha256": "ad1522ddf97afa6c3ff09a8030d035f412b0dd9987ebb77aaa14c523d0a2f751",
+   "instructionsSha256": "7683973153aece945a06780b96ec7627281661ee6e48dd565370484d10c5c032",
+   "requestSha256": "f39a4989aa414ba4b3fbb0774894fd8488c7d147579632a2318d3187364fa957"
+  }
+ ],
+ "output": "## Code Review Summary\n\n**Mode:** specification, pass: **repair**. Candidate `search-readonly-hint-r29`@r1 (assembled text = `.omp/artifacts/issue166/spec-r1.md`, sha `b66e23eb\u2026`; prior `abb3c8f9\u2026`; delta `delta-r28-completed.json`).\n**Files Reviewed:** 9 (spec envelope `:82-85`, projection `:71-76`; state `:106-135,204-390`; amendment/contract/completion/adoption sources).\n**Total Issues:** 3 (0 blocking)\n\n### By Severity\n- CRITICAL 0 \u00b7 HIGH 0 \u00b7 MEDIUM 0 \u00b7 LOW 3\n\n### CT1R27-C1 \u2014 verified **CLOSED**\n- Delta is envelope-only: `:84` count 13\u219216; three paths added verbatim: `internal/service/discovery_paging_test.go`, `internal/config/tool_metadata_test.go` (T3, spec `:73`), `internal/service/progressive_concurrency_lifecycle_test.go` (T4, spec `:74`); the two prose lists at `:84` and `envelope-amendment-r28.json:5-46` agree in set and order (43 entries).\n- Independent missing-set computation: T1\u2013T6 write effects (spec `:71-76`) = 43 distinct files; canonical `writePaths` = 27 (`execution-state.json:106-135`), additions = exactly the 16 named. **Equality holds; no remaining unrooted write effect.**\n- Invariant sentence is accurate: write effects resolve against `writePaths` (`execution-contract-binding.mjs:458`), completion inputs against read\u222awrite roots (`execution-completion.mjs:142`), so T1/T2 success no longer substitutes for T3/T4 authorization.\n\n### Issues\n[LOW][evidence-scope] `:84` still proves containment via `record-completion` for T1/T2 only; T1/T2 effects were already inside canonical roots (+exempt receipts), so their completion cannot evidence that the amendment was applied. Mitigated by the new invariant sentence. Fix: name a pre-T3 gate asserting canonical `writePaths` equals the 43-path list.\n[LOW][ambiguity] `:84` \"the prior list\" still unnamed (prior CR27-A2, open). Fix: \"the current canonical 27-path `writePaths` (`execution-state.json:106-135`)\".\n[LOW][evidence-precision] `:84` says every T1\u2013T6 write effect is checked against WRITE roots, but `receipt_<id>.json` is exempt (`execution-contract-binding.mjs:461-468`); 6 of the 16 additions are unnecessary-but-harmless. Confidence HIGH.\n\n### Open Questions\n[HIGH][authority] Amendment `sourceId` `src-owner-authorization-1a36eb\u2026` (`execution-state.json:663-673`, artifact `owner-adoption-166.txt`) authorizes adopting repaired revisions; it does not name a `writePaths` replacement, and `execution-amendment.mjs:120-124` checks only source kind/existence. Confidence LOW; owner authority is a separate prerequisite, not introduced by this delta.\n\n### Positive Observations\nMinimal exact-set repair; task ownership, ACs, requirements untouched; no new dependency; adoption-chain premise (`execution-revision-adoption.mjs:226-235`) correctly not relied on for authorization.\n\n**Limits:** read-only static review; no hash recomputation, no command execution. Unchanged-section hashes accepted from the bound `review-scope-r28.json`/delta pair, cross-checked against recorded candidate sha. Probe of AC3 seam `internal/config/tool_metadata.go:133` supports the T3 test-only write set (no hidden production edit).\n\n### Recommendation\nAPPROVE",
+ "findings": [
+  {
+   "id": "CR29-L1",
+   "class": "evidence-scope",
+   "severity": "LOW",
+   "anchor": "spec:84",
+   "summary": "Completion T1/T2 only proves containment for already-rooted effects; receipts exempt from dispatch write check. Harmless additions.",
+   "fix": "Name pre-T3 gate asserting canonical writePaths equals 43-path list (coordinator verifies post-amendment)."
+  },
+  {
+   "id": "CR29-L2",
+   "class": "ambiguity",
+   "severity": "LOW",
+   "anchor": "spec:84 prior list",
+   "summary": "Prior list referent unnamed (27-path canonical writePaths).",
+   "fix": "Wording on next envelope touch."
+  },
+  {
+   "id": "CR29-L3",
+   "class": "evidence-precision",
+   "severity": "LOW",
+   "anchor": "spec:84 invariant",
+   "summary": "receipt_<id>.json exempt from WRITE-root dispatch check; 6 of 16 additions unnecessary-but-harmless.",
+   "fix": "None required."
+  }
+ ]
+}

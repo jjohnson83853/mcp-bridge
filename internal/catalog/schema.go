@@ -9,6 +9,7 @@ const (
 	ToolCallTool       = "call_tool"
 	ToolRetrieveResult = "retrieve_result"
 	ToolExposeTools    = "expose_tools"
+	ToolListCatalog    = "list_catalog"
 )
 
 // Draft202012 is the JSON Schema draft URI.
@@ -52,6 +53,36 @@ func SearchToolsInputSchema(topKDefault, topKMax int) map[string]any {
 				"type":        "array",
 				"uniqueItems": true,
 				"items":       map[string]any{"type": "string", "pattern": ServerIDPattern},
+			},
+			"read_only": map[string]any{
+				"type": "boolean",
+			},
+		},
+	}
+}
+
+// ListCatalogInputSchema returns the exact list_catalog inputSchema.
+func ListCatalogInputSchema() map[string]any {
+	return map[string]any{
+		"type":                 "object",
+		"additionalProperties": false,
+		"properties": map[string]any{
+			"catalog_revision": map[string]any{"type": "string", "pattern": ToolInputCatalogRevisionPattern},
+			"servers": map[string]any{
+				"type":        "array",
+				"uniqueItems": true,
+				"items":       map[string]any{"type": "string", "pattern": ServerIDPattern},
+			},
+			"limit": map[string]any{
+				"type":    "integer",
+				"minimum": 1,
+				"maximum": 100,
+				"default": 50,
+			},
+			"offset": map[string]any{
+				"type":    "integer",
+				"minimum": 0,
+				"default": 0,
 			},
 		},
 	}

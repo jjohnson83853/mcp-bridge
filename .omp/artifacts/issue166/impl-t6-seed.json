@@ -1,0 +1,33 @@
+{
+ "intent": "Implement search-readonly-hint T6",
+ "instructions": "# GH #166 T6 implementation (engineer, bounded)\n\nRepo /home/opencode/projects/default/mcp-bridge. Spec: .omp/artifacts/issue166/spec-r1.md (adopted r1, sha256 d654dadf43321ecadba9d3ec9c58d92b5d31ebd8c5bae3af7af177c71762768e). Implement ONLY T6 below; write ONLY effect paths: ['internal/service/read_only_discovery_test.go', '.omp/artifacts/receipt_T6.json']. T1-T5 landed. Receipt .omp/artifacts/receipt_T6.json in receipt_T1.json schema spec_sha256 d654dadf43321ecadba9d3ec9c58d92b5d31ebd8c5bae3af7af177c71762768e. Validate per spec.\n\n## Spec task text (read full in spec \u00a76 T6)\n- **T6 (engineer, cross-surface oracle).** New `read_only_discovery_test.go`: one fixture catalog mixing source/patch/pin cases; assert search == listing == describe effective tri-state per tool (describe oracle decoded from the payload per AC9, expectations hand-written \u2014 the production helper is not the oracle), and a storage reload + rediscovery cycle preserves all three values. Validate: `go test ./... -count=1`, `go vet ./...`.",
+ "workflowDispatch": {
+  "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "search-readonly-hint",
+  "revision": "r1",
+  "requests": [
+   {
+    "name": "ImplSearchReadonlyT6",
+    "taskId": "T6",
+    "agent": "engineer",
+    "effects": {
+     "kind": "write",
+     "paths": [
+      "internal/service/read_only_discovery_test.go",
+      ".omp/artifacts/receipt_T6.json"
+     ]
+    }
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "name": "ImplSearchReadonlyT6",
+   "agent": "engineer",
+   "task": "Implement GH #166 T6 exactly as spec .omp/artifacts/issue166/spec-r1.md \u00a76 T6 states (read it). Effects ONLY: internal/service/read_only_discovery_test.go, .omp/artifacts/receipt_T6.json. Validate per spec; receipt .omp/artifacts/receipt_T6.json in receipt_T1.json schema. Return summary/exit codes or BLOCKED.",
+   "solutionSpace": "T6 integration slice given in spec"
+  }
+ ]
+}

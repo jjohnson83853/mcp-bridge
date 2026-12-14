@@ -1,0 +1,52 @@
+{
+ "intent": "Implement search-readonly-hint T4",
+ "instructions": "# GH #166 T4 implementation (engineer, bounded)\n\nRepo /home/opencode/projects/default/mcp-bridge. Spec: .omp/artifacts/issue166/spec-r1.md (adopted r1, sha256 b66e23eb6c5fbd5e2d119c37900512681717e37a2a2c4a7f1d47c2ebd7ea7b59). Implement ONLY T4 below; write ONLY effect paths: ['internal/catalog/schema.go', 'internal/service/tools.go', 'internal/service/session_exposure.go', 'internal/service/list_catalog_test.go', 'internal/service/tools_test.go', 'internal/service/progressive_session_test.go', 'internal/service/tools_publish_atomic_test.go', 'internal/observe/httpdiagnostics.go', 'internal/observe/log.go', 'internal/observe/metrics.go', 'internal/observe/log_test.go', 'internal/observe/metrics_test.go', 'internal/service/progressive_concurrency_lifecycle_test.go', 'internal/service/tool_metadata_test.go', 'cmd/mcp-bridge/serve_hybrid_exposure_test.go', 'cmd/mcp-bridge/serve_hybrid_reload_test.go', 'cmd/mcp-bridge/serve_hybrid_progressive_reveal_lifecycle_test.go', 'cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go', 'cmd/mcp-bridge/serve_test.go', 'cmd/mcp-bridge/serve_oauth_test.go', '.omp/artifacts/receipt_T4.json']. T1/T2/T3 already landed in working tree \u2014 build on them. RED first, minimal GREEN, validate per spec (incl ./cmd/mcp-bridge/). Receipt at .omp/artifacts/receipt_T4.json in receipt_T1.json schema (task_id,status,artifact_receipt,telemetry_ref,summary,error_code,spec,revision,spec_sha256,commands[]) with spec_sha256 b66e23eb6c5fbd5e2d119c37900512681717e37a2a2c4a7f1d47c2ebd7ea7b59. >42 read/search ops -> stop BLOCKED with counts.\n\n## Spec task text\n- **T4 (engineer, listing surface).** RED: `list_catalog_test.go` \u2014 page concatenation equals filtered catalog (limit 2), totals/`has_more`/offset-past-end, revision malformed/mismatched codes, unknown server `invalid_filter`, limit 0/101 + offset -1 + unknown field `invalid_arguments`, policy-enabled silent filtering with post-filter total, late-owner revalidation `catalog_changed`, over-ceiling page via `retrieve_result` reconstruction (pre-fix failure: tool unregistered); AC10 RED: `list_catalog` absent from `operationVocabulary` so no bounded `mcp_complete` record can carry it, and no log-capture/exposition case exists (pre-fix failure: operation rejected/fallen back, metrics compatibility unproven); plus the exact-inventory pins that `list_catalog` registration (sixth builtin) breaks at this stage, all owned and updated within T4 so package validation passes inside T4 effects: `internal/service/tools_test.go` schema map (a distinct assertion from T3's compact-hit pin in the same file), `internal/service/progressive_session_test.go`, `internal/service/tools_publish_atomic_test.go`, `internal/service/progressive_concurrency_lifecycle_test.go` (builtin count 5->6, traversal total 1055->1056, second page 55->56), `internal/service/tool_metadata_test.go` (exact five-builtin set and `len(got)!=5` become six builtins), `cmd/mcp-bridge/serve_hybrid_exposure_test.go` (tools/list want-count pin), `cmd/mcp-bridge/serve_hybrid_reload_test.go` (want-6 and later-count pins), `cmd/mcp-bridge/serve_hybrid_progressive_reveal_lifecycle_test.go` (exact name-map pin), `cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go` (sixth builtin no longer unexpected), `cmd/mcp-bridge/serve_test.go` (`TestServeCompositionRootServesCatalogAndSurvivesReload` advertised `tools/list` count `len(listed.Tools) != 5` at :618-619 becomes six), and `cmd/mcp-bridge/serve_oauth_test.go` (`exposed_tools == 5` at :449-450 and :500-501 in `TestInboundObservabilityWire` becomes 6 at both assertions). Confirmation: the `exposed_tools` literals in `internal/observe/httpdiagnostics_test.go` (:642 passes literal 5 asserted :650; :748 passes literal 5 asserted :763) are unit-level `ContributeExposedTools` inputs not derived from `tools/list` and are untouched. Implement AD3 + schema/const, descriptor, registration, `requiresExposure` case, observe vocabulary entries (AD4/section 7) plus the AC10 assertions: extend `TestLogLabelEnumeration` (`internal/observe/log_test.go:563`, already in T4 effects) with `list_catalog` in wantOperations mirroring the `operationVocabulary` entry (`internal/observe/httpdiagnostics.go:660-667`); `list_catalog_test.go` log-capture case asserting exactly one info `mcp_complete` record with operation `list_catalog` on success and warn records with the closed codes on admission failure; Prometheus compatibility case at the `exposition(t,m)` handler seam (`internal/observe/metrics_test.go:15-24`, already in T4 effects) via `TestInboundRequestsUseTheAggregateLabel` (:153) asserting `RecordRequest(\"tools_call\",\"success\")` accepted, exposition contains `bridge_requests_total{operation=\"tools_call\",outcome=\"success\",server=\"_bridge\"} 1`, `RecordRequest(\"list_catalog\",\"success\")` refused, and no new metric family or `operation=\"list_catalog\"` series (method-level `requestOperations` `internal/observe/metrics.go:51-63` unchanged; `inboundOperation` maps tool calls to `tools_call`). Validate: `go test ./internal/service/ ./internal/observe/ ./internal/catalog/ ./cmd/mcp-bridge/ -count=1`.",
+ "workflowDispatch": {
+  "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "search-readonly-hint",
+  "revision": "r1",
+  "requests": [
+   {
+    "name": "ImplSearchReadonlyT4",
+    "taskId": "T4",
+    "agent": "engineer",
+    "effects": {
+     "kind": "write",
+     "paths": [
+      "internal/catalog/schema.go",
+      "internal/service/tools.go",
+      "internal/service/session_exposure.go",
+      "internal/service/list_catalog_test.go",
+      "internal/service/tools_test.go",
+      "internal/service/progressive_session_test.go",
+      "internal/service/tools_publish_atomic_test.go",
+      "internal/observe/httpdiagnostics.go",
+      "internal/observe/log.go",
+      "internal/observe/metrics.go",
+      "internal/observe/log_test.go",
+      "internal/observe/metrics_test.go",
+      "internal/service/progressive_concurrency_lifecycle_test.go",
+      "internal/service/tool_metadata_test.go",
+      "cmd/mcp-bridge/serve_hybrid_exposure_test.go",
+      "cmd/mcp-bridge/serve_hybrid_reload_test.go",
+      "cmd/mcp-bridge/serve_hybrid_progressive_reveal_lifecycle_test.go",
+      "cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go",
+      "cmd/mcp-bridge/serve_test.go",
+      "cmd/mcp-bridge/serve_oauth_test.go",
+      ".omp/artifacts/receipt_T4.json"
+     ]
+    }
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "name": "ImplSearchReadonlyT4",
+   "agent": "engineer",
+   "task": "Implement GH #166 T4 exactly as spec .omp/artifacts/issue166/spec-r1.md \u00a76 T4 states (read it). Effect paths only: internal/catalog/schema.go, internal/service/tools.go, internal/service/session_exposure.go, internal/service/list_catalog_test.go, internal/service/tools_test.go, internal/service/progressive_session_test.go, internal/service/tools_publish_atomic_test.go, internal/observe/httpdiagnostics.go, internal/observe/log.go, internal/observe/metrics.go, internal/observe/log_test.go, internal/observe/metrics_test.go, internal/service/progressive_concurrency_lifecycle_test.go, internal/service/tool_metadata_test.go, cmd/mcp-bridge/serve_hybrid_exposure_test.go, cmd/mcp-bridge/serve_hybrid_reload_test.go, cmd/mcp-bridge/serve_hybrid_progressive_reveal_lifecycle_test.go, cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go, cmd/mcp-bridge/serve_test.go, cmd/mcp-bridge/serve_oauth_test.go, .omp/artifacts/receipt_T4.json. T1-T3 already in tree. RED/GREEN + validate per spec; receipt .omp/artifacts/receipt_T4.json in receipt_T1.json schema. Return summary with commands/exit codes or BLOCKED.",
+   "solutionSpace": "T4 slice given in spec; no design freedom beyond named seams"
+  }
+ ]
+}

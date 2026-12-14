@@ -1,0 +1,41 @@
+{
+ "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+ "schemaVersion": 1,
+ "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+ "feature": "search-readonly-hint",
+ "revision": "r1",
+ "requests": [
+  {
+   "name": "ReviewSearchReadonlyR19",
+   "taskId": "CR1",
+   "agent": "code-reviewer",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     ".omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+     ".omp/artifacts/issue166/refiner-assessment.md",
+     "internal/search/search.go",
+     "internal/catalog/schema.go",
+     "internal/service/tools.go",
+     "internal/upstream/tool_metadata.go",
+     "internal/upstream/dedicated.go",
+     "internal/core/tool_metadata.go",
+     "internal/service/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r19",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   }
+  }
+ ]
+}

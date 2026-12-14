@@ -1,7 +1,59 @@
 {
-  "task": "T5",
-  "spec": ".scratch/upstream-catalog-absence/spec-r1.md r9 sha256 763476daea14d88d072926adf2fb46122540b6934eb48c723bfe2ce3478cc23f",
-  "command": "go test ./internal/service -run 'Refresh|Recovery|Catalog' -count=1 && go test ./internal/service -count=1",
-  "exit_code": 0,
-  "summary": "Tests-only outcome: production-changed=no. No RED on production code: all T5 schedule rows passed on existing refresh.go/reload.go, so no production gap was exposed and refresh.go/reload.go were not modified by T5. Rows added in internal/service/refresh_test.go: (i) TestRefreshRecoveryBranchANeverAdmittedBetaStaleToFresh - AdmitStartup(alpha+beta) beta tools==0, first failing Refresh stamps beta stale tools==0, pin revision R (alpha held), peer-stable failing pass revision==R with upstream_unavailable reason/search servers tools==0 stale/lookup_miss=upstream_unavailable and no catalog_server_removed for beta, then clear failDiscovery + Refresh: generation+revision advance beyond R, Health(beta)=StatusFresh, exactly one catalog_server_admitted (0->>=1), reasons/lookup cleared (describe succeeds). (ii) TestRefreshRecoveryRunLoopBranchBStaleToFresh - interval Refresher.Run alone recovers admitted-then-failing beta stale->fresh with generation>G0 and retained/republished bindings (contains-beta alone insufficient). (iii) TestRefreshRecoveryTriggerCoalescingBranchA - AdmitStartup beta-0, failing pass pins stale/G_pre, trigger storm during gated failing pass collapses to one pending pass, clear failure, pending pass recovers: StatusFresh, generation>G_pre, tools>0, exactly 2 passes. (iv) TestRecoverySameConfigReloadAfterNewClientFailure - failNewClient Reload leaves previous generation; clearing + same-config Reload admits beta. AC6 guard TestRefreshPreservesLKGPinsForFailedServer unmodified and passing within the targeted run. Validation: targeted Refresh|Recovery|Catalog run exit 0 (one transient #171-style exposure flake observed on an intermediate run, passed on rerun and 3/3 isolated); full package go test ./internal/service -count=1 exit 0. Files changed by T5: internal/service/refresh_test.go, .omp/artifacts/receipt_T5.json."
+  "task_id": "T5",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T5.json",
+  "telemetry_ref": null,
+  "summary": "README updated to the six-builtin surface: tool table and annotations table gain list_catalog (read-only/non-destructive/idempotent/closed-world), search_tools row advertises the boolean read_only filter, compact-index paragraph now specifies per-hit read_only tri-state (true/false/null from effective readOnlyHint, key always present, AD5 capture-miss exception) and pre-limit filter semantics, and a new list_catalog paragraph documents the paged {tool_name, read_only} listing payload, paging, servers filter, silent authorization filtering, and bounded-delivery spill. No pin file was edited; T3/T4 pins verified by full-suite pass.",
+  "error_code": null,
+  "spec": "search-readonly-hint",
+  "revision": "r1",
+  "spec_sha256": "d654dadf43321ecadba9d3ec9c58d92b5d31ebd8c5bae3af7af177c71762768e",
+  "commands": [
+    {
+      "command": "go test ./... -count=1",
+      "exit_code": 0,
+      "step": "Entry (pre-edit): all packages ok, confirming T3/T4-owned inventory pins green at T5 entry; README five-builtin wording was the remaining T5 docs gap (RED by inspection against the six-builtin surface)"
+    },
+    {
+      "command": "go test ./... -count=1",
+      "exit_code": 1,
+      "step": "First post-edit full run: unrelated flake TestLegacyParamHeaderCallFailsWithNamedCode in cmd/mcp-bridge (want parameter_header_unsupported, got backend_unavailable); not an inventory/docs pin"
+    },
+    {
+      "command": "go test ./cmd/mcp-bridge/ -run 'TestLegacyParamHeaderCallFailsWithNamedCode' -count=1 -v",
+      "exit_code": 0,
+      "step": "Targeted rerun of the flaked test: PASS"
+    },
+    {
+      "command": "go test ./... -count=1",
+      "exit_code": 0,
+      "step": "Spec validation (final): ok cmd/covcheck, ok cmd/mcp-bridge, ok internal/auth, ok internal/catalog, ok internal/config, ok internal/core, ok internal/coveragecheck, ok internal/observe, ok internal/search, ok internal/service, ok internal/storage, ok internal/upstream"
+    }
+  ],
+  "filesChanged": [
+    "README.md",
+    ".omp/artifacts/receipt_T5.json"
+  ],
+  "verify_only_pins": {
+    "status": "verified by go test ./... -count=1 exit 0; no pin file edited by T5",
+    "T3_owned": [
+      "internal/service/tools_test.go TestToolSurfaceSearchToolsCompactHitFields",
+      "internal/service/discovery_paging_test.go search golden",
+      "internal/service/builtin_guidance_test.go guidance descriptions",
+      "cmd/mcp-bridge/serve_hybrid_metadata_test.go search-description pins"
+    ],
+    "T4_owned": [
+      "internal/service/tools_test.go builtin schema-map pin",
+      "internal/service/progressive_session_test.go",
+      "internal/service/tools_publish_atomic_test.go",
+      "internal/service/progressive_concurrency_lifecycle_test.go",
+      "internal/service/tool_metadata_test.go",
+      "cmd/mcp-bridge pin files (serve_hybrid_exposure_test.go, serve_hybrid_reload_test.go, serve_hybrid_progressive_reveal_lifecycle_test.go, serve_hybrid_progressive_reveal_test.go, serve_test.go, serve_oauth_test.go, serve_logging_test.go)"
+    ]
+  },
+  "notes": [
+    "README changes: tool table/annotations table (six builtins incl. list_catalog), compact-index paragraph (per-result read_only tri-state + filter), new list_catalog listing paragraph, catalog_revision optionality extended to list_catalog, authorization visibility sentence includes list_catalog post-filter totals, initial session exposure updated from five to six built-ins.",
+    "list_catalog annotations and schema grounded in internal/catalog/schema.go ListCatalogInputSchema and internal/service/tools.go descriptor (true/false/true/false); read_only semantics match effectiveReadOnlyHint precedence and search eligibility filtering.",
+    "No other file modified by T5."
+  ]
 }

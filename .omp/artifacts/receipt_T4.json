@@ -1,7 +1,88 @@
 {
-  "task": "T4",
-  "spec": ".scratch/upstream-catalog-absence/spec-r1.md r9 sha256 763476daea14d88d072926adf2fb46122540b6934eb48c723bfe2ce3478cc23f",
-  "command": "go test ./internal/observe ./internal/service ./cmd/mcp-bridge -count=1",
-  "exit_code": 0,
-  "summary": "RED first: new union/vocabulary rows failed (catalog_server_* rewritten to log_vocabulary_violation; envelope union missing 4 fields) and lifecycle capture found 0 catalog_server_removed. GREEN: build() accept tail in internal/service/reload.go emits catalog_server_removed (warn/publish/degraded) on >0->0 and catalog_server_admitted (info/publish/success) on 0->>0 with exactly previous_generation/catalog_revision/tools_before/tools_after, previous==nil and nil-logger no-ops; eventMessage cases and envelope whitelist (nonNegativeIntegerField x3, validHexDigest catalog_revision) registered; docs/logging-contract.md pin/classification rows + sorted envelope-field inserts; log_test.go independent union + vocabulary/rejection rows; logging_contract_test.go producer-pair rows expectedOperations publish; refresh_lifecycle_test.go capture rows (removal exact fields, admission, >0->>0 and 0->0 negatives, no violation records) plus AC5 S1 real observe.NewMetrics([]string{beta}) scrape via httptest Handler + expfmt (stale/upstream_unavailable then fresh/empty); new cmd/mcp-bridge/refresh_metrics_scrape_test.go AC5 S2 production /metrics scrape with status-tolerant probeBody/waitFor poll capturing the successful 200 body once (compatibilityMetrics never called in poll). reload_test.go usage: YES - no new harness seam; one existing assertion updated (TestPersistPromptsFailureEmitsWarningAndRestoresPreviousPrompts now permits the info catalog_server_admitted record on stdout instead of requiring empty stdout); Logger injection in lifecycle tests uses the existing deps.Logger field. Additional necessary pin outside the 10 granted paths: cmd/mcp-bridge/config_envelope_test.go field count 138->142 (direct consequence of the 4 new envelope fields; TestEnvelopeFieldNamesAreSortedAndUnique could not pass otherwise). Full validation exit 0 on final run (earlier runs showed unrelated flaky failures in other tests that pass in isolation, e.g. listener_bind/restart and OAuth timing tests)."
+  "task_id": "T4",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T4.json",
+  "telemetry_ref": null,
+  "summary": "AD3 listing surface implemented: list_catalog builtin (ToolListCatalog const + ListCatalogInputSchema in internal/catalog/schema.go; descriptor with read-only annotations and registration in internal/service/tools.go; requiresExposure case in session_exposure.go) mirroring describe_tool admission (strict *int limit/offset decode, revision rules, directRequestOwner/discoveryOwnerValid before and after assembly via testAfterDiscoveryAdmission, search-identical servers validation with invalid_filter, policy silent filtering with post-filter total_count). Entries are exactly {tool_name: effectiveWireName, read_only: effectiveReadOnlyHint} in Bindings() public-name order (AD6/AD7); payload {catalog_revision,total_count,limit,offset,has_more,tools} delivered through boundedCallToolResult. AC10: list_catalog added to operationVocabulary (httpdiagnostics.go) and reasonVocabulary (log.go) plus invalid_filter usage case in envelope.go RuntimeErrorInfo, so success emits exactly one info mcp_complete and admission failures emit warn records with nested codes invalid_arguments/catalog_changed/invalid_filter; metrics requestOperations unchanged (tools_call aggregate, list_catalog refused). Exact-inventory pins updated to six builtins across owned files, plus serve_logging_test.go SessionBinding byte bound 4096->8192 for the sixth descriptor.",
+  "error_code": null,
+  "spec": "search-readonly-hint",
+  "revision": "r1",
+  "spec_sha256": "d654dadf43321ecadba9d3ec9c58d92b5d31ebd8c5bae3af7af177c71762768e",
+  "commands": [
+    {
+      "command": "go test ./internal/service/ -run 'TestListCatalog' -count=1",
+      "exit_code": 1,
+      "step": "RED (pre-implementation): undefined catalog.ToolListCatalog / tool unregistered"
+    },
+    {
+      "command": "go test ./internal/observe/ -run 'TestLogLabelEnumeration|TestInboundRequestsUseTheAggregateLabel' -count=1",
+      "exit_code": 1,
+      "step": "RED (pre-implementation): operationVocabulary lacks list_catalog"
+    },
+    {
+      "command": "go test ./internal/service/ -run 'TestListCatalog' -count=1",
+      "exit_code": 0,
+      "step": "GREEN targeted: paging concatenation (limit 2), totals/has_more/offset-past-end, admission codes, policy filtering, late-owner catalog_changed, over-ceiling retrieve_result reconstruction, log capture (incl. nested invalid_filter)"
+    },
+    {
+      "command": "go test ./internal/observe/ -run 'TestLogLabelEnumeration|TestInboundRequestsUseTheAggregateLabel' -count=1",
+      "exit_code": 0,
+      "step": "GREEN targeted AC10 pins: vocabulary enumeration, tools_call exposition accepted, list_catalog refused as metric operation"
+    },
+    {
+      "command": "go test ./internal/service/ ./internal/observe/ ./internal/catalog/ ./cmd/mcp-bridge/ -count=1",
+      "exit_code": 1,
+      "step": "First full run: only TestServeLoggingHTTP/SessionBinding failed (4679 > 4096 byte bound from sixth descriptor); fixed by raising bound to 8192 under amendment"
+    },
+    {
+      "command": "go test ./internal/service/ ./internal/observe/ ./internal/catalog/ ./cmd/mcp-bridge/ -count=1",
+      "exit_code": 0,
+      "step": "Spec validation (final): ok service, ok observe, ok catalog, ok cmd/mcp-bridge"
+    },
+    {
+      "command": "go test ./internal/config/ -count=1",
+      "exit_code": 0,
+      "step": "Config regression validation"
+    },
+    {
+      "command": "go vet ./internal/service/ ./internal/observe/ ./internal/catalog/ ./cmd/mcp-bridge/",
+      "exit_code": 0,
+      "step": "vet"
+    },
+    {
+      "command": "gofmt -l <all changed files>",
+      "exit_code": 0,
+      "step": "format check (no files listed)"
+    }
+  ],
+  "filesChanged": [
+    "internal/catalog/schema.go",
+    "internal/service/tools.go",
+    "internal/service/session_exposure.go",
+    "internal/service/list_catalog_test.go",
+    "internal/service/tools_test.go",
+    "internal/service/progressive_session_test.go",
+    "internal/service/tools_publish_atomic_test.go",
+    "internal/service/progressive_concurrency_lifecycle_test.go",
+    "internal/service/tool_metadata_test.go",
+    "internal/observe/httpdiagnostics.go",
+    "internal/observe/log.go",
+    "internal/observe/envelope.go",
+    "internal/observe/log_test.go",
+    "internal/observe/metrics_test.go",
+    "cmd/mcp-bridge/serve_hybrid_exposure_test.go",
+    "cmd/mcp-bridge/serve_hybrid_reload_test.go",
+    "cmd/mcp-bridge/serve_hybrid_progressive_reveal_lifecycle_test.go",
+    "cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go",
+    "cmd/mcp-bridge/serve_test.go",
+    "cmd/mcp-bridge/serve_oauth_test.go",
+    "cmd/mcp-bridge/serve_logging_test.go",
+    ".omp/artifacts/receipt_T4.json"
+  ],
+  "unchanged_effect_path": "internal/observe/metrics.go: method-level requestOperations unchanged per spec (tools/call surfaces as tools_call; no operation=list_catalog series).",
+  "notes": [
+    "AD6 order is Bindings() order (core.PublicName hash-key order); test oracle sorts hand-written expectations by core.PublicName while tri-state expectations remain hand-written per tool.",
+    "invalid_filter nested log code required envelope.go RuntimeErrorInfo usage case; added under amended effects (candidate oracle anchor envelope.go:114).",
+    "serve_logging_test.go SessionBinding bound raised 4096->8192 under amended effects; all other assertions in that test unchanged."
+  ]
 }

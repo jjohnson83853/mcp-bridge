@@ -1,0 +1,181 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "search-readonly-hint-r27",
+ "revision": "r1",
+ "invocationId": "28b4718a-82fb-45c8-880f-6da8abac1ade",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/search-readonly-hint-r26-spec-r1.md",
+   "sha256": "abb3c8f9cc45eb2de3d1046506d2d6c477aed7dcc395907d9a2e51b1cd433121"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/spec-r1-r1-retained-be99f640.md",
+   "sha256": "be99f640e58b7d82ed939a4ee817d2c994005e47a7f28d0fc8118982eec6ba49"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-scope-r26.json",
+   "sha256": "8d185aa098b7e479b1ee73901f916bab1b0a13a3e8e2137201ef88867a093fe7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/delta-r26-completed.json",
+   "sha256": "e2a4c5e7353cc5ea2fb0188df034d0c9f54e7e65eb6e7ce97f9aef006ddc7890"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+   "sha256": "d993269ae815ddf70fe0f5df253fc094e14e7987692accd7df620eb0a8c006ba"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/refiner-assessment.md",
+   "sha256": "017817cbbcb83ccebeca5957cf57e7a2a2cd3661c5ade7a46aa627bd679cd829"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/issue.json",
+   "sha256": "d293b95da4d7f1b4616c340a36efa653ecfe5449c308876bc7f2428b06c62a8f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-ct1r25-output.md",
+   "sha256": "1d30ce6642492054206727956d70f6bc3d436f4bc0dbfd618b4d21cf24e39ae2"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/search/search.go",
+   "sha256": "1b23fbc7fa58f074cf82c18d30997d6d2fb2b86d0818678ae924ca6c9dd4e285"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/catalog/schema.go",
+   "sha256": "a03607592d1ccc197c1336298c5c9597640c0278f4a78396b3bdd5fd5ae43bd3"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+   "sha256": "071f6f3101be424a3b6b8531f40599fa5b5e96bf01de6f61febf78a3bf7289f5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+   "sha256": "ae955b77c568b25c726a6002c3413f22b8ce70f9db12d387b4e7d8008875d7c7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/dedicated.go",
+   "sha256": "e5909ca1dd70db811f16d1b081fed3748bc1a1f3b71af411e00fe099c53299b7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/tool_metadata.go",
+   "sha256": "7fd13a425c1e205fe6f87d003d4c8bb5912fecd7795f7f9ba1f8a30f9b71a8b5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tool_metadata.go",
+   "sha256": "33f05a86a797d62e6c7b7a574c8948f4d3f174a143a859e8c95d13e795d6d8cf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/core/tool_metadata.go",
+   "sha256": "53959a59ae8545bd6ca6965202eb7d26db7a9fa12cdddfbfa4ff12d36953cda9"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata.go",
+   "sha256": "ad3b1842c0a07c75e1a8f343093a41319c12d7ef8d83581c1616542fa7de8886"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata_test.go",
+   "sha256": "a3a55da92e14eaba6496e1d466eb759d23b6ec6f34811376c11951fbbbb306d2"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/httpdiagnostics.go",
+   "sha256": "d7e1f6247cc93d3f6a53cfc95b263576711e7586d1a3396f71dad18d7d6b49bf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+   "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/bounds.go",
+   "sha256": "193bfe5f1251726b088875c07b4eae250149ae514070706a34704086efea5ceb"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/README.md",
+   "sha256": "733ce0b54a55ccec1e461cf1cf0de739f819a5cab702049bede4e9c65bddcab3"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewSearchReadonlyR27",
+   "taskId": "CR1",
+   "agent": "code-reviewer",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r27",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "code-reviewer",
+   "taskSha256": "3d48d5ec50780321307b7d0205bdb4b93fce179a623a46a9299f5d005141d575",
+   "instructionsSha256": "6bb70eac746d3307081a38a9ce3c47ff23657cf050e1adeb2df7d3fb238f6230",
+   "requestSha256": "822bb4769f92791c4f2596d01a84e5ce20328df4a90054c8a8b1032f58ef676a"
+  },
+  {
+   "name": "CriticSearchReadonlyR27",
+   "taskId": "CT1",
+   "agent": "critic",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r27",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "critic",
+   "taskSha256": "a42bc0d8c2a2c545dd4b51ddc6fbddc6cf6bec3e4c5e654abe5fcf0aa31c1183",
+   "instructionsSha256": "6bb70eac746d3307081a38a9ce3c47ff23657cf050e1adeb2df7d3fb238f6230",
+   "requestSha256": "6e19ab6e49789b94c0198499673f244f386b49d3baad16884722ca67b29c1421"
+  }
+ ],
+ "output": "## Code Review Summary\n\nMode: **specification**, pass: **repair**. Candidate `.omp/artifacts/search-readonly-hint-r26-spec-r1.md` sha `abb3c8f9\u2026`, prior `be99f640\u2026`, bound critic r25 `1d30ce66\u2026`.\n\n**Files Reviewed:** 10\n**Total Issues:** 2\n\n### By Severity\n- CRITICAL: 0\n- HIGH: 0\n- MEDIUM: 0\n- LOW: 2\n\n### Issues\n\n[LOW][evidence-scope] Containment evidence named for T1/T2 only\nFile: `.omp/artifacts/search-readonly-hint-r26-spec-r1.md:84`\nID: CR27-A1\nConfidence: HIGH\nIssue: The new sentence proves containment via `record-completion` for T1 and T2, but T3/T4 also depend on the seven `cmd/...` additions (T3: `serve_hybrid_metadata_test.go`; T4: the other six) plus receipts T3/T4. Static containment does hold after the patch, but the spec states narrower evidence than CT1R25-C1's \"each declared task effect\".\nFix: extend the clause to `record-completion` for T1\u2013T4, or add \"after the amendment every projection effect path lies under an existing read root or a patched write root.\"\n\n[LOW][ambiguity] \"prior list\" referent unnamed\nFile: `.omp/artifacts/search-readonly-hint-r26-spec-r1.md:84`\nID: CR27-A2\nConfidence: HIGH\nIssue: \"replace canonical `writePaths` with the prior list plus exactly these 13 paths\" leaves \"prior list\" implicit; the canonical list is the 27 paths at `.omp/plans/execution-state.json:106-135`.\nFix: write \"the current canonical 27-path `writePaths`\".\n\n### CT1R25-C1 closure \u2014 verified CLOSED\n- Adoption premise now accurate: the adoption writer retains `envelope` and replaces only `allowedTaskIds` (`execution-revision-adoption.mjs:1538-1542`).\n- Sanctioned mechanism is correctly named: `authorize` amendments fully replace `writePaths` (`execution-amendment.mjs`, `ENVELOPE_FIELDS`/`envelopeAmendedState`).\n- 13-path set equals the canonical missing set: projection effects (spec `:71-76`; state `:270-335`) minus paths inside existing read directory roots (`execution-state.json:80-103`) leaves exactly 6 receipts + 7 `cmd/mcp-bridge/*_test.go` files \u2014 the list at `:84` matches verbatim; `envelope-amendment-r25.json` encodes the same 27+13 replacement.\n- Envelope-only delta: `review-scope-r26.json` changed = `envelope`; other section hashes unchanged; status/critic/ledger/tasks sampled and consistent. Requirements/ACs/task ownership untouched.\n- Containment rule independently confirmed: `inputInsideEnvelope`/`captureEffectPaths` accept effects under read+write roots and emit `E_PATH_ESCAPE` otherwise (`execution-completion.mjs:141-168`).\n\n**Review limit:** canonical `writePaths` is still the 27-path list (`execution-state.json:106-135`); the amendment is planned \"after review sync\" and is not yet applied. This verdict assesses the mechanism text, not runtime application; completion-path proof remains pending execution.\n\n### Positive Observations\n- Correctly replaces the false derivation premise with observed adoption behavior.\n- Minimal, exact path set; no requirement/AC/task drift and no new dependency.\n- Prior closures preserved; delta disposition states closure is for independent verification rather than planner-claimed.\n\n### Open Questions\nNone.\n\n### Recommendation\nAPPROVE",
+ "findings": [
+  {
+   "id": "CR27-A2",
+   "class": "ambiguity",
+   "severity": "LOW",
+   "anchor": "spec:84 prior list",
+   "summary": "Prior list referent unnamed; canonical writePaths is 27 paths at execution-state.json:106-135.",
+   "fix": "Wording only; amendment file encodes exact 27+13 replacement."
+  }
+ ]
+}

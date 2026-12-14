@@ -1,0 +1,28 @@
+{
+ "candidateId": "search-readonly-hint-r31",
+ "revision": "r1",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "R31-AC10-RED-1",
+   "class": "ac-not-falsifiable",
+   "severity": "LOW",
+   "anchor": "spec:46 T4 AC10 RED",
+   "summary": "RED omits nested-code collapse; live test exemption for invalid_filter survives unless unknown-server case asserts error.code=invalid_filter and exemption deleted.",
+   "fix": "Engineer resume: assert nested code, delete exemption in list_catalog_test.go:511-515."
+  },
+  {
+   "id": "R31-ENVELOPE-ANCHOR-1",
+   "class": "stale-citation",
+   "severity": "LOW",
+   "anchor": "internal/observe/envelope.go:114",
+   "summary": "Minimal edit is appending invalid_filter to existing usage clause in unexported runtimeErrorInfo at :114, not new arm.",
+   "fix": "Engineer resume uses exact anchor."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/issue166/review-cr10-output.md",
+ "dispatchName": "ReviewSearchReadonlyR31",
+ "format": "installed",
+ "recordedAt": "2026-12-14T11:47:06Z"
+}

@@ -1,0 +1,20 @@
+{
+ "candidateId": "search-readonly-hint-r21",
+ "revision": "r1",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "CR5-L1",
+   "class": "provenance",
+   "severity": "LOW",
+   "anchor": "review-cr5-output.md Limits",
+   "summary": "Reviewer consumed packet sha256 values without recomputing (read-only toolset); line anchors from HEAD ca20b67 as read. Non-blocking per reviewer recommendation APPROVE with zero issues.",
+   "fix": "None required; coordinator binds candidate inputs by sha256 in candidate-request-r21.json."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/issue166/review-cr5-output.md",
+ "dispatchName": "ReviewSearchReadonlyR21",
+ "format": "installed",
+ "recordedAt": "2026-12-14T04:02:02Z"
+}

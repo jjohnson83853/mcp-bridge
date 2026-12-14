@@ -46,6 +46,7 @@ type ServerClient struct {
 	halfOpen            bool
 	probeActive         bool
 	now                 func() time.Time
+	annotations         *annotationsCapture
 }
 
 type discoveryHTTPStatusKey struct{}
@@ -160,7 +161,9 @@ func NewServerClient(opts ServerOptions) (*ServerClient, error) {
 		base = client.Transport
 	}
 	client.Transport = credentialsTransport{base: base, bearer: opts.BearerToken, headers: opts.Headers.Clone()}
-	return &ServerClient{ID: opts.ID, Endpoint: parsed.String(), HTTPClient: client,
+	annotations := newAnnotationsCapture()
+	client.Transport = capturingRoundTripper{next: client.Transport, capture: annotations}
+	return &ServerClient{ID: opts.ID, Endpoint: parsed.String(), HTTPClient: client, annotations: annotations,
 		MCPClient:   NewMCPClient(&mcp.Implementation{Name: "mcp-bridge-" + opts.ID, Version: "1"}),
 		callTimeout: opts.CallTimeout, slots: make(chan struct{}, opts.MaxConcurrentCalls),
 		TransportMaxRetries: opts.TransportMaxRetries,

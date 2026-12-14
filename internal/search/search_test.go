@@ -797,6 +797,134 @@ func TestUpstreamUnavailableDegradedReasons(t *testing.T) {
 	})
 }
 
+func readonlyBool(v bool) *bool { return &v }
+
+func readonlyCorpus() search.Snapshot {
+	// All documents share the query token and token-count shape, so BM25
+	// scores tie and ordering falls to the stable public name: the
+	// non-readonly hits a..d rank above the readonly hits e..g.
+	doc := func(server, raw, public string, ro *bool) search.Document {
+		return search.Document{
+			ServerID: server, RawName: raw, PublicName: public,
+			Description: "apple", ReadOnly: ro,
+		}
+	}
+	return search.Snapshot{
+		Revision: strings.Repeat("a", 64),
+		Model:    model(),
+		Documents: []search.Document{
+			doc("s1", "tool_a", "a_false", readonlyBool(false)),
+			doc("s1", "tool_b", "b_false", readonlyBool(false)),
+			doc("s1", "tool_c", "c_null", nil),
+			doc("s2", "tool_d", "d_null", nil),
+			doc("s1", "tool_e", "e_true", readonlyBool(true)),
+			doc("s2", "tool_f", "f_true", readonlyBool(true)),
+			doc("s1", "tool_g", "g_true", readonlyBool(true)),
+		},
+		Backends: []search.Backend{{Server: "s1"}, {Server: "s2"}},
+	}
+}
+
+func resultNames(results []search.Result) []string {
+	names := make([]string, len(results))
+	for i, r := range results {
+		names[i] = r.ToolName
+	}
+	return names
+}
+
+// AC5/AC4: the read_only filter applies before ranking/limiting, so readonly
+// hits ranked below the unfiltered top_k cut still fill the filtered page,
+// and match_count is the post-filter total (null docs match neither true
+// nor false). A post-limit filter would return zero readonly hits here.
+func TestReadOnlyFilterBeforeLimitAndMatchCount(t *testing.T) {
+	searcher := newSearcher(t, readonlyCorpus(), nil, testConfig())
+	ctx := context.Background()
+
+	unfiltered, err := searcher.Search(ctx, search.Request{Query: "apple", TopK: 2})
+	if err != nil {
+		t.Fatalf("unfiltered: %v", err)
+	}
+	if unfiltered.MatchCount != 7 || !slices.Equal(resultNames(unfiltered.Results), []string{"a_false", "b_false"}) {
+		t.Fatalf("unfiltered oracle = count %d, results %v; want 7, [a_false b_false] (readonly hits below cut)",
+			unfiltered.MatchCount, resultNames(unfiltered.Results))
+	}
+	if unfiltered.Results[0].ReadOnly == nil || *unfiltered.Results[0].ReadOnly {
+		t.Fatalf("a_false ReadOnly = %v; want pointer to false", unfiltered.Results[0].ReadOnly)
+	}
+
+	for _, tc := range []struct {
+		name        string
+		readOnly    *bool
+		servers     []string
+		topK        int
+		wantCount   int
+		wantResults []string
+	}{
+		{"true page clips at top_k", readonlyBool(true), nil, 2, 3, []string{"e_true", "f_true"}},
+		{"true full page", readonlyBool(true), nil, 4, 3, []string{"e_true", "f_true", "g_true"}},
+		{"false excludes null", readonlyBool(false), nil, 4, 2, []string{"a_false", "b_false"}},
+		{"absent is unfiltered", nil, nil, 4, 7, []string{"a_false", "b_false", "c_null", "d_null"}},
+		{"servers intersection s2", readonlyBool(true), []string{"s2"}, 4, 1, []string{"f_true"}},
+		{"servers intersection s1", readonlyBool(true), []string{"s1"}, 4, 2, []string{"e_true", "g_true"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp, err := searcher.Search(ctx, search.Request{Query: "apple", TopK: tc.topK, Servers: tc.servers, ReadOnly: tc.readOnly})
+			if err != nil {
+				t.Fatalf("Search: %v", err)
+			}
+			if resp.MatchCount != tc.wantCount {
+				t.Fatalf("MatchCount = %d; want post-filter %d", resp.MatchCount, tc.wantCount)
+			}
+			if !slices.Equal(resultNames(resp.Results), tc.wantResults) {
+				t.Fatalf("results = %v; want %v", resultNames(resp.Results), tc.wantResults)
+			}
+			for _, r := range resp.Results {
+				if tc.readOnly != nil && (r.ReadOnly == nil || *r.ReadOnly != *tc.readOnly) {
+					t.Fatalf("%s ReadOnly = %v; want filtered value %v", r.ToolName, r.ReadOnly, *tc.readOnly)
+				}
+			}
+		})
+	}
+
+	// Tri-state retention on unfiltered results: null docs carry nil.
+	resp, err := searcher.Search(ctx, search.Request{Query: "apple", TopK: 4})
+	if err != nil {
+		t.Fatalf("unfiltered search: %v", err)
+	}
+	if resp.Results[2].ToolName != "c_null" || resp.Results[2].ReadOnly != nil {
+		t.Fatalf("c_null ReadOnly = %v; want nil (null tri-state)", resp.Results[2].ReadOnly)
+	}
+}
+
+// AC4/AC11: absent and explicit null decode to nil (unfiltered), booleans
+// decode to pointers, and a string value rejects invalid_arguments.
+func TestDecodeRequestReadOnly(t *testing.T) {
+	cfg := testConfig()
+	for _, tc := range []struct {
+		raw  string
+		want *bool
+	}{
+		{`{"query":"x"}`, nil},
+		{`{"query":"x","read_only":null}`, nil},
+		{`{"query":"x","read_only":true}`, readonlyBool(true)},
+		{`{"query":"x","read_only":false}`, readonlyBool(false)},
+	} {
+		req, err := search.DecodeRequest(json.RawMessage(tc.raw), cfg)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.raw, err)
+		}
+		if (req.ReadOnly == nil) != (tc.want == nil) || (req.ReadOnly != nil && *req.ReadOnly != *tc.want) {
+			t.Fatalf("%s ReadOnly = %v; want %v", tc.raw, req.ReadOnly, tc.want)
+		}
+	}
+	_, err := search.DecodeRequest(json.RawMessage(`{"query":"x","read_only":"true"}`), cfg)
+	var failure *search.Failure
+	if !errors.As(err, &failure) || failure.Code != search.CodeInvalidArguments {
+		t.Fatalf("string read_only err = %v; want invalid_arguments", err)
+	}
+}
+
 // formatter: the content identity is formatter-versioned and changes with the
 // indexed text (r8 §4.8).
 func TestContentHashFormatterV1(t *testing.T) {

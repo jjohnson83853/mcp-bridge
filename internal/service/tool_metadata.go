@@ -153,6 +153,54 @@ func deriveToolMetadata(def core.ToolDefinition, defaults, tool config.MetadataP
 	return view, nil
 }
 
+// effectiveReadOnlyHint returns the tri-state effective readOnlyHint of one
+// binding under R4 precedence, mirroring describe_tool exactly: a pinned
+// tool with a generation pin view reads that view (no per-key fall-through),
+// a pinned tool without one and any failure to derive configured patches
+// fall back to the source definition, and otherwise the configured
+// servers[].tool_metadata derivation (exact-tool patch > server defaults >
+// source) supplies the effective annotations. Absent annotations or an
+// absent/null readOnlyHint decode to nil.
+func effectiveReadOnlyHint(assembly *Assembly, binding *core.Binding) *bool {
+	if assembly == nil || binding == nil {
+		return nil
+	}
+	metadata := binding.Def.Metadata
+	pinned := false
+	for _, pin := range assembly.pins {
+		if pin.Binding != nil &&
+			pin.PinnedTool.ServerID == binding.ServerID &&
+			pin.PinnedTool.RawName == binding.RawName {
+			pinned = true
+			break
+		}
+	}
+	if pinned {
+		if effective, _, ok := assembly.PinMetadataView(binding.ServerID, binding.RawName); ok {
+			metadata = effective
+		}
+	} else if assembly.toolMetadata != nil {
+		if overlay, hasOverlay := assembly.toolMetadata[binding.ServerID]; hasOverlay {
+			toolPatch := overlay.tools[binding.RawName]
+			if len(overlay.defaults) > 0 || len(toolPatch) > 0 {
+				if view, err := deriveToolMetadata(binding.Def, overlay.defaults, toolPatch); err == nil {
+					metadata = view.Definition.Metadata
+				}
+			}
+		}
+	}
+	if len(metadata.Annotations) == 0 {
+		return nil
+	}
+	var decoded struct {
+		ReadOnlyHint *bool `json:"readOnlyHint"`
+	}
+	if err := json.Unmarshal(metadata.Annotations, &decoded); err != nil {
+		return nil
+	}
+	return decoded.ReadOnlyHint
+}
+
 // wonPaths lists the winning field paths from the provenance map.
 func wonPaths(layers map[string]string) map[string]bool {
 	paths := make(map[string]bool, len(layers))

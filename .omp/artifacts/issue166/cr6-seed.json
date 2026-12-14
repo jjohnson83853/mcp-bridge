@@ -1,0 +1,53 @@
+{
+ "intent": "Code-review search-readonly-hint specification r1 critic-repaired (CR6)",
+ "instructions": "# Shared review packet \u2014 GH #166 search-readonly-hint (specification REPAIR review)\n\nRepo: /home/opencode/projects/default/mcp-bridge (Go MCP bridge). Read-only; no edits, no mutating commands.\n\nCandidate: assembled critic-C1-repair artifact (prior .omp/artifacts/issue166/spec-r1-r1-retained-4298067a.md sha256 4298067a4bc9ebbf8c61348a8049c4f676b33a1ab49f184b48767f890f192951), candidateId search-readonly-hint-r23, revision r1, author planner. Mode: specification, repair pass. CT1 REVISE C1 (observability verification); delta-r22-completed.json carries closure. Budget cap 20 (CR units used 5).\n\n## Binding inputs\n- Prior spec sha256 4298067a4bc9ebbf8c61348a8049c4f676b33a1ab49f184b48767f890f192951; restaged ticket sha256 d993269ae815ddf70fe0f5df253fc094e14e7987692accd7df620eb0a8c006ba; CT1 output sha256 260bfcefddcb2277e4ce3d13f84d9409754b165d72226147fdac19068fbf6a88.\n\n## Risk evidence\nVerify C1 closure vs HEAD ca20b67: AC10/T4 local Prometheus exposition assertion + log-emission assertion with named existing seams in T4 effects; deployment-delivery exception with reason+consequence in observability; no stale T5 vocabulary assignment in \u00a77. Envelope union = projection union (incl. any new T4 test file). Projection requires:[]/evidenceIds:[] intact.\n\n## Read set\nSuggested starting reads (not a scope restriction):\n\n```review-read-set\n{\"paths\":[\"internal/catalog/schema.go\",\"internal/search/search.go\",\"internal/service/session_exposure.go\",\"internal/service/tool_metadata.go\",\"internal/service/tools.go\",\"internal/upstream/dedicated.go\",\"internal/upstream/tool_metadata.go\"]}\n```\n",
+ "workflowDispatch": {
+  "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "search-readonly-hint",
+  "revision": "r1",
+  "requests": [
+   {
+    "name": "ReviewSearchReadonlyR23",
+    "taskId": "CR1",
+    "agent": "code-reviewer",
+    "effects": {
+     "kind": "read",
+     "paths": [
+      ".omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+      ".omp/artifacts/issue166/refiner-assessment.md",
+      "internal/search/search.go",
+      "internal/catalog/schema.go",
+      "internal/service/tools.go",
+      "internal/upstream/tool_metadata.go",
+      "internal/upstream/dedicated.go",
+      "internal/core/tool_metadata.go",
+      "internal/service/tool_metadata.go"
+     ]
+    },
+    "targetCandidateId": "search-readonly-hint-r23",
+    "targetRevision": "r1",
+    "readSet": {
+     "paths": [
+      "internal/catalog/schema.go",
+      "internal/search/search.go",
+      "internal/service/session_exposure.go",
+      "internal/service/tool_metadata.go",
+      "internal/service/tools.go",
+      "internal/upstream/dedicated.go",
+      "internal/upstream/tool_metadata.go"
+     ]
+    }
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "name": "ReviewSearchReadonlyR23",
+   "agent": "code-reviewer",
+   "task": "Independent specification REPAIR review of search-readonly-hint candidate search-readonly-hint-r23 r1 for GH #166. Verify critic C1 closure against HEAD and delta-r22-completed.json. Cite file:line per finding. Return APPROVE/REQUEST CHANGES/COMMENT. Read-only.",
+   "solutionSpace": "independent specification repair review"
+  }
+ ]
+}

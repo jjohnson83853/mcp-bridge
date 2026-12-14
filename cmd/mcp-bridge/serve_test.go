@@ -615,8 +615,8 @@ func TestServeCompositionRootServesCatalogAndSurvivesReload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tools/list: %v", err)
 	}
-	if len(listed.Tools) != 5 {
-		t.Fatalf("advertised %d tools; want exactly 5", len(listed.Tools))
+	if len(listed.Tools) != 6 {
+		t.Fatalf("advertised %d tools; want exactly 6", len(listed.Tools))
 	}
 
 	// The cold store has no cached catalog: the first pass discovers, embeds and

@@ -1,50 +1,92 @@
 {
   "task_id": "T1",
-  "spec": "progressive-exposure-flake",
-  "revision": "r16",
   "status": "COMPLETED",
   "artifact_receipt": ".omp/artifacts/receipt_T1.json",
   "telemetry_ref": null,
+  "summary": "AD2 capture implemented: 32 MiB per-response tee, per-response EOF parse for JSON+SSE, per-attempt epoch isolation, and Discover-time deletion of wire-absent/null readOnlyHint/idempotentHint with AD5 legacy fallback. Observed pre-fix RED; upstream and storage suites pass.",
   "error_code": null,
-  "verdict": "Branch-T",
-  "branch": "T",
-  "summary": "r16 AD2 delta on r12 probe: added nil-default testBootstrapEnrollmentGate after ensureSDKSession returns (err==nil), before h.mu.Lock() in bootstrap section (inbound.go:807-809 working-tree numbering; HEAD :797-799), neither lock held; retained Block-B pre-lock gate as ordering hold only. Both gates disarm after single pre-release hit in test closures (hits>1 return immediately). Rewrote TestProgressiveExposureEarlyFollowUpAdmission to AD2 steps (1)-(5) with same bearer token for initialize and follow-up, issuedID from Block-B gate signal, sdkSessionID2 from bootstrap gate signal, step-4 snapshot under h.mu/barrier while bootstrap gate holds, stamped tuple captured at h.next. Verified retained r12 AD1 probe unchanged: single exposureEpochSnapshot helper, 7-row taxonomy, row-8 tuple {true,1,true,true}, AD1(iii) success observer, frozen liveOwners lookup session_exposure.go:141-144 untouched. No T2 production fix, no admission relaxation, no lookup change.",
+  "spec": "search-readonly-hint",
+  "revision": "r1",
+  "spec_sha256": "7f9f01056d29766317fe1647bf4901e5369b09438d9e2f6f18a7aea8b28d35ba",
   "commands": [
     {
-      "command": "go test ./internal/service/ -count=1 -run 'TestProgressiveMetadata|TestProgressiveMetadataDiscoveryFailuresDoNotCommit|TestProgressiveMetadataSearchCancellationMakesNoCommit' -timeout 120s",
-      "exit_code": 0,
-      "step": "(a) named-three baseline BEFORE gated RED claimed"
-    },
-    {
-      "command": "go test ./internal/service/ -count=1 -run 'TestProgressiveExposureAdmissionControls|TestProgressiveExposureEpochSnapshotConsistency' -timeout 120s",
-      "exit_code": 0,
-      "step": "(b) controls + helper consistency"
-    },
-    {
-      "command": "go test ./internal/service/ -count=1 -run 'TestProgressiveExposureEarlyFollowUpAdmission' -timeout 120s",
+      "command": "cd /tmp/mcp-bridge-red && go test ./internal/upstream/ -run 'TestDiscoverRetainsWireAnnotationPresence|TestDiscoverAnnotationCaptureEpochIsolation' -count=1",
       "exit_code": 1,
-      "step": "(c) gated pre-fix RED (expected exit 1)"
+      "step": "RED: new test against pristine HEAD ca20b67 tree (git archive HEAD + test file); expected pre-fix failure"
     },
     {
-      "command": "gofmt -w internal/service/inbound.go internal/service/progressive_exposure_flake_test.go && go vet ./internal/service/",
+      "command": "go test ./internal/upstream/ -count=1 -run 'TestDiscoverRetainsWireAnnotationPresence|TestDiscoverAnnotationCaptureEpochIsolation' -v",
       "exit_code": 0,
-      "step": "format/vet"
+      "step": "GREEN: 4 delivery variants (json/sse x single/split) plus epoch-isolation case"
+    },
+    {
+      "command": "go test ./internal/upstream/ -count=1",
+      "exit_code": 0,
+      "step": "spec validation command 1"
+    },
+    {
+      "command": "go test ./internal/storage/ -count=1",
+      "exit_code": 0,
+      "step": "spec validation command 2 (existing raw-metadata round-trip regression)"
+    },
+    {
+      "command": "go build ./...",
+      "exit_code": 0,
+      "step": "build"
+    },
+    {
+      "command": "go vet ./internal/upstream/",
+      "exit_code": 0,
+      "step": "vet"
+    },
+    {
+      "command": "gofmt -l internal/upstream/raw_annotations.go internal/upstream/tool_metadata.go internal/upstream/runtime.go internal/upstream/dedicated.go internal/upstream/annotations_presence_test.go",
+      "exit_code": 0,
+      "step": "format check (no files listed)"
     }
   ],
+  "red_evidence": {
+    "empty-object": "stored {\"idempotentHint\":false,\"readOnlyHint\":false}; want {}",
+    "explicit-false": "stored {\"idempotentHint\":false,\"readOnlyHint\":false}; want {\"readOnlyHint\":false}",
+    "wire-null": "stored {\"idempotentHint\":false,\"readOnlyHint\":false}; want {}",
+    "title-only": "stored {\"idempotentHint\":false,\"readOnlyHint\":false,\"title\":\"x\"}; want {\"title\":\"x\"}",
+    "explicit-true": "stored {\"idempotentHint\":false,\"readOnlyHint\":true}; want {\"readOnlyHint\":true}",
+    "epoch": "first discovery stored wire-null as legacy {\"idempotentHint\":false,\"readOnlyHint\":false}; want {}",
+    "framings_failing_pre_fix": [
+      "json-single",
+      "json-split",
+      "sse-single",
+      "sse-split"
+    ]
+  },
+  "green_evidence": {
+    "stored_annotations": {
+      "empty-object": "{}",
+      "explicit-false": "{\"readOnlyHint\":false}",
+      "wire-null": "{}",
+      "title-only": "{\"title\":\"x\"}",
+      "absent": "",
+      "explicit-true": "{\"readOnlyHint\":true}"
+    },
+    "epoch_case": [
+      "attempt 1 (json current-epoch): wire-null -> {}, explicit-true -> {\"readOnlyHint\":true}",
+      "attempt 2 (sse body ends without EOF = capture miss): both tools -> legacy {\"idempotentHint\":false,\"readOnlyHint\":false} byte-for-byte (AD5), prior-attempt true fact not applied",
+      "attempt 3 (sse split current-epoch): wire-null -> {} again, explicit-true -> {\"readOnlyHint\":true}"
+    ],
+    "chunking": "split readers return 1-5 bytes per read (steps [1,3,2,5,4] json, [1,2,3,5,4] sse), cutting across JSON tokens and SSE lines; results identical to natural delivery"
+  },
   "filesChanged": [
-    "internal/service/inbound.go",
-    "internal/service/progressive_exposure_flake_test.go",
+    "internal/upstream/raw_annotations.go",
+    "internal/upstream/runtime.go",
+    "internal/upstream/dedicated.go",
+    "internal/upstream/tool_metadata.go",
+    "internal/upstream/annotations_presence_test.go",
     ".omp/artifacts/receipt_T1.json"
   ],
-  "verifiedRetainedUnchanged": [
-    "internal/service/session_exposure.go",
-    "internal/service/tools.go",
-    "internal/service/progressive_discovery_test.go"
-  ],
-  "gatedEvidence": {
-    "step4Snapshot": "boundExists=true epochE1=2 (nonzero) flightPresent=true sdkMapped=false liveIssued=[2] liveSDK2=[] heldBlockBHits=1 heldBootHits=1 transport=httptest-live-server",
-    "outcome": "status=200 body carries -32600 invalid exposure request; sink exactly one {Class:tuple_mismatch Site:admission_live_lookup SDKIDPresent:true EpochCount:1 EpochValid:true LiveAtLookup:false} sinkHeld=[true]; observers=[] (zero); stamped=(sdkSessionID2,[2],2) with sdkSessionID2 != issuedID; blockBHitsNow=1 bootHitsNow=1",
-    "oracle": "exactly one row-5 tuple_mismatch/admission_live_lookup sink record for stamped tuple (sdkSessionID2,E1), both gates hit==1 in held window, zero success-observers pre-fix => Branch-T selected"
-  },
-  "distinctExits": "(a) exit 0, (b) exit 0, (c) exit 1 RED Branch-T. Not setup BLOCKED (gates hit once, snapshot matched), not Branch-N non-reproduction, not inconclusive."
+  "unchanged_effect_path": "internal/upstream/tool_metadata_test.go: existing visible-server test remains valid because both bare-bool wire keys are present in that fixture, so correction is a no-op; no edit required.",
+  "notes": [
+    "Capture wraps the final HTTP transport inside NewServerClient (capture -> credentials -> base), so the raw bytes are seen before SDK decode and both JSON and SSE framings share one per-response EOF parse path.",
+    "The epoch is snapshotted when the tools/list request is issued; a response tagged with a prior epoch is treated as a miss, never applied.",
+    "No dependency, schema, or storage changes."
+  ]
 }

@@ -1,0 +1,225 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "search-readonly-hint-r21",
+ "revision": "r1",
+ "invocationId": "8debb7db-9112-469d-9297-637ca04006aa",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/search-readonly-hint-r20-spec-r1.md",
+   "sha256": "4298067a4bc9ebbf8c61348a8049c4f676b33a1ab49f184b48767f890f192951"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/spec-r1-r1-retained-8d34aa30.md",
+   "sha256": "8d34aa300399c1af817cb3a6fc59dda6aac59ab3161788387dfb2c7d182899c2"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-scope-r20.json",
+   "sha256": "03ecf7d9408db01adbf426839b126813163c831d0742e1e314a5c37f2f19de72"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/delta-r20-completed.json",
+   "sha256": "431db44c3db1c37dab93b943d1f315e052dccf91eaa2d7d1a0178e0673fcfd53"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+   "sha256": "d993269ae815ddf70fe0f5df253fc094e14e7987692accd7df620eb0a8c006ba"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/refiner-assessment.md",
+   "sha256": "017817cbbcb83ccebeca5957cf57e7a2a2cd3661c5ade7a46aa627bd679cd829"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/issue.json",
+   "sha256": "d293b95da4d7f1b4616c340a36efa653ecfe5449c308876bc7f2428b06c62a8f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-cr4-output.md",
+   "sha256": "a3b03b56e078186c1e20dcd372232f95b55bd4cc1f9eba9227f169ed6c3efa2e"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/search/search.go",
+   "sha256": "04649e4cc5ccd612ae854dda610408a8c4f642315d2c985787216149b0776d8d"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/catalog/schema.go",
+   "sha256": "3375590ab43a7a5ee7197b6d262d40201dbdfe732c084858e7048fc6c1c2b68f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+   "sha256": "071f6f3101be424a3b6b8531f40599fa5b5e96bf01de6f61febf78a3bf7289f5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+   "sha256": "ae955b77c568b25c726a6002c3413f22b8ce70f9db12d387b4e7d8008875d7c7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/discovery_paging_test.go",
+   "sha256": "5fcd7addbf3d9eacfd8479a527a6c482a0c4a011e70d4255e5f634ab09bda8c4"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/progressive_session_test.go",
+   "sha256": "aa5e8a998d0ac85d639dacdf0ae96aaebf094e7cd179332975497ebf3c192b0b"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools_publish_atomic_test.go",
+   "sha256": "da5882e1823e0412d13707f012b4daffb4fca8bfd2ab33aa195bbe642bdff30a"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tool_metadata_test.go",
+   "sha256": "6a8c184b9f2ba07e0909e28231e68be1df05129b70c1d6e7b1768aaf8e452502"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/dedicated.go",
+   "sha256": "d46a317c04e06a61efa5ffe737d570aae7de2becacff44337f6eb939f1e722ad"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/tool_metadata.go",
+   "sha256": "c6e299f018dc7868388f7b4c224f5c2f424892875281a2ed20c9e71e9f11eae6"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tool_metadata.go",
+   "sha256": "33f05a86a797d62e6c7b7a574c8948f4d3f174a143a859e8c95d13e795d6d8cf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/core/tool_metadata.go",
+   "sha256": "53959a59ae8545bd6ca6965202eb7d26db7a9fa12cdddfbfa4ff12d36953cda9"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata.go",
+   "sha256": "ad3b1842c0a07c75e1a8f343093a41319c12d7ef8d83581c1616542fa7de8886"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata_test.go",
+   "sha256": "a3a55da92e14eaba6496e1d466eb759d23b6ec6f34811376c11951fbbbb306d2"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/httpdiagnostics.go",
+   "sha256": "d7e1f6247cc93d3f6a53cfc95b263576711e7586d1a3396f71dad18d7d6b49bf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+   "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/bounds.go",
+   "sha256": "193bfe5f1251726b088875c07b4eae250149ae514070706a34704086efea5ceb"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/README.md",
+   "sha256": "733ce0b54a55ccec1e461cf1cf0de739f819a5cab702049bede4e9c65bddcab3"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_hybrid_metadata_test.go",
+   "sha256": "15d0e59a4082f30064eafbf76ad52bc893433b1cdcfa693b16b64fe18fff7b7e"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_hybrid_exposure_test.go",
+   "sha256": "874337871f56ee3174168cf80bc62a77c81dd9be59648f226482abf33d03c76c"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_hybrid_reload_test.go",
+   "sha256": "81b517f15e0b58661a69777257ae66ef109239eaa30a8b63eccb1a27a0ff74ed"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_hybrid_progressive_reveal_lifecycle_test.go",
+   "sha256": "758e39d949d0013921d081e0517edb85a3b147962f4cdcaf6f26b93d1ce572e3"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go",
+   "sha256": "070e89dc508d19ce18db0d6ba99736fdca9bf2cf3f9024ab2d418d3da83b2c4f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_test.go",
+   "sha256": "c178d13c35bc08c0366f92723922f247fcd138fc81e3fad3e46c3dd82a74feaf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
+   "sha256": "f615e7ec61e676e4cd57636a428ce499b2cf37b2146fd38d3959be5b81bb52c7"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewSearchReadonlyR21",
+   "taskId": "CR1",
+   "agent": "code-reviewer",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r21",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "code-reviewer",
+   "taskSha256": "2f3f2125059b3412403597a51a70bef2f84d1f0b72b2d62ce65bc9ba29b2de48",
+   "instructionsSha256": "20b8402e481619d70f0027e67c7f833995e9d714191f3a2967fef8aecbc94637",
+   "requestSha256": "746d71d1bdc3e06a4240b40eda618646244111ba1ea51687d1d7a44f77527a16"
+  },
+  {
+   "name": "CriticSearchReadonlyR21",
+   "taskId": "CT1",
+   "agent": "critic",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r21",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "critic",
+   "taskSha256": "674bba4190f7bcfcb6dadb1def89f3b79577e2e07655a21e84a886118744d191",
+   "instructionsSha256": "20b8402e481619d70f0027e67c7f833995e9d714191f3a2967fef8aecbc94637",
+   "requestSha256": "000e761f191be27632acfb065f6c64577d88e3eddb5fa418df9a4063e659a9bd"
+  }
+ ],
+ "output": "## Code Review Summary\n\n**Mode/pass:** specification, repair. **Candidate:** `.omp/artifacts/search-readonly-hint-r20-spec-r1.md` (input sha256 `4298\u20262951`), candidateId `search-readonly-hint-r21` r1, author planner. **Binding:** prior retained `8d34\u202699c2`, ticket `d993\u202606ba`, CR4 output `a3b0\u2026a2e`, `delta-r20-completed.json`.\n**Files inspected:** candidate artifact; delta; CR4 output; HEAD-ca20b67 sweep of `cmd/mcp-bridge/*_test.go` and `internal/**/*_test.go` (serve_test, serve_oauth, hybrid reload/exposure/reveal/lifecycle, prompts_pagesize, endpoint_rebind, upstream_restart, authorization, result_paging, tools_test, progressive_session, tools_publish_atomic, tool_metadata, progressive_concurrency_lifecycle, builtin_guidance, name_grammar, discovery_paging, observe/httpdiagnostics).\n\n**Total Issues:** 0 \u2014 CRITICAL 0 \u00b7 HIGH 0 \u00b7 MEDIUM 0 \u00b7 LOW 0.\n\n### Closure Evidence (independently verified)\n- **CR4-F1-a closed.** `cmd/mcp-bridge/serve_test.go` is in T4 effects (line 74), T4 prose with test name and `len(listed.Tools) != 5` at `:618-619` (line 46), AC12 T4-owned list (line 105), envelope (line 84). HEAD confirms the pin at `serve_test.go:618`; its config has one server and no pins, so six builtins is the sole change.\n- **CR4-F1-b closed.** `serve_oauth_test.go` in the same four places; HEAD confirms `record[\"exposed_tools\"] != float64(5)` at `:449-450` and `:500-501`; `:1723-1756` only checks three schemas (no count pin), so no unlisted break.\n- **CR4-F1-c closed.** T5 effects are exactly `README.md` + `receipt_T5.json` (line 75), prose agrees (line 47), and `discovery_paging_test.go` is absent from T4 effects/prose/envelope while present under T3 (lines 74, 46, 84, 105). AC12 states the two stage-distinct `tools_test.go` assertions (compact-hit T3 vs schema-map T4), so the file is not double-owned per pin edit. Envelope union matches the T1\u2013T6 projection; `requires: []` / `evidenceIds: []` intact for all tasks.\n\n### Sweep Result (falsifiability check)\n- Exact search-shape pin: only `tools_test.go:1204` (`len(row) != 3`, T3).\n- Exact builtin name/map sets: `progressive_reveal_test.go:399-403,438-443,498`, `lifecycle:279-296`, `tools_test.go:514-532`, `tool_metadata_test.go:108,114`, `tools_publish_atomic_test.go:50,56`, `progressive_session_test.go:180`, `progressive_concurrency_lifecycle_test.go:662,697,714`, `serve_hybrid_reload_test.go` counts 6/7/6 \u2014 all T4.\n- Description pins: `builtin_guidance_test.go:17,55-58` and `serve_hybrid_metadata_test.go:149-151,453,456` \u2014 T3.\n- Unlisted-but-safe: `prompts_pagesize_serve_test.go:101-151` asserts only that core tools are present (subset); `authorization_test.go:276`, `serve_upstream_restart_test.go:115`, `serve_endpoint_rebind_test.go:30-70`, `result_paging_integration_test.go:538` are name/presence checks; `name_grammar_test.go:144-168` Cut-splits around the pinned clause, so the inserted `read_only` clause cannot break it.\n- `httpdiagnostics_test.go:642/:650,:748/:763` are unit-level literal `ContributeExposedTools(...,5)` inputs, correctly declared untouched \u2014 no derived tools/list count.\n- No further unowned exact-inventory pin found in any category.\n\n### Open Questions\nNone requiring a decision.\n\n### Limits\nRead-only toolset: no shell, no hashing, no `go test`; packet sha256 values were not recomputed, only consumed from the dispatch/inputs. Line anchors are from HEAD ca20b67 as read; implementation HEAD may advance. Static inspection only; no runtime diagnostics claimed.\n\n### Positive Observations\n- The third repair converged: the pin ledger is now falsifiably enumerated and every exact-inventory pin has a named stage owner.\n- Correctly distinguishes derived-from-`tools/list` counts (must move to six) from unit-level literal contributions (must not), avoiding an over-broad write grant.\n- T5 is genuinely narrowed to README + receipt, eliminating the prior double-ownership ambiguity.\n\n### Recommendation\nAPPROVE",
+ "findings": [
+  {
+   "id": "CR5-L1",
+   "class": "provenance",
+   "severity": "LOW",
+   "anchor": "review-cr5-output.md Limits",
+   "summary": "Reviewer consumed packet sha256 values without recomputing (read-only toolset); line anchors from HEAD ca20b67 as read. Non-blocking per reviewer recommendation APPROVE with zero issues.",
+   "fix": "None required; coordinator binds candidate inputs by sha256 in candidate-request-r21.json."
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "intent": "Implement search-readonly-hint T5",
+ "instructions": "# GH #166 T5 implementation (engineer, bounded)\n\nRepo /home/opencode/projects/default/mcp-bridge. Spec: .omp/artifacts/issue166/spec-r1.md (adopted r1, sha256 d654dadf43321ecadba9d3ec9c58d92b5d31ebd8c5bae3af7af177c71762768e). Implement ONLY T5 below; write ONLY effect paths: ['README.md', '.omp/artifacts/receipt_T5.json'] (README.md + receipt only \u2014 all pin files are verify-only). T1-T4 already landed. Validate per spec incl go test ./... -count=1. Receipt .omp/artifacts/receipt_T5.json in receipt_T1.json schema with spec_sha256 d654dadf43321ecadba9d3ec9c58d92b5d31ebd8c5bae3af7af177c71762768e.\n\n## Spec task text\n- **T5 (engineer, inventory + docs).** Update README tool table/annotations table/compact-index paragraphs to the six-builtin surface with `list_catalog` and per-result `read_only`. T5 write effects are `README.md` + `.omp/artifacts/receipt_T5.json` only; T5 validates/verifies pins owned by T3/T4 and edits no pin file. Every other exact-inventory pin file is already owned and executed by the stage that breaks it: T3 owns the `tools_test.go` compact-hit pin, the `discovery_paging_test.go` search golden (verify only in T5 \u2014 T3 executes that edit, no T5 edit), `builtin_guidance_test.go` guidance descriptions, and `cmd/mcp-bridge/serve_hybrid_metadata_test.go`; T4 owns the `tools_test.go` schema-map pin, `progressive_session_test.go`, `tools_publish_atomic_test.go`, `progressive_concurrency_lifecycle_test.go`, service `tool_metadata_test.go`, and the `cmd/mcp-bridge` pin files named in T4. None of those is a remaining T5 edit, and T5 does not re-edit them as its own work. The observe vocabulary tests are T4-owned and the compact-hit exact-field pin is T3-owned; neither is T5 work. RED is any inventory/docs test still failing at T5 entry, reported against its owning stage rather than silently absorbed here; run T5 immediately after T4 in the same branch sequence. Validate: `go test ./... -count=1` (the `./...` pattern includes `./cmd/mcp-bridge/`).",
+ "workflowDispatch": {
+  "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "search-readonly-hint",
+  "revision": "r1",
+  "requests": [
+   {
+    "name": "ImplSearchReadonlyT5",
+    "taskId": "T5",
+    "agent": "engineer",
+    "effects": {
+     "kind": "write",
+     "paths": [
+      "README.md",
+      ".omp/artifacts/receipt_T5.json"
+     ]
+    }
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "name": "ImplSearchReadonlyT5",
+   "agent": "engineer",
+   "task": "Implement GH #166 T5 exactly as spec .omp/artifacts/issue166/spec-r1.md \u00a76 T5 states (read it). Effects ONLY: README.md, .omp/artifacts/receipt_T5.json. Verify-only pins elsewhere. Validate go test ./... -count=1; receipt .omp/artifacts/receipt_T5.json in receipt_T1.json schema. Return summary/exit codes or BLOCKED.",
+   "solutionSpace": "T5 slice given in spec"
+  }
+ ]
+}

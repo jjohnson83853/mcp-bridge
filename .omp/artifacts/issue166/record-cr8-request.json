@@ -1,0 +1,20 @@
+{
+ "candidateId": "search-readonly-hint-r27",
+ "revision": "r1",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "CR27-A2",
+   "class": "ambiguity",
+   "severity": "LOW",
+   "anchor": "spec:84 prior list",
+   "summary": "Prior list referent unnamed; canonical writePaths is 27 paths at execution-state.json:106-135.",
+   "fix": "Wording only; amendment file encodes exact 27+13 replacement."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/issue166/review-cr8-output.md",
+ "dispatchName": "ReviewSearchReadonlyR27",
+ "format": "installed",
+ "recordedAt": "2026-12-14T11:09:01Z"
+}

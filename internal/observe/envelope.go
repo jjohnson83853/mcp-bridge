@@ -112,7 +112,7 @@ func runtimeErrorInfo(reason string) (ErrorInfo, bool) {
 	case "host_rejected", "origin_rejected", "client_auth_failed", "session_auth_failed",
 		"request_too_large", "route_not_found", "unsupported_capability", "unsupported_schema",
 		"invalid_arguments", "unknown_tool", "malformed_request", "invalid_request",
-		"method_not_found", "insufficient_scope", "client_disconnected":
+		"method_not_found", "insufficient_scope", "client_disconnected", "invalid_filter":
 		info.Kind, info.Remediation = "usage", "correct the request and retry"
 	case "request_cancelled":
 		info.Kind, info.Retryable, info.Remediation = "usage", true, "retry the request"

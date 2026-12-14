@@ -1,0 +1,21 @@
+{
+ "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+ "schemaVersion": 1,
+ "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+ "feature": "search-readonly-hint",
+ "revision": "r1",
+ "requests": [
+  {
+   "name": "ImplSearchReadonlyT5",
+   "taskId": "T5",
+   "agent": "engineer",
+   "effects": {
+    "kind": "write",
+    "paths": [
+     "README.md",
+     ".omp/artifacts/receipt_T5.json"
+    ]
+   }
+  }
+ ]
+}

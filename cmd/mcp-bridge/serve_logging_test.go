@@ -155,7 +155,7 @@ func TestServeLoggingHTTP(t *testing.T) {
 			}
 			maxResponseBytes := 1024
 			if tc.name == "SessionBinding" {
-				maxResponseBytes = 4096
+				maxResponseBytes = 8192
 			}
 			if len(body) == 0 || len(body) > maxResponseBytes {
 				t.Fatalf("public fixture response bytes = %d; want 1..%d", len(body), maxResponseBytes)

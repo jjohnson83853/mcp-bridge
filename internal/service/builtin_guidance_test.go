@@ -10,11 +10,12 @@ import (
 
 	mcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
 )
 
 const (
-	searchToolsBaselineDescription  = "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. Tools declared in your tools list MUST be invoked directly instead of searching. Unpinned tools remain discoverable through this tool."
+	searchToolsBaselineDescription  = "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. Every search result carries read_only (true, false, or null when unknown); pass read_only to filter by it. Tools declared in your tools list MUST be invoked directly instead of searching. Unpinned tools remain discoverable through this tool."
 	describeToolGuidanceDescription = "Describe one indexed tool with its exact stored schema. DO NOT use this tool to discover input schemas for tools that are already declared in your tools list; invoke those tools directly. Use this tool only to inspect tool metadata, provenance, or unpinned tools."
 	callToolGuidanceDescription     = "Call one indexed upstream tool through the bridge. Directly declared tools in your active tools list MUST be invoked directly instead of calling this multiplexer. Use this tool only to invoke unpinned upstream tools discovered via search_tools."
 )
@@ -52,17 +53,16 @@ func TestRetrievalContractDocumented(t *testing.T) {
 
 func expectedBuiltinGuidanceDescriptions() map[string]string {
 	return map[string]string{
-		"search_tools":    "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. The following tools are already directly declared in your tools list and MUST be invoked directly instead of searching: alpha__read, zeta__write. Unpinned tools remain discoverable through this tool.",
+		"search_tools":    "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. Every search result carries read_only (true, false, or null when unknown); pass read_only to filter by it. The following tools are already directly declared in your tools list and MUST be invoked directly instead of searching: alpha__read, zeta__write. Unpinned tools remain discoverable through this tool.",
 		"describe_tool":   describeToolGuidanceDescription,
 		"call_tool":       callToolGuidanceDescription,
 		"retrieve_result": "Retrieve a retained result page by handle and page number (default 1). The response identifies total_pages; over-ceiling results arrive as a bounded preview plus a handle whose pages reconstruct the retained bytes byte-for-byte when concatenated.",
 	}
 }
 
-
 func TestBuiltinGuidanceDynamicPinInventory(t *testing.T) {
 	got := publishedBuiltinGuidance(t, guidanceAssembly())["search_tools"]
-	want := "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. The following tools are already directly declared in your tools list and MUST be invoked directly instead of searching: alpha__read, zeta__write. Unpinned tools remain discoverable through this tool."
+	want := "Search the bridge's indexed tools. Search results contain tool_name, a one-line bounded description, and score; full schemas are available only via describe_tool. Every search result carries read_only (true, false, or null when unknown); pass read_only to filter by it. The following tools are already directly declared in your tools list and MUST be invoked directly instead of searching: alpha__read, zeta__write. Unpinned tools remain discoverable through this tool."
 	if got != want {
 		t.Fatalf("search_tools description = %q; want %q", got, want)
 	}
@@ -220,4 +220,101 @@ func equalBuiltinDescriptions(left, right map[string]string) bool {
 		}
 	}
 	return true
+}
+
+// TestEffectiveReadOnlyHintPrecedence pins the shared R4 precedence the
+// search snapshot uses: pin view > configured derivation > source, with
+// no per-key fall-through from a pin view and a source fallback when
+// derivation errors, mirroring describe_tool.
+func TestEffectiveReadOnlyHintPrecedence(t *testing.T) {
+	binding := func(annotations string) *core.Binding {
+		b := &core.Binding{ServerID: "alpha", RawName: "tool"}
+		if annotations != "" {
+			b.Def.Metadata.Annotations = json.RawMessage(annotations)
+		}
+		return b
+	}
+	pinned := func(b *core.Binding) []core.ResolvedPin {
+		return []core.ResolvedPin{{PinnedTool: core.PinnedTool{ServerID: b.ServerID, RawName: b.RawName}, Binding: b}}
+	}
+	hintPatch := func(value string) config.MetadataPatch {
+		return config.MetadataPatch{"annotations": json.RawMessage(`{"readOnlyHint":` + value + `}`)}
+	}
+	cases := []struct {
+		name     string
+		assembly *Assembly
+		binding  *core.Binding
+		want     *bool
+	}{
+		{"source true", &Assembly{}, binding(`{"readOnlyHint":true}`), boolPtr(true)},
+		{"source false", &Assembly{}, binding(`{"readOnlyHint":false}`), boolPtr(false)},
+		{"source empty annotations", &Assembly{}, binding(`{}`), nil},
+		{"source absent annotations", &Assembly{}, binding(""), nil},
+		{"source null hint", &Assembly{}, binding(`{"readOnlyHint":null}`), nil},
+		{
+			"server default true over source false",
+			&Assembly{toolMetadata: map[string]serverToolMetadata{"alpha": {defaults: hintPatch("true")}}},
+			binding(`{"readOnlyHint":false}`), boolPtr(true),
+		},
+		{
+			"exact tool false over source true and default",
+			&Assembly{toolMetadata: map[string]serverToolMetadata{"alpha": {
+				defaults: hintPatch("true"),
+				tools:    map[string]config.MetadataPatch{"tool": hintPatch("false")},
+			}}},
+			binding(`{"readOnlyHint":true}`), boolPtr(false),
+		},
+		{
+			"pin view wins over source",
+			&Assembly{
+				pins: pinned(binding(`{"readOnlyHint":true}`)),
+				pinMetadata: map[string]pinMetadataEntry{"alpha\x00tool": {
+					Effective: core.ToolMetadata{Annotations: json.RawMessage(`{"readOnlyHint":false}`)},
+				}},
+			},
+			binding(`{"readOnlyHint":true}`), boolPtr(false),
+		},
+		{
+			"pin view without hint does not fall through per key",
+			&Assembly{
+				pins: pinned(binding(`{"readOnlyHint":true}`)),
+				pinMetadata: map[string]pinMetadataEntry{"alpha\x00tool": {
+					Effective: core.ToolMetadata{Annotations: json.RawMessage(`{}`)},
+				}},
+			},
+			binding(`{"readOnlyHint":true}`), nil,
+		},
+		{
+			"pinned without pin view falls through to source true",
+			&Assembly{
+				pins:         pinned(binding(`{"readOnlyHint":true}`)),
+				toolMetadata: map[string]serverToolMetadata{"alpha": {defaults: hintPatch("false")}},
+			},
+			binding(`{"readOnlyHint":true}`), boolPtr(true),
+		},
+		{
+			"pinned without pin view falls through to source false",
+			&Assembly{
+				pins:         pinned(binding(`{"readOnlyHint":false}`)),
+				toolMetadata: map[string]serverToolMetadata{"alpha": {defaults: hintPatch("true")}},
+			},
+			binding(`{"readOnlyHint":false}`), boolPtr(false),
+		},
+		{
+			"derive error falls back to source",
+			&Assembly{toolMetadata: map[string]serverToolMetadata{"alpha": {defaults: config.MetadataPatch{
+				"annotations": json.RawMessage(`{"unknownHint":true}`),
+			}}}},
+			binding(`{"readOnlyHint":true}`), boolPtr(true),
+		},
+	}
+	for _, tc := range cases {
+		got := effectiveReadOnlyHint(tc.assembly, tc.binding)
+		if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
+			t.Errorf("%s: effectiveReadOnlyHint = %v; want %v", tc.name, got, tc.want)
+		}
+	}
+	if got := effectiveReadOnlyHint(nil, binding(`{"readOnlyHint":true}`)); got != nil {
+		t.Errorf("nil assembly: effectiveReadOnlyHint = %v; want nil", got)
+	}
 }

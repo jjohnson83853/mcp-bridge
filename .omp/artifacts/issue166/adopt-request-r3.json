@@ -1,0 +1,34 @@
+{
+ "candidateId": "search-readonly-hint-r3",
+ "revision": "r2",
+ "feature": "search-readonly-hint",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/search-readonly-hint-r3-spec-r2.md",
+   "sha256": "62c00143f78e704507b18c492f3213b2ca7faaedb432e25de655a3f82bbadfaa"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-scope-r3.json",
+   "sha256": "834a15211c8d3adba9bae2ad0008ef7ff9f8ecc696c7dd0b6591879fcac3b714"
+  }
+ ],
+ "reviewers": [
+  {
+   "name": "ReviewSearchReadonlyR3",
+   "taskId": "CR1",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "payloadPath": ".omp/artifacts/issue166/payload-r3.json"
+  },
+  {
+   "name": "CriticSearchReadonlyR3",
+   "taskId": "CT1",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "payloadPath": ".omp/artifacts/issue166/payload-r3.json"
+  }
+ ]
+}

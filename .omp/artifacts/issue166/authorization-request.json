@@ -1,0 +1,17 @@
+{
+ "artifact": {
+  "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/owner-adoption-166.txt",
+  "sha256": "ca8be86af66f54a7bc0607fe639ac094b145fbb2b4d65f794bdc77b6e11c5603"
+ },
+ "branchId": "search-readonly-hint-r1",
+ "locator": "owner-adoption-166.txt",
+ "recordedAt": "2026-12-14T02:44:05Z",
+ "taskIds": [
+  "T1",
+  "T2",
+  "T3",
+  "T4",
+  "T5",
+  "T6"
+ ]
+}

@@ -1,0 +1,36 @@
+{
+ "candidateId": "search-readonly-hint-r23",
+ "revision": "r1",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "CR-r23-L1",
+   "class": "stale-anchor",
+   "severity": "LOW",
+   "anchor": "spec \u00a73 operation vocabulary citation",
+   "summary": "\u00a73 cites httpdiagnostics.go:663-670; HEAD/clauses place var at 660-667. Advisory anchor, no behavioral consequence.",
+   "fix": "Update \u00a73 anchor on next edit; no new round needed."
+  },
+  {
+   "id": "CR-r23-L2",
+   "class": "stale-vocabulary-owner",
+   "severity": "LOW",
+   "anchor": "spec critic section (6)",
+   "summary": "Historical critic prose says builtin sites named in T5; normative \u00a77/AC12 assign T3/T4, T5 README+receipt only.",
+   "fix": "Reword on next critic-section touch."
+  },
+  {
+   "id": "CR-r23-L3",
+   "class": "requirement-wording",
+   "severity": "LOW",
+   "anchor": "R6 vs AC10/\u00a77",
+   "summary": "R6 phrase joins log/metric vocabularies can be misread as requiring list_catalog metric series; AC10 correctly pins method-level tools_call.",
+   "fix": "Reword R6 in future requirements amendment."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/issue166/review-cr6-output.md",
+ "dispatchName": "ReviewSearchReadonlyR23",
+ "format": "installed",
+ "recordedAt": "2026-12-14T10:31:59Z"
+}

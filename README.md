@@ -203,7 +203,8 @@ Rules:
   before the reduction remain retrievable.
 
 **What callers see.** Unauthorized tools are silently hidden from
-`tools/list`, `search_tools` results (including counts), and `prompts/list`.
+`tools/list`, `search_tools` results (including counts), `list_catalog`
+(including its post-filter `total_count`), and `prompts/list`.
 Direct operations on an unauthorized target — `call_tool`, a pinned/direct
 call, `describe_tool`, `expose_tools`, `prompts/get` — are refused *before*
 dispatch (the upstream tool is never invoked) with an `insufficient_scope`
@@ -356,17 +357,18 @@ rules, failure codes, streams, and examples.
 
 ## Tool surface
 
-One MCP server, five tools:
+One MCP server, six tools:
 
 | Tool | Purpose |
 | --- | --- |
-| `search_tools` | hybrid keyword/vector search over current catalogs; optionally narrowed with `servers: []` |
+| `search_tools` | hybrid keyword/vector search over current catalogs; optionally narrowed with `servers: []` and filtered with boolean `read_only` |
 | `describe_tool` | exact schema for a tool name; `catalog_revision` is optional |
 | `call_tool` | one forwarded execution; `catalog_revision` is optional |
 | `retrieve_result` | page through a retained over-ceiling result by handle; reports `total_pages` |
 | `expose_tools` | explicitly declare up to 8 discovered tools in this session's tools list; pins are already declared |
+| `list_catalog` | paged listing of the complete principal-visible catalog (`tool_name` + per-result `read_only`); `catalog_revision` is optional |
 
-All five declare standard MCP tool annotations (advisory hints — never
+All six declare standard MCP tool annotations (advisory hints — never
 authorization and never a promise of zero confirmation prompts):
 
 | Tool | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
@@ -376,11 +378,13 @@ authorization and never a promise of zero confirmation prompts):
 | `call_tool` | false | true | false | true |
 | `retrieve_result` | true | false | true | false |
 | `expose_tools` | false | false | true | false |
+| `list_catalog` | true | false | true | false |
 
-`search_tools` and `describe_tool` are read-only, idempotent discovery over the
-bridge's own catalog and dispatch nothing upstream. `expose_tools` is an
-idempotent projection change: it declares selected unpinned tools only in the
-requesting session and dispatches nothing upstream. The generic `call_tool`
+`search_tools`, `describe_tool`, and `list_catalog` are read-only, idempotent
+discovery over the bridge's own catalog and dispatch nothing upstream.
+`expose_tools` is an idempotent projection change: it declares selected
+unpinned tools only in the requesting session and dispatches nothing
+upstream. The generic `call_tool`
 forwards execution to an arbitrary upstream tool: it may mutate, may be
 destructive, is not idempotent, and interacts with the open world of configured
 upstream servers. The annotations carry no guarantee that a client will skip
@@ -451,8 +455,24 @@ fallback `t_` plus unpadded lowercase base32 of `SHA-256([server_id, raw_name])`
 public name.
 
 `search_tools` returns a compact index. Each hit contains only `tool_name`,
-`description`, and `score`; `server`, `upstream_name`, `pinned`, and
-`availability` are omitted. When results are clipped, the root adds
+`description`, `score`, and `read_only`; `server`, `upstream_name`, `pinned`,
+and `availability` are omitted. `read_only` is a tri-state taken from the
+tool's effective `readOnlyHint` (pinned view, else configured
+`tool_metadata` derivation, else the upstream source definition — the same
+precedence `describe_tool` reports): `true` iff the effective annotations
+contain `readOnlyHint: true`, `false` iff they contain
+`readOnlyHint: false`, and `null` iff the effective annotations are absent or
+contain no `readOnlyHint` key. The key is present on every hit and `null` is
+never collapsed to `false` or omitted, with one documented exception: on a
+discovery capture miss or overflow the legacy stored annotations are kept
+unchanged for that attempt, so a wire-absent or wire-null hint may read as
+`false` until the next successful capture restores the tri-state. `read_only`
+is an advisory hint exactly like the upstream annotation — never
+authorization. The optional boolean input `read_only` filters by that
+tri-state before ranking and limiting (`true` admits only `true`, `false`
+only `false`; absent or JSON `null` means no filter), composing by
+intersection with `servers`; `match_count` counts the filtered set. When
+results are clipped, the root adds
 `match_count` (the number of ranked matches before count clipping) and
 `truncated: true`; both fields are absent otherwise. Its effective default is
 `min(default_top_k, 3)` and its caller-visible maximum is `min(max_top_k, 4)`;
@@ -466,13 +486,29 @@ outer provenance envelope and prunes discovery-health fields; an over-ceiling
 result is delivered as a bounded preview plus a handle whose pages reconstruct
 the retained bytes byte-for-byte.
 
+`list_catalog` enumerates the complete principal-visible catalog under one
+`catalog_revision`, so a client can rebuild a read-only allowlist from a
+single revision instead of calling `describe_tool` per tool. Each entry
+contains exactly `tool_name` and the same tri-state `read_only` described
+above, in stable public-name order. The payload is `{catalog_revision,
+total_count, limit, offset, has_more, tools}`: `limit` is 1–100 (default 50),
+`offset` is ≥0 (default 0), `total_count` is post-filter, `has_more` reports
+whether another page follows, and an offset past the end returns empty
+`tools` with the same `total_count`. `servers` narrows the listing exactly as
+in `search_tools` (unknown server → `invalid_filter`), and there is no
+`read_only` filter on the listing — clients filter entries locally. When
+per-server/per-tool authorization is enabled, unauthorized tools are silently
+omitted and totals reflect only visible tools. An over-ceiling page follows
+the same bounded-delivery rule: a preview plus a `retrieve_result` handle.
+
 The catalog revision is **global**: it hashes the sorted bound server identities
 and their exact definitions (schemas compared whitespace-insensitively), plus
 each definition's upstream metadata (title, icons, annotations, `_meta`). A
 metadata-only upstream change therefore moves the revision without moving the
 public name. `search_tools` includes the revision at the response root.
-`catalog_revision` is optional for `describe_tool` and `call_tool`: omitting it
-or passing `""` uses the current published revision. A non-empty value must be
+`catalog_revision` is optional for `describe_tool`, `call_tool`, and
+`list_catalog`: omitting it or passing `""` uses the current published
+revision. A non-empty value must be
 exactly 64 lowercase hexadecimal characters and match the current revision;
 malformed values return `invalid_arguments`, while stale revisions return
 `catalog_changed` without upstream dispatch. Refresh discovery before retrying
@@ -581,10 +617,11 @@ warnings, while the inverse direction can suppress them.
 
 ### Progressive metadata reveal and session projections
 
-New sessions initially expose exactly the five bridge built-ins
-(`search_tools`, `describe_tool`, `call_tool`, `retrieve_result`, and
-`expose_tools`) plus configured pins. `retrieve_result` is not exposure-gated:
-it registers like the other built-ins and resolves its owner handler-side.
+New sessions initially expose exactly the six bridge built-ins
+(`search_tools`, `describe_tool`, `call_tool`, `retrieve_result`,
+`expose_tools`, and `list_catalog`) plus configured pins. `retrieve_result`
+is not exposure-gated: it registers like the other built-ins and resolves
+its owner handler-side.
 
 Successful `search_tools` and `describe_tool` calls do not change a session's
 projection. To add unpinned tools to the list and make them directly callable,

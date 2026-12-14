@@ -1,0 +1,16 @@
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r2-spec-r1 delta=e829c2fa0024f2e54572fa115aec6858b87a4511282411b202e88a201143b928
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r3-spec-r2 delta=c69c047f06672d4e9974e6a6ca51c328f161c54cd24f7da303e3ee87c22090cd
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r4-spec-r3 delta=01cbf425f425c90ab16c8707d4d4bbf97d411fd07755356f3015a8d49f3563ef
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r5-spec-r1 delta=ae88ecba2df86190a25daa70bfc2a50b76aa7620472ea8e7832cf867d1bbc5b7
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r7-spec-r1 delta=f56136b3c02733c156453ad53669ce87bec1175acfc9884b34e32b86f983db32
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r9-spec-r1 delta=b3b52572175b7391c003c00731b02d4d26a6eea833ed0d2dbe757c751ce77ed0
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r14-spec-r1 delta=4011a2ac51a41970c7d59af15be2d7feeb378882aaf19b1940e04567eaa54637
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r16-spec-r1 delta=ff52aa0d61ef2338a414873587840e9baa8e682a85b58aa2816f744f73b6b337
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r18-spec-r1 delta=9e024ad4a6b7553a8f6804c46c91b090468dd1f199b404161d2531f631719ba4
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r20-spec-r1 delta=87a2b70caa9c9bf1d4f576e8715afabbdb7a27a229a1ca4c733edf0fda8acf84
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r22-spec-r1 delta=ec8c5152f5fada9182b77dd1c013f4bc02bbc75a405e4e257292f50a93e09313
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r24-spec-r1 delta=86b9c09077f8d32e98fe9ec5980327e85ca5eae8c37dad2cf34b5241f14a852a
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r26-spec-r1 delta=2ebd5933e595c74e61ce929aa239dfe618e0ccee78a9c3f50a1843c972d8b331
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r28-spec-r1 delta=fae7760b65f6038c4b1ca77b42d37c4de4240bcdb59acaac0d9f8807dd5a3048
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r30-spec-r1 delta=056db054b33e61f117b7c0ea4090ef985cc60384c0f7f932622e462adb466eba
+[AUTO-DECISION]: assembled search-readonly-hint search-readonly-hint-r32-spec-r1 delta=c8820dba37b29586cde78e61d93c26ddd2ddd85359c7537875532bc0e1844eee

@@ -1,0 +1,253 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "search-readonly-hint-r23",
+ "revision": "r1",
+ "invocationId": "88491dc2-e63a-45a0-8700-241aa41aa3a5",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/search-readonly-hint-r22-spec-r1.md",
+   "sha256": "7f9f01056d29766317fe1647bf4901e5369b09438d9e2f6f18a7aea8b28d35ba"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/spec-r1-r1-retained-4298067a.md",
+   "sha256": "4298067a4bc9ebbf8c61348a8049c4f676b33a1ab49f184b48767f890f192951"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-scope-r22.json",
+   "sha256": "6d3992142be415f2f477936285b9deab24097ef2df6dde8b5fe0675c1809f8af"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/delta-r22-completed.json",
+   "sha256": "d891003141fd855b3ecdae8ac6ab583be15167561a96ca4e5c85a882a9282aa2"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+   "sha256": "d993269ae815ddf70fe0f5df253fc094e14e7987692accd7df620eb0a8c006ba"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/refiner-assessment.md",
+   "sha256": "017817cbbcb83ccebeca5957cf57e7a2a2cd3661c5ade7a46aa627bd679cd829"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/issue.json",
+   "sha256": "d293b95da4d7f1b4616c340a36efa653ecfe5449c308876bc7f2428b06c62a8f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-ct1-output.md",
+   "sha256": "260bfcefddcb2277e4ce3d13f84d9409754b165d72226147fdac19068fbf6a88"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/search/search.go",
+   "sha256": "04649e4cc5ccd612ae854dda610408a8c4f642315d2c985787216149b0776d8d"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/catalog/schema.go",
+   "sha256": "3375590ab43a7a5ee7197b6d262d40201dbdfe732c084858e7048fc6c1c2b68f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+   "sha256": "071f6f3101be424a3b6b8531f40599fa5b5e96bf01de6f61febf78a3bf7289f5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+   "sha256": "ae955b77c568b25c726a6002c3413f22b8ce70f9db12d387b4e7d8008875d7c7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/discovery_paging_test.go",
+   "sha256": "5fcd7addbf3d9eacfd8479a527a6c482a0c4a011e70d4255e5f634ab09bda8c4"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/progressive_session_test.go",
+   "sha256": "aa5e8a998d0ac85d639dacdf0ae96aaebf094e7cd179332975497ebf3c192b0b"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools_publish_atomic_test.go",
+   "sha256": "da5882e1823e0412d13707f012b4daffb4fca8bfd2ab33aa195bbe642bdff30a"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tool_metadata_test.go",
+   "sha256": "6a8c184b9f2ba07e0909e28231e68be1df05129b70c1d6e7b1768aaf8e452502"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/dedicated.go",
+   "sha256": "d46a317c04e06a61efa5ffe737d570aae7de2becacff44337f6eb939f1e722ad"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/tool_metadata.go",
+   "sha256": "c6e299f018dc7868388f7b4c224f5c2f424892875281a2ed20c9e71e9f11eae6"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tool_metadata.go",
+   "sha256": "33f05a86a797d62e6c7b7a574c8948f4d3f174a143a859e8c95d13e795d6d8cf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/core/tool_metadata.go",
+   "sha256": "53959a59ae8545bd6ca6965202eb7d26db7a9fa12cdddfbfa4ff12d36953cda9"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata.go",
+   "sha256": "ad3b1842c0a07c75e1a8f343093a41319c12d7ef8d83581c1616542fa7de8886"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata_test.go",
+   "sha256": "a3a55da92e14eaba6496e1d466eb759d23b6ec6f34811376c11951fbbbb306d2"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/httpdiagnostics.go",
+   "sha256": "d7e1f6247cc93d3f6a53cfc95b263576711e7586d1a3396f71dad18d7d6b49bf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+   "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/bounds.go",
+   "sha256": "193bfe5f1251726b088875c07b4eae250149ae514070706a34704086efea5ceb"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
+   "sha256": "35edc6c4e2f9b339ffa227be422116a311f23090fc3f24b890c1e4a335d6f65b"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics_test.go",
+   "sha256": "ffd28d20d8d08288623197be11c451045e9668b22eb4b894076d1289b04814c6"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/docs/logging-contract.md",
+   "sha256": "2a4bbf597f879b99d2fdda6cab9395ed374d9dfcaeadbb0eb778ae08a7a81ae9"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/README.md",
+   "sha256": "733ce0b54a55ccec1e461cf1cf0de739f819a5cab702049bede4e9c65bddcab3"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_hybrid_metadata_test.go",
+   "sha256": "15d0e59a4082f30064eafbf76ad52bc893433b1cdcfa693b16b64fe18fff7b7e"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_hybrid_exposure_test.go",
+   "sha256": "874337871f56ee3174168cf80bc62a77c81dd9be59648f226482abf33d03c76c"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_hybrid_reload_test.go",
+   "sha256": "81b517f15e0b58661a69777257ae66ef109239eaa30a8b63eccb1a27a0ff74ed"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_hybrid_progressive_reveal_lifecycle_test.go",
+   "sha256": "758e39d949d0013921d081e0517edb85a3b147962f4cdcaf6f26b93d1ce572e3"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go",
+   "sha256": "070e89dc508d19ce18db0d6ba99736fdca9bf2cf3f9024ab2d418d3da83b2c4f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_test.go",
+   "sha256": "c178d13c35bc08c0366f92723922f247fcd138fc81e3fad3e46c3dd82a74feaf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
+   "sha256": "f615e7ec61e676e4cd57636a428ce499b2cf37b2146fd38d3959be5b81bb52c7"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewSearchReadonlyR23",
+   "taskId": "CR1",
+   "agent": "code-reviewer",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r23",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "code-reviewer",
+   "taskSha256": "a57eb0604228a666e32509e92da514223ed6d306a7d156c0841a337e43e6181e",
+   "instructionsSha256": "85256013a830f8e98e2531517d7965375825909edf3c9e670f72e070e9bd2a28",
+   "requestSha256": "3d6377a343e50848a32210f549ec36b8961772b6370af143bac6041a4f1358bb"
+  },
+  {
+   "name": "CriticSearchReadonlyR23",
+   "taskId": "CT1",
+   "agent": "critic",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r23",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "critic",
+   "taskSha256": "b9ad7180b4a2bf70d9b5addb5df03ad3dead85af00f9da09d5f6cebe23dc9216",
+   "instructionsSha256": "85256013a830f8e98e2531517d7965375825909edf3c9e670f72e070e9bd2a28",
+   "requestSha256": "d10d5f89c59f95f82c3aed0cdf3003fe336fa58f74ac4d99e9ea5d0beb995568"
+  }
+ ],
+ "output": "## Code Review Summary\n\n**Mode:** Specification \u2014 **pass:** repair (bounded to CT1-C1 closure + repair delta)\n**Candidate:** `search-readonly-hint-r23`, revision r1 (assembled file `.omp/artifacts/search-readonly-hint-r22-spec-r1.md`, sha256 `7f9f0105\u2026d35ba` per `review-scope-r22.json`; prior `.omp/artifacts/issue166/spec-r1-r1-retained-4298067a.md`, sha256 `4298067a\u2026`). Author planner.\n**Reviewed inputs:** prior spec, assembled candidate (\u00a72\u2013\u00a77), `delta-r22-completed.json` (CT1-C1 accepted, 4 replacement claims), `review-ct1-output.md`, `review-scope-r22.json` (changed: tasks/envelope/acceptance/observability), `repair-request-r22.json`. Independently checked HEAD seams: `internal/observe/httpdiagnostics.go:660-667`, `internal/observe/metrics.go:51-63,300-306`, `internal/observe/metrics_test.go:14-24,153`, `internal/observe/log.go:95-113,408`, `internal/observe/log_test.go:563-573`, `internal/service/inbound.go:1484-1519`, `internal/service/tools_test.go:305-358`, `docs/logging-contract.md:699-716`.\n\n**Files Reviewed:** 10\n**Total Issues:** 3 (all LOW, pre-existing/editorial)\n\n### By Severity\n- CRITICAL: 0\n- HIGH: 0\n- MEDIUM: 0\n- LOW: 3\n\n### CT1-C1 closure evidence (accepted, verified)\n- **Local Prometheus exposition assertion tied to AC10/T4** \u2014 `spec:103` now asserts `RecordRequest(\"tools_call\",\"success\")` accepted with literal `bridge_requests_total{operation=\"tools_call\",outcome=\"success\",server=\"_bridge\"} 1`, `RecordRequest(\"list_catalog\",\"success\")` refused, no new family/`operation=\"list_catalog\"` series. Seam exists and behaves as claimed: `metrics.go:51-63` (closed `requestOperations`, no `list_catalog`), `metrics.go:300-306` (unknown op refused), `metrics_test.go:14-24` (`exposition`), `:153` (`TestInboundRequestsUseTheAggregateLabel`), `inbound.go:1493-1515` (`tools/call`\u2192`tools_call`). Not contradicted by `R6`'s \"metric vocabulary\" phrase because the metric label is method-level (see OQ-1).\n- **Log-emission assertion with named seams** \u2014 `spec:103` requires an exact-one info `mcp_complete`/`list_catalog` plus warn closed codes in the new `list_catalog_test.go`, and extends `TestLogLabelEnumeration` at the verified pin (`log_test.go:563-573`). Vocabulary necessity is real: `log.go:113` replaces out-of-vocabulary operations with `log_vocabulary_violation`, so adding `list_catalog` at `httpdiagnostics.go:660-667` is sufficient/needed; capture oracle exists as a pattern (`tools_test.go:305-358`).\n- **Deployment-delivery exception with reason+consequence** \u2014 `spec:132` present and accurate: `docs/logging-contract.md:711-713` states the shipping pipeline is repo-external and local proof covers emitted lines/stream selection only; consequence (operationally invisible if collectors drop the op) is stated.\n- **\u00a77 stale T5 vocabulary assignment removed** \u2014 `spec:132` ends \"Vocabulary tests are T4-owned; T5 owns `README.md` + receipt only and performs no vocabulary-test work,\" consistent with `T5` effects (`spec:75`) and AC12.\n- **Envelope union = projection union** \u2014 `spec:84` binds authorization to the per-task effect union; T4's new test files (`internal/service/list_catalog_test.go`, `internal/observe/log_test.go`, `internal/observe/metrics_test.go`, `internal/observe/httpdiagnostics.go`) are all in T4 effects (`spec:74`). No projection path is unrepresented, and no envelope path is outside the projection.\n- **Projection `requires:[]`/`evidenceIds:[]` intact** \u2014 all 8 tasks (`spec:61-76`) keep both empty; AC10 remains `method:\"test\"`, `ownerTaskIds:[\"T4\"]`.\n\n### Issues\n\n[LOW][stale-anchor] \u00a73 cites a drifted operation-vocabulary anchor inconsistent with \u00a76/\u00a77/AC10\nFile: `.omp/artifacts/search-readonly-hint-r22-spec-r1.md:124` (vs HEAD `internal/observe/httpdiagnostics.go:660-667`)\nID: CR-r23-L1\nConfidence: HIGH\nIssue: \u00a73 says `operation vocabulary (internal/observe/httpdiagnostics.go:663-670)`; the changed clauses and HEAD both place the var at 660-667. Unchanged-section text, no behavioral consequence (anchors are advisory here), but a downstream verifier could cite the wrong range.\nFix: Update \u00a73 to `:660-667` on the next edit; no new round needed for this alone.\n\n[LOW][stale-vocabulary-owner] Critic section still says builtin-enumeration sites are \"named in T5\"\nFile: `.omp/artifacts/search-readonly-hint-r22-spec-r1.md:142`\nID: CR-r23-L2\nConfidence: HIGH\nIssue: The unchanged critic-prose line \"(6) Sixth-builtin blast radius: any builtin enumeration site not named in T5\u2026\" predates the T3/T4 ownership rewrite. \u00a77's normative T5 assignment is correctly corrected; this line is historical attack notes, so no execution authority conflict, but it reads as stale ownership.\nFix: When \u00a7(critic) is next touched, reword \"named in T5\" to \"named in T4/T3\" for consistency.\n\n[LOW][requirement-wording] R6's \"log/metric operation vocabularies\" vs the repaired metric behavior\nFile: `.omp/artifacts/search-readonly-hint-r22-spec-r1.md:11` (against `:103`, `:132`)\nID: CR-r23-L3\nConfidence: MEDIUM\nIssue: R6 (unchanged) says `list_catalog` \"joins the bounded log/metric operation vocabularies,\" while repaired AC10/\u00a77 correctly pin that the metric label stays `tools_call` and `list_catalog` is never a metric operation. The operative acceptance is unambiguous and matches code; only the requirement phrase can be misread as requiring a `list_catalog` metric series.\nFix: Reword R6 to \"joins the bounded log operation vocabulary and passes through the existing method-level metric pipeline\" during a future requirements amendment.\n\n### Open Questions (low-confidence findings \u2014 surfaced, not blocking)\n[LOW] None remaining; CR-r23-L3 is a wording risk, adjudicated above at MEDIUM confidence.\n\n### Positive Observations\n- C1 was closed by binding each demanded verification to a concrete AC/T4 oracle and naming both existing seams; the metrics assertion pins a real refusal (`list_catalog` not in `requestOperations`) instead of a vacuous \"works\" check, and the necessity of the log-vocabulary entry is proven by `log.go:113`.\n- The deployment exception states both reason and consequence (per `docs/logging-contract.md:711-713`) rather than claiming unproven collector delivery.\n- T4/T5 ownership is consistent across tasks prose, projection, envelope, AC12 and \u00a77; envelope explicitly disclaims `metrics.go`/`log.go` edits, keeping AC10 a test-only addition.\n\n### Review limits\nRead-only static specification review. No shell/hash or Go execution was available, so sha256 identity relies on the bound `review-scope-r22.json`/dispatch hashes plus content comparison; no tests were run (none are expected at specification stage). Candidate content was read via bounded ranges of the assembled file, not re-inspected wholesale.\n\n### Recommendation\nAPPROVE",
+ "findings": [
+  {
+   "id": "CR-r23-L1",
+   "class": "stale-anchor",
+   "severity": "LOW",
+   "anchor": "spec \u00a73 operation vocabulary citation",
+   "summary": "\u00a73 cites httpdiagnostics.go:663-670; HEAD/clauses place var at 660-667. Advisory anchor, no behavioral consequence.",
+   "fix": "Update \u00a73 anchor on next edit; no new round needed."
+  },
+  {
+   "id": "CR-r23-L2",
+   "class": "stale-vocabulary-owner",
+   "severity": "LOW",
+   "anchor": "spec critic section (6)",
+   "summary": "Historical critic prose says builtin sites named in T5; normative \u00a77/AC12 assign T3/T4, T5 README+receipt only.",
+   "fix": "Reword on next critic-section touch."
+  },
+  {
+   "id": "CR-r23-L3",
+   "class": "requirement-wording",
+   "severity": "LOW",
+   "anchor": "R6 vs AC10/\u00a77",
+   "summary": "R6 phrase joins log/metric vocabularies can be misread as requiring list_catalog metric series; AC10 correctly pins method-level tools_call.",
+   "fix": "Reword R6 in future requirements amendment."
+  }
+ ]
+}

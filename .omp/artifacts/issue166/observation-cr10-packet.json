@@ -1,0 +1,197 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "search-readonly-hint-r31",
+ "revision": "r1",
+ "invocationId": "b323dfca-2c66-41f4-a8eb-415460391ffb",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/search-readonly-hint-r30-spec-r1.md",
+   "sha256": "e230784835ff5d77f5b9b02610e7e7276be7cb1a6757f6565ede5f729a9c6b3c"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/spec-r1-r1-retained-b66e23eb.md",
+   "sha256": "b66e23eb6c5fbd5e2d119c37900512681717e37a2a2c4a7f1d47c2ebd7ea7b59"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-scope-r30.json",
+   "sha256": "008d0ac007b95f7c928bf5989faca00914c24071c31c861e6a7ed787ca58c071"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/delta-r30-completed.json",
+   "sha256": "fbe77785867fcabc196c81bd4b00fe80708137151090ff285b55261fd8e6719f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/envelope-amendment-r30.json",
+   "sha256": "0fcb6f1cde6e10909eebf810cf807b8c0b85e21a2ad6addb3f8148702b92d90f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+   "sha256": "d993269ae815ddf70fe0f5df253fc094e14e7987692accd7df620eb0a8c006ba"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/refiner-assessment.md",
+   "sha256": "017817cbbcb83ccebeca5957cf57e7a2a2cd3661c5ade7a46aa627bd679cd829"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/issue.json",
+   "sha256": "d293b95da4d7f1b4616c340a36efa653ecfe5449c308876bc7f2428b06c62a8f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/search/search.go",
+   "sha256": "1b23fbc7fa58f074cf82c18d30997d6d2fb2b86d0818678ae924ca6c9dd4e285"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/catalog/schema.go",
+   "sha256": "476674e05de7179591f6906f012d3763533100b85b8f8ffbc48935128eec57d5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+   "sha256": "cd015de0a4e72a9fffbfd72b81f231b155f2bf7c4d007782b4aa183c052da4ab"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+   "sha256": "cdcb04a8360f4e12d9ec7f353e9e807dcead65fe89370ca1f48e720a68507cc6"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/dedicated.go",
+   "sha256": "e5909ca1dd70db811f16d1b081fed3748bc1a1f3b71af411e00fe099c53299b7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/tool_metadata.go",
+   "sha256": "7fd13a425c1e205fe6f87d003d4c8bb5912fecd7795f7f9ba1f8a30f9b71a8b5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tool_metadata.go",
+   "sha256": "09517b05d041db7a37d517bdeb067f03883c3634866066b9b87e5cf330b45f30"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/core/tool_metadata.go",
+   "sha256": "53959a59ae8545bd6ca6965202eb7d26db7a9fa12cdddfbfa4ff12d36953cda9"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata.go",
+   "sha256": "ad3b1842c0a07c75e1a8f343093a41319c12d7ef8d83581c1616542fa7de8886"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata_test.go",
+   "sha256": "6d5b8699661cf5a975ebb5dd5c542edcbf02f221f2c893ea54283d2c9d1f6dbf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/httpdiagnostics.go",
+   "sha256": "dc2bc85f7a73b21d0dac56983923bc68138b94ef255cb60c20bafbfd96e45d1a"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+   "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/envelope.go",
+   "sha256": "95ef2a991cc89e502b250c67db16b9cc0d03967daae721c86d4451b9a78b7a00"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
+   "sha256": "21d670d7da6fb68bc5f4275fd84057d8bc72f286dd0efe797fa9f5ab87f11525"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/bounds.go",
+   "sha256": "193bfe5f1251726b088875c07b4eae250149ae514070706a34704086efea5ceb"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/README.md",
+   "sha256": "733ce0b54a55ccec1e461cf1cf0de739f819a5cab702049bede4e9c65bddcab3"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewSearchReadonlyR31",
+   "taskId": "CR1",
+   "agent": "code-reviewer",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r31",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "code-reviewer",
+   "taskSha256": "321d22ddd3d52d88d93e168fe8b6667e84dafbe2325a6b64dac052f9243f892f",
+   "instructionsSha256": "387f8749adae0e8bffd77828a0a8c6824f0883f3b4def2f1c3fd826a77618cd5",
+   "requestSha256": "610b63dd86660064b626ed1263fde3dc7b7330a1a8bfb9887fc4d7bd0bf80e22"
+  },
+  {
+   "name": "CriticSearchReadonlyR31",
+   "taskId": "CT1",
+   "agent": "critic",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r31",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "critic",
+   "taskSha256": "a68c4116e81879586496c211170ddcbe13d1004cd11de5e4962345c62b7a3d15",
+   "instructionsSha256": "387f8749adae0e8bffd77828a0a8c6824f0883f3b4def2f1c3fd826a77618cd5",
+   "requestSha256": "6150c5dfad1a3e41ce3ee893100da69d8662f57d1891b1516bbcf663ae508983"
+  }
+ ],
+ "output": "## Code Review Summary\n\n**Mode:** specification, repair pass. **Candidate:** search-readonly-hint-r31 r1; reviewed content = assembled `.omp/artifacts/search-readonly-hint-r30-spec-r1.md` (r31 adoption input), prior `b66e23eb`.\n**Files Reviewed:** 14\n**Total Issues:** 2\n\n### By Severity\n- CRITICAL: 0 / HIGH: 0 / MEDIUM: 0 / LOW: 2\n\n### Closure \u2014 T4-AC10-ENVELOPE-GO: CLOSED\n- **T4 effects gain envelope.go only:** prior spec-r1-r1-retained-b66e23eb.md:74 (21 paths) vs assembled:74 (22), `envelope.go` inserted after `log.go`, all else byte-identical. VERIFIED.\n- **Reconciliation 16\u219217:** prior :84 vs assembled :84; `internal/observe/envelope.go` appended. Live canonical `.omp/plans/execution-state.json:106-149` still lacks it pending amendment; `.omp/artifacts/issue166/envelope-amendment-r30.json:44` carries it. VERIFIED.\n- **One-line switch named in T4 prose:** assembled :46 and :85. VERIFIED.\n- **Necessity at HEAD:** `internal/observe/envelope.go:107-140` `runtimeErrorInfo` has no `invalid_filter` (usage clause :114); `RuntimeErrorInfo` :96-105 collapses to `unknown`; `validErrorInfo` :144-149 rejects hand-built infos; `buildEnvelope` :183-185 emits `error` only from `Entry.Error`; `internal/service/tools.go:1342-1370` passes `RuntimeErrorInfo(reason)` (`invalid_filter` at :1104) \u21d2 `error.code=unknown`. `internal/service/list_catalog_test.go:511-515` documents this collapse and skips the code check. AC10/requirements text unchanged. VERIFIED.\n- Not verified: sha256 recomputation (no hashing/shell tool).\n\n### Issues\n**[LOW][ac-not-falsifiable] AC10 RED omits the nested-code failure; live exemption survives**\nFile: `.omp/artifacts/search-readonly-hint-r30-spec-r1.md:46`; `internal/service/list_catalog_test.go:511-515`\nID: R31-AC10-RED-1\nConfidence: HIGH\nIssue: T4's AC10 RED names only `operationVocabulary` absence and the missing log-capture case. The `invalid_filter` nested-code collapse is not a named RED, and HEAD's log-capture test special-cases `invalid_filter` with `continue`, so it passes without the new seam; AC10's \"closed codes\" stays unproven at GREEN if that branch survives.\nFix: add to T4 RED/implementation prose: unknown-server case must assert `error.code == \"invalid_filter\"` and the unknown-collapse exemption is deleted.\n\n**[LOW][stale-citation] Switch anchor imprecise for bounded dispatch**\nFile: `internal/observe/envelope.go:114`\nID: R31-ENVELOPE-ANCHOR-1\nConfidence: HIGH\nIssue: Prose says \"`RuntimeErrorInfo` switch addition\"; the switch is unexported `runtimeErrorInfo` (:107-140) and the minimal edit is appending `invalid_filter` to the existing usage clause at :114, not a new arm.\nFix: cite `internal/observe/envelope.go:114` and say \"append to the existing usage case clause\".\n\n### Positive Observations\n- Minimal, correctly scoped repair (tasks+envelope only; no AC/requirement edits, no effect contaminated outside `envelope.go`).\n- Diagnosis is evidence-accurate; alternative routes (`reasonVocabulary`, hand-built `ErrorInfo`) are explicitly closed off.\n\n### Pre-existing (not change-introduced)\n`docs/logging-contract.md:379` mapping table already omits `insufficient_scope`, `upstream_unavailable`, `refresh_failed`, `client_missing`, `pin_rejected`, `discovery_failed` relative to envelope.go at HEAD; adding `invalid_filter` introduces no new class of drift, so no docs task is owed.\n\n### Verification Limits\n- Read-only toolset lacks shell/hashing: prior/unchanged-section sha256 values in `delta-r30-completed.json` and `review-scope-r30.json` were not recomputed; structural comparison used.\n- No tests run (reviewer lane; Go toolchain not granted).\n\n### Recommendation\nAPPROVE",
+ "findings": [
+  {
+   "id": "R31-AC10-RED-1",
+   "class": "ac-not-falsifiable",
+   "severity": "LOW",
+   "anchor": "spec:46 T4 AC10 RED",
+   "summary": "RED omits nested-code collapse; live test exemption for invalid_filter survives unless unknown-server case asserts error.code=invalid_filter and exemption deleted.",
+   "fix": "Engineer resume: assert nested code, delete exemption in list_catalog_test.go:511-515."
+  },
+  {
+   "id": "R31-ENVELOPE-ANCHOR-1",
+   "class": "stale-citation",
+   "severity": "LOW",
+   "anchor": "internal/observe/envelope.go:114",
+   "summary": "Minimal edit is appending invalid_filter to existing usage clause in unexported runtimeErrorInfo at :114, not new arm.",
+   "fix": "Engineer resume uses exact anchor."
+  }
+ ]
+}

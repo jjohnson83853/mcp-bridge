@@ -511,7 +511,7 @@ func TestToolSurfaceCallCatalogRevisionAdmission(t *testing.T) {
 	}
 }
 
-// The bridge advertises its five built-ins with the exact schemas, plus its configured
+// The bridge advertises its six built-ins with the exact schemas, plus its configured
 // pin (PR-R7/PR-AC1).
 func assertAdvertisedBuiltinsAndPin(t *testing.T, tools []*mcp.Tool, pinName string, topKDefault, topKMax int) {
 	t.Helper()
@@ -530,6 +530,7 @@ func assertAdvertisedBuiltinsAndPin(t *testing.T, tools []*mcp.Tool, pinName str
 			"additionalProperties": false,
 		},
 		catalog.ToolExposeTools: catalog.ExposeToolsInputSchema(),
+		catalog.ToolListCatalog: catalog.ListCatalogInputSchema(),
 	}
 	seen := make(map[string]bool, len(tools))
 	for _, tool := range tools {
@@ -1201,13 +1202,16 @@ func TestToolSurfaceSearchToolsCompactHitFields(t *testing.T) {
 	if !ok {
 		t.Fatalf("search hit = %T; want an object", results[0])
 	}
-	if len(row) != 3 {
-		t.Fatalf("search hit fields = %v; want exactly description, score, tool_name", row)
+	if len(row) != 4 {
+		t.Fatalf("search hit fields = %v; want exactly description, read_only, score, tool_name", row)
 	}
-	for _, key := range []string{"description", "score", "tool_name"} {
+	for _, key := range []string{"description", "read_only", "score", "tool_name"} {
 		if _, ok := row[key]; !ok {
 			t.Fatalf("search hit is missing %q: %v", key, row)
 		}
+	}
+	if value, present := row["read_only"]; !present || value != nil {
+		t.Fatalf("search hit read_only = %v (present %v); want present null for an annotation-less tool", value, present)
 	}
 	if row["description"] != "first line second line" {
 		t.Fatalf("search hit description = %q; want normalized one-line text", row["description"])
@@ -1219,6 +1223,105 @@ func TestToolSurfaceSearchToolsCompactHitFields(t *testing.T) {
 	for _, key := range []string{"input_schema", "output_schema"} {
 		if strings.Contains(string(encoded), key) {
 			t.Fatalf("search payload contains schema field %q: %s", key, encoded)
+		}
+	}
+}
+
+// searchReadOnlyHit searches for one unique term and returns the single
+// hit row, asserting the read_only key is present on it.
+func searchReadOnlyHit(t *testing.T, h *toolHarness, query string) map[string]any {
+	t.Helper()
+	payload := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": query}))
+	results, ok := payload["results"].([]any)
+	if !ok || len(results) != 1 {
+		t.Fatalf("search %q results = %v; want one hit", query, payload["results"])
+	}
+	row, ok := results[0].(map[string]any)
+	if !ok {
+		t.Fatalf("search %q hit = %T; want an object", query, results[0])
+	}
+	if _, present := row["read_only"]; !present {
+		t.Fatalf("search %q hit = %v; want read_only key always present", query, row)
+	}
+	return row
+}
+
+func TestToolSurfaceSearchToolsReadOnlyTriState(t *testing.T) {
+	h := newCompactSearchHarness(t, []core.ToolDefinition{
+		{RawName: "read", Description: "pinned zzrotrue tool", InputSchema: json.RawMessage(toolReadSchema),
+			Metadata: core.ToolMetadata{Annotations: json.RawMessage(`{"readOnlyHint":true}`)}},
+		{RawName: "rofalse", Description: "zzrofalse tool", InputSchema: json.RawMessage(toolReadSchema),
+			Metadata: core.ToolMetadata{Annotations: json.RawMessage(`{"readOnlyHint":false}`)}},
+		{RawName: "roempty", Description: "zzroempty tool", InputSchema: json.RawMessage(toolReadSchema),
+			Metadata: core.ToolMetadata{Annotations: json.RawMessage(`{}`)}},
+		{RawName: "roabsent", Description: "zzroabsent tool", InputSchema: json.RawMessage(toolReadSchema)},
+	}, search.Config{})
+
+	cases := []struct {
+		query string
+		want  any
+	}{
+		{"zzrotrue", true},
+		{"zzrofalse", false},
+		{"zzroempty", nil},
+		{"zzroabsent", nil},
+	}
+	for _, tc := range cases {
+		row := searchReadOnlyHit(t, h, tc.query)
+		if row["read_only"] != tc.want {
+			t.Errorf("search %q read_only = %v; want %v", tc.query, row["read_only"], tc.want)
+		}
+	}
+}
+
+const readOnlyPrecedenceConfig = `schema_version: 1
+servers:
+  - id: alpha
+    endpoint: https://alpha.invalid/mcp
+    credentials:
+      bearer: {env: TOOLS_ALPHA_SECRET}
+    tool_metadata:
+      defaults:
+        annotations:
+          readOnlyHint: true
+      tools:
+        exactfalse:
+          annotations:
+            readOnlyHint: false
+client_auth:
+  bearer_tokens:
+    - {env: TOOLS_CLIENT_TOKEN}
+pins:
+  - {server: alpha, tool: read}
+`
+
+func TestToolSurfaceSearchToolsReadOnlyPrecedence(t *testing.T) {
+	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	h := newToolHarnessWithDefinitions(t, parseReloadConfig(t, readOnlyPrecedenceConfig), service.ToolSurfaceConfig{
+		Search: search.Config{},
+		Model:  search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+	}, []core.ToolDefinition{
+		{RawName: "read", Description: "pinned zzropinned tool", InputSchema: json.RawMessage(toolReadSchema),
+			Metadata: core.ToolMetadata{Annotations: json.RawMessage(`{"readOnlyHint":false}`)}},
+		{RawName: "defaulttrue", Description: "zzrodefault tool", InputSchema: json.RawMessage(toolReadSchema),
+			Metadata: core.ToolMetadata{Annotations: json.RawMessage(`{"readOnlyHint":false}`)}},
+		{RawName: "exactfalse", Description: "zzroexact tool", InputSchema: json.RawMessage(toolReadSchema),
+			Metadata: core.ToolMetadata{Annotations: json.RawMessage(`{"readOnlyHint":true}`)}},
+	})
+
+	cases := []struct {
+		query string
+		want  any
+	}{
+		{"zzropinned", true},
+		{"zzrodefault", true},
+		{"zzroexact", false},
+	}
+	for _, tc := range cases {
+		row := searchReadOnlyHit(t, h, tc.query)
+		if row["read_only"] != tc.want {
+			t.Errorf("search %q read_only = %v; want %v", tc.query, row["read_only"], tc.want)
 		}
 	}
 }
@@ -1414,7 +1517,7 @@ func TestToolSurfaceSearchToolsByteBudget(t *testing.T) {
 			}
 			for index := range test.matchCount {
 				definitions = append(definitions, core.ToolDefinition{
-					RawName:     fmt.Sprintf("needle_%d_%s", index, strings.Repeat("x", 34)),
+					RawName:     fmt.Sprintf("needle_%d_%s", index, strings.Repeat("x", 16)),
 					Description: test.inputDescription,
 					InputSchema: json.RawMessage(toolReadSchema),
 				})
@@ -1455,8 +1558,8 @@ func TestToolSurfaceSearchToolsByteBudget(t *testing.T) {
 					t.Fatalf("search hit = %T; want an object", rawResult)
 				}
 				toolName, ok := row["tool_name"].(string)
-				if !ok || len(toolName) != 50 {
-					t.Fatalf("search hit tool_name = %v; want a 50-character wire name", row["tool_name"])
+				if !ok || len(toolName) != 32 {
+					t.Fatalf("search hit tool_name = %v; want a 32-character wire name", row["tool_name"])
 				}
 				description, ok := row["description"].(string)
 				if !ok || description != test.wantDescription {

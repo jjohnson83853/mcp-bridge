@@ -1,0 +1,12 @@
+{
+  "intent": "Repairing search-readonly-hint r1 citations (lint drift)",
+  "instructions": "Planner MICRO-REPAIR round 2 for GH #166. Prior (assembled): .omp/artifacts/search-readonly-hint-r2-spec-r1.md sha256 05faae3afa2197294d8c1ce005991e980df461807887b8728a14fe443c6e92a4. spec-lint --strict fails ONLY on 3 stale-citations: mcp/client.go:1141, mcp/client.go:1150, mcp/shared.go:115 (go-sdk module-relative paths lint cannot resolve under project root; advisories tools.go:661->942 and runtime.go:131 absent are acceptable, leave them). Fix: reword those citations module-relative in prose without the path:line pattern, e.g. (go-sdk module `mcp/client.go` lines 1141-1152; `mcp/shared.go` line 115) — same style already used for mcp/protocol.go lines 1964-2013 in evidence. No semantic change anywhere. Verify with bounded reads if needed. Return revision-delta JSON only (delta candidateId search-readonly-hint-r3, revision r2, suppliedFindingIds [LINT-STALE-CITATIONS], claims changed only). Structured yield only; no file writes.",
+  "tasks": [
+    {
+      "name": "RepairIssue166R2",
+      "agent": "planner",
+      "task": "Return revision-delta JSON only repairing GH #166 assembled spec .omp/artifacts/search-readonly-hint-r2-spec-r1.md sha256 05faae3afa2197294d8c1ce005991e980df461807887b8728a14fe443c6e92a4 per instructions: reword 3 go-sdk module citations (mcp/client.go:1141, mcp/client.go:1150, mcp/shared.go:115) to module-relative prose without path:line pattern; no semantic change. Delta candidateId search-readonly-hint-r3, revision r2, suppliedFindingIds [LINT-STALE-CITATIONS], claims changed only. Structured yield only, valid JSON.",
+      "solutionSpace": "one micro repair: citation wording only"
+    }
+  ]
+}

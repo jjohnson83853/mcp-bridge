@@ -1,0 +1,177 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "search-readonly-hint-r25",
+ "revision": "r1",
+ "invocationId": "20960f3f-99f2-41dc-98fd-598ece113c1b",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/search-readonly-hint-r24-spec-r1.md",
+   "sha256": "be99f640e58b7d82ed939a4ee817d2c994005e47a7f28d0fc8118982eec6ba49"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/spec-r1-r1-retained-7f9f0105.md",
+   "sha256": "7f9f01056d29766317fe1647bf4901e5369b09438d9e2f6f18a7aea8b28d35ba"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/review-scope-r24.json",
+   "sha256": "b15a8cda77e5f5930d66abccdafcc6c6025292e0123822b36621ba690df0b33e"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/delta-r24-completed.json",
+   "sha256": "57f0adc9722fae9a77905846219501a432c430b1c1e31a90c1dbc5c08be93339"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/tickets/01-search-readonly-hint.md",
+   "sha256": "d993269ae815ddf70fe0f5df253fc094e14e7987692accd7df620eb0a8c006ba"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/refiner-assessment.md",
+   "sha256": "017817cbbcb83ccebeca5957cf57e7a2a2cd3661c5ade7a46aa627bd679cd829"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/issue166/issue.json",
+   "sha256": "d293b95da4d7f1b4616c340a36efa653ecfe5449c308876bc7f2428b06c62a8f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/search/search.go",
+   "sha256": "1b23fbc7fa58f074cf82c18d30997d6d2fb2b86d0818678ae924ca6c9dd4e285"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/catalog/schema.go",
+   "sha256": "a03607592d1ccc197c1336298c5c9597640c0278f4a78396b3bdd5fd5ae43bd3"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+   "sha256": "071f6f3101be424a3b6b8531f40599fa5b5e96bf01de6f61febf78a3bf7289f5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+   "sha256": "ae955b77c568b25c726a6002c3413f22b8ce70f9db12d387b4e7d8008875d7c7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/dedicated.go",
+   "sha256": "e5909ca1dd70db811f16d1b081fed3748bc1a1f3b71af411e00fe099c53299b7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/upstream/tool_metadata.go",
+   "sha256": "7fd13a425c1e205fe6f87d003d4c8bb5912fecd7795f7f9ba1f8a30f9b71a8b5"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tool_metadata.go",
+   "sha256": "33f05a86a797d62e6c7b7a574c8948f4d3f174a143a859e8c95d13e795d6d8cf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/core/tool_metadata.go",
+   "sha256": "53959a59ae8545bd6ca6965202eb7d26db7a9fa12cdddfbfa4ff12d36953cda9"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata.go",
+   "sha256": "ad3b1842c0a07c75e1a8f343093a41319c12d7ef8d83581c1616542fa7de8886"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/tool_metadata_test.go",
+   "sha256": "a3a55da92e14eaba6496e1d466eb759d23b6ec6f34811376c11951fbbbb306d2"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/httpdiagnostics.go",
+   "sha256": "d7e1f6247cc93d3f6a53cfc95b263576711e7586d1a3396f71dad18d7d6b49bf"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+   "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/internal/config/bounds.go",
+   "sha256": "193bfe5f1251726b088875c07b4eae250149ae514070706a34704086efea5ceb"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/README.md",
+   "sha256": "733ce0b54a55ccec1e461cf1cf0de739f819a5cab702049bede4e9c65bddcab3"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewSearchReadonlyR25",
+   "taskId": "CR1",
+   "agent": "code-reviewer",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r25",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "code-reviewer",
+   "taskSha256": "0aa1eb03a59f681dd2b2d47604503b6c64b43d139f898d1db06f93359d0f11b1",
+   "instructionsSha256": "c79ef733de9a3af1f3243f797de5a7552cf9753f9ea42ad543c0cfe08628ec9e",
+   "requestSha256": "0ba4dd647c90b283366e152c2d150e03b82aa49941bcbf1ba884b0e24cd3690b"
+  },
+  {
+   "name": "CriticSearchReadonlyR25",
+   "taskId": "CT1",
+   "agent": "critic",
+   "effects": {
+    "kind": "read",
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "targetCandidateId": "search-readonly-hint-r25",
+   "targetRevision": "r1",
+   "readSet": {
+    "paths": [
+     "internal/catalog/schema.go",
+     "internal/search/search.go",
+     "internal/service/session_exposure.go",
+     "internal/service/tool_metadata.go",
+     "internal/service/tools.go",
+     "internal/upstream/dedicated.go",
+     "internal/upstream/tool_metadata.go"
+    ]
+   },
+   "reviewerId": "critic",
+   "taskSha256": "d80cc3f17943accdef0d64d18e4e9e92ec2b62753ab82da8f8eed2e66bf6f605",
+   "instructionsSha256": "c79ef733de9a3af1f3243f797de5a7552cf9753f9ea42ad543c0cfe08628ec9e",
+   "requestSha256": "93bd57ff74e3482ec7f21f8e0f3da2191c9c7a28cf0229e540dd79206dcfe7df"
+  }
+ ],
+ "output": "## Code Review Summary\n\n**Subject mode:** specification \u00b7 **Pass:** repair (initial envelope-repair review)\n**Candidate:** `search-readonly-hint-r25` r1 \u2014 `.omp/artifacts/issue166/spec-r1.md` (= `.omp/artifacts/search-readonly-hint-r24-spec-r1.md`, sha `be99f6\u2026`), author planner\n**Prior:** `.omp/artifacts/issue166/spec-r1-r1-retained-7f9f0105.md` sha `7f9f0105\u2026`\n**Files Reviewed:** 2 spec revisions + delta/scope packets + canonical state (targeted)\n\n**Total Issues:** 1 (LOW, advisory)\n\n### By Severity\n- CRITICAL: 0\n- HIGH: 0\n- MEDIUM: 0\n- LOW: 1\n\n### Spec compliance (Stage 1)\n- **Finding ADOPT-ENVELOPE-RECEIPTS \u2014 closure independently verified.** Prior envelope (retained spec `:82-85`) names no receipt files; candidate envelope (`spec-r1.md:82-86`) inserts exactly one sentence at `:84` naming all six: `.omp/artifacts/receipt_T1.json`; `\u2026T2\u2026`; `\u2026T3\u2026`; `\u2026T4\u2026`; `\u2026T5\u2026`; `\u2026T6.json`.\n- **Paths match the projection.** Each named receipt equals the owning task's effect path: T1 `:71`, T2 `:72`, T3 `:73`, T4 `:74`, T5 `:75`, T6 `:76`. No receipt is missing or invented; the pre-existing union sentence (`:85`, which also enumerates the same six) remains byte-identical. The prior `E_PATH_ESCAPE` cause (literal paths absent from ENVELOPE text, per planner-repair12-seed premise \"derivation only picks up paths named literally\") is addressed exactly at that literal-text seam; task/completion effects are unchanged.\n- **Envelope-only delta verified by full-text comparison, not only the supplied scope packet.** I read both revisions raw across every specdd section: requirements (`:3-14` both), design (`:16-35`), tasks/projection (`:37-80`), envelope, and status/acceptance/evidence/observability/release/critic/ledger (candidate `:88-148` vs prior `:87-147`). After the single inserted line, every later section is shifted by exactly one line with identical text; header unchanged. The machine-derived `review-scope-r24.json` independently records `changed=[envelope]` with unchanged hashes for the other ten sections (`review-scope-r24.json:6-8,32-62`), and its `next.path/sha256` (`:9-12`) matches the candidate bound by `candidate-request-r25.json:9-12`.\n- **T1/T2 implementation contract preserved.** Requirements, design (AD1/AD2), task ledger and all 12 ACs are text-identical to the revision T1/T2 were implemented against; the repair alters no requirement, acceptance criterion, effect set, or validation command.\n- **No contradicting authority claim introduced.** The new sentence only declares receipt capture paths already inside the projection union; it does not widen the envelope, change allowed tasks, or alter forbidden effects.\n\n### Issues\n[LOW][ledger-state-drift] Candidate id label mismatch in supplied repair artifacts (`r24` label for the `r25` review target)\nFile: `.omp/artifacts/issue166/delta-r24-completed.json:3` (also `review-scope-r24.json:3`)\nID: ADOPT-ENVELOPE-RECEIPTS-LABEL\nConfidence: HIGH\nIssue: The delta/scope packets name `search-readonly-hint-r24`, while the dispatched candidate is `search-readonly-hint-r25`; the content binding is nonetheless correct (both bind the same file sha `be99f6\u2026`, and I verified that file carries the repair). Informational: if any adoption path matches on `candidateId` rather than sha, this label drift could surface as a candidate-identity refusal unrelated to spec content.\nFix: When the coordinator records the r25 completion/adoption, bind by the spec sha (as the request already does) or restate the delta's `candidateId` as r25 in the new completed delta; no spec edit required.\n\n### Open Questions (low-confidence findings \u2014 surfaced, not blocking)\nNone. Residual uncertainty: I did not recompute sha256 or run the state-derivation tool (no shell in this read-only profile); identity of the unchanged sections rests on full raw-text comparison plus the tool-generated scope packet. Derivation-inclusion of the six paths (`workflow-policy`-side envelope rebuild after adoption) is outside a specification review's executable evidence and remains coordinator/verification work, but the planner's stated precondition (\"named literally\") is satisfied at `spec-r1.md:84`.\n\n### Positive Observations\n- The repair is minimal and surgical: one inserted line, no reformatting, no reflow of the long union sentence, which keeps section-diff noise zero outside ENVELOPE.\n- Naming each receipt separately (rather than \"T1-T6\") avoids the ambiguous range form that a literal-path derivation could not expand.\n- Prior closures (CR1/CR2 wording, AC12 pin ownership, T5 README-only, envelope union = projection union including receipts) are intact with unchanged text.\n- The delta honestly labels the closure as \"to be independently verified by coordinator derivation, not planner-claimed,\" which this review's text comparison supports.\n\n### Recommendation\nAPPROVE",
+ "findings": [
+  {
+   "id": "ADOPT-ENVELOPE-RECEIPTS-LABEL",
+   "class": "ledger-state-drift",
+   "severity": "LOW",
+   "anchor": "delta-r24-completed.json:3",
+   "summary": "Delta/scope packets label r24 while dispatched candidate is r25; content sha binding correct (be99f640). Informational.",
+   "fix": "Bind by spec sha at recording; no spec edit required."
+  }
+ ]
+}
