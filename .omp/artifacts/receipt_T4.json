@@ -3,39 +3,45 @@
   "status": "COMPLETED",
   "artifact_receipt": ".omp/artifacts/receipt_T4.json",
   "telemetry_ref": null,
-  "summary": "T4 VERIFY-ONLY (spec 2.4, AC-4, feature session-bound-oauth-admission r1): 8h authorization ceiling + dynamic scope recheck confirmed at HEAD; all four assigned selectors exit 0 plus supplementary expired-admission run exit 0; witnesses pass; zero code edits (no RED/fix triggered).",
+  "summary": "T4 (oauth-scopes r11): sessionIDOf + Resolve at all seams pre-barrier; call_tool/describe/expose/pinned policy denials (structured insufficient_scope, recorder once, pinned supersedes warn); silent search/tools-list/prompts-list filtering, pinned omission when Enabled; PromptDefinitions/PromptDefinitionSource stub. Full service package passes.",
   "error_code": null,
-  "baseline": { "head": "6be54ae1cc5dff14a191b4b395516aef9cf42b70" },
-  "steps": [
+  "evidence": [
     {
-      "command": "go test ./internal/service/ -run 'Ceiling|Deadline|Scope' -count=1 -v",
-      "exit": 0,
-      "note": "ok internal/service 0.181s. PASS: TestInboundSessionAuthorizationCeilingAndRenewal; TestInboundHandler_SessionAdmission_DeadlineBoundary/{nonexistent,nil_claims,before_deadline,at_deadline,after_deadline}; TestCacheScopeModernAuthenticatedToolsList/{modern,unauthenticated,legacy,surfaceless-ad2}; plus unrelated Ceiling matches (TestCeilingPlusOneBoundary, TestCeilingsPinnedAcrossReload, TestEscapingHeavyPagesWithinCeiling, TestDuplicateUnderCeilingFirstDeliveryByteIdentical, over-ceiling catalog/upstream tests)."
+      "command": "go test ./internal/service/ -run 'TestAuthorization|TestSessionIDOf' -count=1",
+      "phase": "RED",
+      "exit_code": 1,
+      "output": "build failed: undefined PromptDefinitions/sessionIDOf/filterPromptList, unknown Policy/Resolver/PromptSource fields (expected RED before implementation)"
     },
     {
-      "command": "go test ./internal/auth/ -run 'Scope|Audience' -count=1 -v",
-      "exit": 0,
-      "note": "ok internal/auth 0.350s. PASS: TestMiddlewareSessionAdmissionRejectsInsufficientScope; TestMiddlewareMissingRequiredScope; TestTokenlessSystemScopeSatisfiesRequired; TestFreshSystemScopeSatisfiesRequiredAndSetsExpiry; TestAudienceMatches (12 subtests); TestParseScopes (5 subtests); TestMiddlewareWrongAudience."
+      "command": "go test ./internal/service/ -run 'TestAuthorization|TestCallTool|TestSearchTools|TestDescribeTool|TestExposeTools|TestPinned|TestRetrieveResult' -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 0.137s"
     },
     {
-      "command": "go test ./cmd/mcp-bridge/ -run 'TestServeOAuthSessionAuthorizationCeilingWire' -count=1 -v",
-      "exit": 0,
-      "note": "--- PASS: TestServeOAuthSessionAuthorizationCeilingWire (0.00s); ok cmd/mcp-bridge 0.007s"
+      "command": "go test ./internal/service/ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 4.500s (one earlier full run flaked on TestToolSurfaceUsesOnlyCurrentDurableVectors/stale_vector_is_discarded invalid exposure; passes standalone and on rerun)"
     },
     {
-      "command": "go test ./internal/service/ ./internal/auth/ -count=1",
-      "exit": 0,
-      "note": "ok internal/service 5.151s; ok internal/auth 3.075s"
+      "command": "go build ./...",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": ""
     },
     {
-      "command": "go test ./internal/auth/ -run 'TestMiddlewareSessionAdmissionRejectionDiagnostics' -count=1 -v",
-      "exit": 0,
-      "note": "Supplementary: expired-admission WWW-Authenticate witness is not matched by the Scope|Audience selector. PASS TestMiddlewareSessionAdmissionRejectionDiagnostics/{unknown_session,unauthenticated_session,expired_session,no_session_ID}; ok internal/auth 0.524s"
+      "command": "go test ./internal/service/ -run 'TestAuthorization|TestSessionIDOf' -race -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 1.190s"
     }
   ],
-  "changes": [
-    "none — VERIFY-ONLY: zero code edits; no selector failed, so no RED/fix within the T4 write set was triggered. No commits, no state edits.",
-    "(a) Tokenless after authDeadline -> 401 + WWW-Authenticate, protocol session survives (not torn down): TestInboundSessionAuthorizationCeilingAndRenewal (inbound_test.go:241) — initialize 202 deadline-session; tokenless at bind+8h1s -> 401; fresh token-two bearer on SAME sessionID -> 202; tokenless 1s before renewed deadline -> 202. SessionAdmission returns AdmissionExpired without deleting the record (inbound.go:93-99), so renewal rebinds the same session. Corroborated by TestServeOAuthSessionAuthorizationCeilingWire (serve_oauth_test.go:942, identical 401 -> renewal 202 -> tokenless 202) and TestInboundHandler_SessionAdmission_DeadlineBoundary/{at_deadline,after_deadline} -> AdmissionExpired, SessionClaims not admitted. WWW-Authenticate asserted by TestMiddlewareSessionAdmissionRejectionDiagnostics/expired_session (middleware_test.go:600): 401, body 'unauthorized', WWW-Authenticate Bearer realm=\"mcp\" with resource_metadata URL, failure_reason jwt_expired, session_state existing.",
-    "(b) Stored scopes rechecked vs current MCP_REQUIRED_SCOPE every request -> 403 scope_insufficient: TestMiddlewareSessionAdmissionRejectsInsufficientScope (middleware_test.go:660) — admitted session claims Scopes=[openid] vs testConfig MCPRequiredScope=mcp:connect -> 403, handler not called, body 'insufficient scope', WWW-Authenticate Bearer error=\"insufficient_scope\", scope=\"mcp:connect\", diagnostics failure_reason scope_insufficient / credential_state accepted / scope_state rejected. Production: middleware.go AdmissionAdmitted branch calls scopeSatisfied(claims.Scopes, cfg) per request before serving (403 + insufficient_scope challenge when unsatisfied); fresh-token path likewise (TestMiddlewareMissingRequiredScope PASS in Scope selector)."
-  ]
+  "decisions": [
+    "[AUTO-DECISION]: ToolSurfaceConfig gains Policy auth.Policy, Resolver auth.PrincipalResolver, DenialRecorder *observe.AuthorizationDenialRecorder, PromptSource PromptDefinitionSource; zero/nil values preserve legacy (!Enabled allows all, nil resolver resolves none, nil prompt source fails closed only when Enabled).",
+    "[AUTO-DECISION]: Policy wire refusals are payload-free errorResult(insufficient_scope, 'insufficient scope') with no server/tool fields (enumeration guard); recorder carries server/raw-tool/subject/operation.",
+    "[AUTO-DECISION]: renderBuiltinDescriptors and preparePinProjection take omitPinnedEnumeration as variadic bool to keep existing test call sites compiling; threaded with Policy.Enabled at Register and both pin-projection callers. ownerToolListPage principal likewise variadic for existing callers.",
+    "[AUTO-DECISION]: prompts/list filtering handled at the top of receivingMiddleware via filterPromptList (stub-source tested); T5's p.get enforcement unchanged (not T4 paths)."
+  ],
+  "unrun": []
 }

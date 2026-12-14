@@ -1,65 +1,70 @@
 {
   "schemaVersion": 2,
-  "feature": "session-bound-oauth-admission",
-  "revision": "r1",
+  "feature": "oauth-scopes",
+  "revision": "r11",
   "projectRoot": "/home/opencode/projects/default/mcp-bridge",
   "spec": {
-    "path": "/home/opencode/projects/default/mcp-bridge/.scratch/session-bound-oauth-admission/spec.md",
-    "sha256": "5ac28d5df1300a352064f62b21f90aebbbee2b566c125bfdb4a03975815ad34d",
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth-scopes/spec-r1.md",
+    "sha256": "1ed79797324ef1bc64c81bcab6602537dbb2d91dde60f70cc58cf6a401779e3e",
     "sectionBindings": {
       "requirements": {
-        "revision": "r1",
-        "sha256": "d6f0ed9c1b85806f21e496a88fca8a7bd79511642267db9fd2022eb6b7d4669f"
+        "revision": "r11",
+        "sha256": "5c7cb2192933057714685b6d160948e0260bced858b10620fc2ade0ab5abe275"
       },
       "design": {
-        "revision": "r1",
-        "sha256": "f6bbc0ebfb7cb9d70e5bd007a9289ee1622dbbf1d38ea465e855a900df616824"
+        "revision": "r11",
+        "sha256": "b64933ad179b8c9c6977d28f1c5bd8fd407f3d4a4316afe35fbaf475a43af01b"
       },
       "tasks": {
-        "revision": "r1",
-        "sha256": "667fdc239c91e7ae52a307bb388c45b18ca89913f01ea7fa8b2f8aaec0383f56"
+        "revision": "r11",
+        "sha256": "b001dccb8261aa580b6f6500e6429a91bbecfa1a0e58952a0159cd1a6fc82469"
       },
       "envelope": {
-        "revision": "r1",
-        "sha256": "85c8b5c10d0e64b274cae73b7e751bb13dc27c33779dd4f25a43624df7c79755"
+        "revision": "r11",
+        "sha256": "5d1983c316a673bd3d2ab59adbdbe5222d8485eb7c44196373bf21843264ce54"
       }
     }
   },
   "packet": {
-    "digest": "658f556752759a53eb67fd7bf37361629218754c1aa3c16e39ba865be4ed4f7b",
+    "digest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
     "branches": [
       {
-        "id": "approved-session-bound-oauth-admission",
+        "id": "oauth-scopes-r1",
         "answerIds": [],
         "taskIds": [
           "T1",
           "T2",
           "T3",
           "T4",
-          "T5"
+          "T5",
+          "T6",
+          "T7",
+          "T8",
+          "CR1",
+          "CT1"
         ],
-        "envelopeId": "env-1",
+        "envelopeId": "oauth-scopes-envelope-r1",
         "sectionBindings": {
           "requirements": {
-            "revision": "r1",
-            "sha256": "d6f0ed9c1b85806f21e496a88fca8a7bd79511642267db9fd2022eb6b7d4669f"
+            "revision": "r11",
+            "sha256": "5c7cb2192933057714685b6d160948e0260bced858b10620fc2ade0ab5abe275"
           },
           "design": {
-            "revision": "r1",
-            "sha256": "f6bbc0ebfb7cb9d70e5bd007a9289ee1622dbbf1d38ea465e855a900df616824"
+            "revision": "r11",
+            "sha256": "b64933ad179b8c9c6977d28f1c5bd8fd407f3d4a4316afe35fbaf475a43af01b"
           },
           "tasks": {
-            "revision": "r1",
-            "sha256": "667fdc239c91e7ae52a307bb388c45b18ca89913f01ea7fa8b2f8aaec0383f56"
+            "revision": "r11",
+            "sha256": "b001dccb8261aa580b6f6500e6429a91bbecfa1a0e58952a0159cd1a6fc82469"
           },
           "envelope": {
-            "revision": "r1",
-            "sha256": "85c8b5c10d0e64b274cae73b7e751bb13dc27c33779dd4f25a43624df7c79755"
+            "revision": "r11",
+            "sha256": "5d1983c316a673bd3d2ab59adbdbe5222d8485eb7c44196373bf21843264ce54"
           }
         }
       }
     ],
-    "selectedBranchId": "approved-session-bound-oauth-admission"
+    "selectedBranchId": "oauth-scopes-r1"
   },
   "actors": {
     "plannerId": "planner",
@@ -69,52 +74,59 @@
   },
   "requirements": [
     {
-      "id": "R1",
-      "summary": "Canonical Endpoint Resource Metadata Alignment"
+      "id": "R1"
     },
     {
-      "id": "R2",
-      "summary": "Session Admission Seam & Tokenless Post-Init Discovery Burst"
+      "id": "R2"
     },
     {
-      "id": "R3",
-      "summary": "Explicit Credential Precedence & Dynamic Token Renewal"
+      "id": "R3"
     },
     {
-      "id": "R4",
-      "summary": "Authorization Ceiling & Scope Policy Enforcement"
+      "id": "R4"
     },
     {
-      "id": "R5",
-      "summary": "Integrated Action Discovery Wire Verification"
+      "id": "R5"
+    },
+    {
+      "id": "R6"
+    },
+    {
+      "id": "R7"
+    },
+    {
+      "id": "R8"
+    },
+    {
+      "id": "R9"
     }
   ],
   "authorization": {
     "mode": "bounded",
-    "id": "auth-1",
-    "packetDigest": "658f556752759a53eb67fd7bf37361629218754c1aa3c16e39ba865be4ed4f7b",
-    "selectedBranchId": "approved-session-bound-oauth-admission",
+    "id": "owner-authorization:922427224d2191448347a58d650d318d",
+    "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+    "selectedBranchId": "oauth-scopes-r1",
     "receipt": {
-      "sourceId": "src-user",
-      "recordedAt": "2026-11-02T01:30:00Z",
+      "sourceId": "oauth-scopes-authorization-r0",
+      "recordedAt": "2026-12-13T15:12:55Z",
       "response": {
         "origin": "user",
         "explicit": true,
         "timedOut": false,
         "automatic": false,
-        "packetDigest": "658f556752759a53eb67fd7bf37361629218754c1aa3c16e39ba865be4ed4f7b",
-        "selectedBranchId": "approved-session-bound-oauth-admission"
+        "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+        "selectedBranchId": "oauth-scopes-r1"
       }
     }
   },
   "reviews": {
     "specification": {
       "verdict": "pass",
-      "reviewerId": "critic",
-      "packetDigest": "658f556752759a53eb67fd7bf37361629218754c1aa3c16e39ba865be4ed4f7b",
+      "reviewerId": "code-reviewer",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
       "receipt": {
-        "sourceId": "src-review",
-        "recordedAt": "2026-11-02T01:30:00Z",
+        "sourceId": "review-specification-7112f56f3be8300f1fa3b06b8ce3eb0208c15244b760645bc122a3e789c74710",
+        "recordedAt": "2026-12-13T18:26:36.244Z",
         "response": {
           "origin": "reviewer",
           "verdict": "pass"
@@ -124,10 +136,10 @@
     "tasks": {
       "verdict": "pass",
       "reviewerId": "critic",
-      "packetDigest": "658f556752759a53eb67fd7bf37361629218754c1aa3c16e39ba865be4ed4f7b",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
       "receipt": {
-        "sourceId": "src-review",
-        "recordedAt": "2026-11-02T01:30:00Z",
+        "sourceId": "review-tasks-0d02b11077e44bbf48cb307752083c9df26ed1bb9c4d02b1bf29011178452c28",
+        "recordedAt": "2026-12-13T18:29:49.197Z",
         "response": {
           "origin": "reviewer",
           "verdict": "pass"
@@ -137,82 +149,212 @@
   },
   "sources": [
     {
-      "id": "src-user",
-      "kind": "user-message",
+      "id": "src-ticket-175",
+      "kind": "repository",
       "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.scratch/session-bound-oauth-admission/user-auth.txt",
-        "sha256": "9b9cf2ba2a3377e5c469b98ca94006d31b9324bf2c1b30708ae64ba3a4b84f04"
+        "path": "/home/opencode/projects/default/mcp-bridge/.scratch/oauth-scopes/issues/175-oauth-scopes.md",
+        "sha256": "06f8c8d5cda917ce87d11f065b3ac4cb6caa4acd5d100bb6a1586e8e8874ea5d"
       },
-      "locator": "user conversation message",
-      "recordedAt": "2026-11-02T01:30:00Z"
+      "locator": ".scratch/oauth-scopes/issues/175-oauth-scopes.md",
+      "recordedAt": "2026-12-13T14:44:08.773Z"
     },
     {
-      "id": "src-review",
+      "id": "oauth-scopes-owner-directive",
+      "kind": "user-message",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth-scopes/owner-directive.md",
+        "sha256": "8cb6cf3b92c9af39f026a7c231298c9bc949d23da9cb7b0d436a88fe4414f323"
+      },
+      "locator": "owner-directive.md",
+      "recordedAt": "2026-12-13T14:53:00Z"
+    },
+    {
+      "id": "oauth-scopes-authorization-r0",
+      "kind": "user-message",
+      "artifact": {
+        "path": ".omp/artifacts/oauth-scopes/owner-directive.md",
+        "sha256": "8cb6cf3b92c9af39f026a7c231298c9bc949d23da9cb7b0d436a88fe4414f323"
+      },
+      "locator": "owner-directive.md",
+      "recordedAt": "2026-12-13T15:12:55Z"
+    },
+    {
+      "id": "review-specification-7112f56f3be8300f1fa3b06b8ce3eb0208c15244b760645bc122a3e789c74710",
       "kind": "observation",
       "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.scratch/session-bound-oauth-admission/review-r1.md",
-        "sha256": "2a4a5f82c8dc81a7e201f8332aa004dfef946963145612fa000b76dcd9b83081"
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth-scopes/review-cr10-r11.md",
+        "sha256": "00ab96ada203863ed7c314d7cae081faad6224716fe6fb3ea510d2d11ac8783c"
       },
-      "locator": "critic review receipt r1",
-      "recordedAt": "2026-11-02T01:30:00Z"
+      "locator": "specification review observation for oauth-scopes-spec-r11a@r11",
+      "recordedAt": "2026-12-13T18:26:36.244Z"
+    },
+    {
+      "id": "review-tasks-0d02b11077e44bbf48cb307752083c9df26ed1bb9c4d02b1bf29011178452c28",
+      "kind": "observation",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth-scopes/review-ct1-r11.md",
+        "sha256": "0bbdaf84fe5b84fbe9e20b3758adcda7de40ebf866fe050fc8516555e1dac70a"
+      },
+      "locator": "tasks review observation for oauth-scopes-spec-r11a@r11",
+      "recordedAt": "2026-12-13T18:29:49.197Z"
+    },
+    {
+      "id": "src-owner-reopen-c76cb761abbfd2a2",
+      "kind": "user-message",
+      "artifact": {
+        "path": ".omp/artifacts/oauth-scopes/owner-directive.md",
+        "sha256": "8cb6cf3b92c9af39f026a7c231298c9bc949d23da9cb7b0d436a88fe4414f323"
+      },
+      "locator": "owner directive: raise budget and continue without ceremonial stops",
+      "recordedAt": "2026-12-13T18:49:59.492Z"
+    },
+    {
+      "id": "oauth-scopes-delivery-r0",
+      "kind": "user-message",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth-scopes/owner-directive.md",
+        "sha256": "8cb6cf3b92c9af39f026a7c231298c9bc949d23da9cb7b0d436a88fe4414f323"
+      },
+      "locator": "owner instruction: do not make ceremonial stops; deliver completed feature to main",
+      "recordedAt": "2026-12-13T19:01:04.823Z"
     }
   ],
   "decisions": [
     {
-      "id": "feature-suspension:oauth-scopes",
-      "inputDigest": "baefb77e4a441f3c1a7eb90026ad9611f256a70b373f9abc72724f48ca99774e",
-      "kind": "policy",
+      "id": "adopt-specification:r0",
+      "inputDigest": "f85e74029e9df87c73862b68ac73a7bbe8aab2309383b2bea68ab507b2c743ce",
+      "kind": "owner",
       "status": "resolved",
-      "question": "Suspend oauth-scopes while dependent session-bound-oauth-admission proceeds",
-      "answer": "suspend",
-      "rationale": "dependent-feature suspension: predecessor undelivered because it depends on the dependent",
+      "question": "Adopt the first specification for oauth-scopes@r0 and its 10-task ledger?",
+      "answer": "adopted the submitted specification and ledger",
+      "rationale": "Owner selected publish_planner and directed retire prompts-pagination then continue with reviews; adopt planner spec-r1 for #175.",
       "sourceIds": [
-        "src-user"
+        "oauth-scopes-owner-directive"
       ],
       "affects": [
         "T1",
         "T2",
         "T3",
         "T4",
-        "T5"
+        "T5",
+        "T6",
+        "T7",
+        "T8",
+        "CR1",
+        "CT1"
+      ]
+    },
+    {
+      "id": "owner-reopen:T6:c78cc045927df420",
+      "inputDigest": "ebc462ced9ac7e09ee54b36bd723a8344e8909174d93857ecc6a5e3449f6a9e7",
+      "kind": "owner",
+      "status": "resolved",
+      "question": "Reopen T6 for the owner-authorized repair round?",
+      "answer": "Owner explicitly authorized one bounded repair round; T6 reopened for repair.",
+      "rationale": "explicit-owner-amendment",
+      "sourceIds": [
+        "src-owner-reopen-c76cb761abbfd2a2"
+      ],
+      "affects": [
+        "T6"
+      ]
+    },
+    {
+      "id": "ledger-amendment:T9",
+      "inputDigest": "b8b1d0e441ce19c2e1683dfd07195d50bca9cf95c12da6de44c264e63267e289",
+      "kind": "owner",
+      "status": "resolved",
+      "question": "Add task(s) T9 to the oauth-scopes ledger?",
+      "answer": "owner directed the ledger repair",
+      "rationale": "Add T9 git-master delivery task so completion can be delivered to main per S10",
+      "sourceIds": [
+        "oauth-scopes-delivery-r0"
+      ],
+      "affects": [
+        "T9"
       ]
     }
   ],
   "envelope": {
-    "id": "env-1",
+    "id": "oauth-scopes-envelope-r1",
     "root": "/home/opencode/projects/default/mcp-bridge",
     "allowedTaskIds": [
       "T1",
       "T2",
       "T3",
       "T4",
-      "T5"
+      "T5",
+      "T6",
+      "T7",
+      "T8",
+      "CR1",
+      "CT1",
+      "T9"
     ],
     "readPaths": [
-      ".scratch/session-bound-oauth-admission/spec.md",
-      ".scratch/session-bound-oauth-admission/issues/01-canonical-resource-metadata-alignment.md",
-      ".scratch/session-bound-oauth-admission/issues/02-session-admission-seam-and-discovery-burst.md",
-      ".scratch/session-bound-oauth-admission/issues/03-explicit-credential-precedence-and-token-renewal.md",
-      ".scratch/session-bound-oauth-admission/issues/04-authorization-ceiling-and-scope-enforcement.md",
-      ".scratch/session-bound-oauth-admission/issues/05-integrated-action-discovery-wire-verification.md"
+      "internal/config/authorization.go",
+      "internal/auth/policy.go",
+      "internal/auth/middleware.go",
+      "internal/service/inbound.go",
+      "internal/service/tools.go",
+      "internal/service/session_exposure.go",
+      "internal/service/prompts.go",
+      "cmd/mcp-bridge/serve.go",
+      "internal/observe/metrics.go"
     ],
     "writePaths": [
-      "cmd/mcp-bridge/serve.go",
-      "cmd/mcp-bridge/serve_oauth_test.go",
-      "internal/auth/config.go",
-      "internal/auth/config_test.go",
-      "internal/auth/metadata.go",
-      "internal/auth/metadata_test.go",
-      "internal/auth/middleware.go",
-      "internal/auth/middleware_test.go",
       "internal/config/config.go",
+      "internal/config/authorization.go",
+      "internal/config/authorization_test.go",
+      "internal/auth/claims.go",
+      "internal/auth/config.go",
+      "internal/auth/middleware.go",
+      "internal/auth/policy.go",
+      "internal/auth/policy_test.go",
+      "internal/auth/middleware_test.go",
+      "internal/auth/config_test.go",
       "internal/service/inbound.go",
       "internal/service/inbound_test.go",
+      "internal/service/tools.go",
+      "internal/service/session_exposure.go",
+      "internal/service/authorization_test.go",
+      "internal/service/prompts.go",
+      "internal/service/prompts_authorization_test.go",
+      "internal/observe/log.go",
+      "internal/observe/envelope.go",
+      "internal/observe/metrics.go",
+      "internal/observe/log_test.go",
+      "internal/observe/metrics_test.go",
+      "cmd/mcp-bridge/serve.go",
+      "cmd/mcp-bridge/wiring.go",
+      "cmd/mcp-bridge/serve_authorization_test.go",
+      "cmd/mcp-bridge/serve_oauth_authorization_test.go",
+      "internal/service/projection.go",
+      "internal/service/name_grammar_test.go",
+      "docs/logging-contract.md",
+      "internal/service/reload.go",
+      "internal/service/reload_test.go",
       ".omp/artifacts/receipt_T1.json",
       ".omp/artifacts/receipt_T2.json",
       ".omp/artifacts/receipt_T3.json",
       ".omp/artifacts/receipt_T4.json",
-      ".omp/artifacts/receipt_T5.json"
+      ".omp/artifacts/receipt_T5.json",
+      ".omp/artifacts/receipt_T6.json",
+      ".omp/artifacts/receipt_T7.json",
+      ".omp/artifacts/receipt_T8.json",
+      ".omp/artifacts/T6-evidence.json",
+      ".omp/artifacts/oauth-scopes-spec-r3fix4-spec-r11.md",
+      ".omp/artifacts/oauth-scopes/owner-directive.md",
+      ".omp/artifacts/oauth-scopes/review-cr1-r0b.md",
+      ".omp/artifacts/oauth-scopes/review-cr10-r11.md",
+      ".omp/artifacts/oauth-scopes/spec-r1.md",
+      ".omp/plans/execution-state.json",
+      ".omp/plans/review-observation-packets.json",
+      ".omp/plans/review-runs.json",
+      ".omp/plans/review-sequence.json",
+      "cmd/mcp-bridge/config_envelope_test.go",
+      ".omp/artifacts/oauth-scopes/review-ct1-r11.md",
+      ".omp/plans/delivery-paths.json"
     ],
     "allowedEffects": [
       "read",
@@ -222,7 +364,10 @@
     "forbiddenEffects": [],
     "decisionPolicy": {
       "technicalDecisionIds": [],
-      "ownerCategories": []
+      "ownerCategories": [
+        "scope-change",
+        "acceptance-change"
+      ]
     },
     "retryPolicy": {
       "maxAttempts": 1,
@@ -237,81 +382,92 @@
       "id": "T1",
       "stage": "implementation",
       "status": "done",
-      "blockedBy": [],
-      "requires": [],
+      "blockedBy": [
+        "T2"
+      ],
       "effects": {
         "kind": "write",
         "paths": [
-          "internal/auth/metadata.go",
-          "internal/auth/metadata_test.go",
-          "internal/auth/config.go",
-          "cmd/mcp-bridge/serve_oauth_test.go"
+          "internal/config/config.go",
+          "internal/config/authorization.go",
+          "internal/config/authorization_test.go",
+          ".omp/artifacts/receipt_T1.json"
         ]
       },
       "acceptanceIds": [
-        "AC-1"
+        "AC4",
+        "AC5",
+        "AC6"
       ],
       "evidenceIds": [
-        "ev-t1-ac1"
+        "T1-config-tests-green"
       ],
       "agentRoles": [
         "engineer"
-      ]
+      ],
+      "requires": []
     },
     {
       "id": "T2",
       "stage": "implementation",
       "status": "done",
       "blockedBy": [],
-      "requires": [],
       "effects": {
         "kind": "write",
         "paths": [
+          "internal/auth/claims.go",
+          "internal/auth/config.go",
           "internal/auth/middleware.go",
+          "internal/auth/policy.go",
+          "internal/auth/policy_test.go",
           "internal/auth/middleware_test.go",
-          "internal/service/inbound.go",
-          "internal/service/inbound_test.go",
-          "cmd/mcp-bridge/serve.go",
-          "cmd/mcp-bridge/serve_oauth_test.go"
+          "internal/auth/config_test.go",
+          ".omp/artifacts/receipt_T2.json"
         ]
       },
       "acceptanceIds": [
-        "AC-2"
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC12"
       ],
       "evidenceIds": [
-        "ev-t2-ac2"
+        "T2-auth-tests-green"
       ],
       "agentRoles": [
         "engineer"
-      ]
+      ],
+      "requires": []
     },
     {
       "id": "T3",
       "stage": "implementation",
       "status": "done",
       "blockedBy": [
+        "T1",
         "T2"
       ],
-      "requires": [],
       "effects": {
         "kind": "write",
         "paths": [
-          "internal/auth/middleware.go",
-          "internal/auth/middleware_test.go",
           "internal/service/inbound.go",
           "internal/service/inbound_test.go",
-          "cmd/mcp-bridge/serve_oauth_test.go"
+          ".omp/artifacts/receipt_T3.json"
         ]
       },
       "acceptanceIds": [
-        "AC-3"
+        "AC4",
+        "AC12",
+        "AC13",
+        "AC14"
       ],
       "evidenceIds": [
-        "ev-t3-ac"
+        "T3-tests-green"
       ],
       "agentRoles": [
         "engineer"
-      ]
+      ],
+      "requires": []
     },
     {
       "id": "T4",
@@ -319,66 +475,296 @@
       "status": "done",
       "blockedBy": [
         "T2",
-        "T3"
+        "T6"
       ],
-      "requires": [],
       "effects": {
         "kind": "write",
         "paths": [
-          "internal/auth/middleware.go",
-          "internal/auth/middleware_test.go",
-          "internal/service/inbound.go",
-          "internal/service/inbound_test.go",
-          "cmd/mcp-bridge/serve_oauth_test.go"
+          "internal/service/tools.go",
+          "internal/service/session_exposure.go",
+          "internal/service/projection.go",
+          "internal/service/authorization_test.go",
+          "internal/service/name_grammar_test.go",
+          ".omp/artifacts/receipt_T4.json"
         ]
       },
       "acceptanceIds": [
-        "AC-4"
+        "AC3",
+        "AC4",
+        "AC5",
+        "AC7",
+        "AC8",
+        "AC9",
+        "AC10",
+        "AC11",
+        "AC13",
+        "AC14"
       ],
       "evidenceIds": [
-        "ev-t4-ac"
+        "T4-seams-green"
       ],
       "agentRoles": [
         "engineer"
-      ]
+      ],
+      "requires": []
     },
     {
       "id": "T5",
       "stage": "implementation",
       "status": "done",
       "blockedBy": [
+        "T2",
+        "T4",
+        "T6"
+      ],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/service/prompts.go",
+          "internal/service/prompts_authorization_test.go",
+          ".omp/artifacts/receipt_T5.json"
+        ]
+      },
+      "acceptanceIds": [
+        "AC11"
+      ],
+      "evidenceIds": [
+        "T5-prompts-green"
+      ],
+      "agentRoles": [
+        "engineer"
+      ],
+      "requires": []
+    },
+    {
+      "id": "T6",
+      "stage": "implementation",
+      "status": "done",
+      "blockedBy": [
+        "T1"
+      ],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "internal/observe/log.go",
+          "internal/observe/envelope.go",
+          "internal/observe/metrics.go",
+          "internal/observe/log_test.go",
+          "internal/observe/metrics_test.go",
+          "docs/logging-contract.md",
+          ".omp/artifacts/receipt_T6.json"
+        ]
+      },
+      "acceptanceIds": [
+        "AC10",
+        "AC16"
+      ],
+      "evidenceIds": [
+        "T6-obs-green-r2"
+      ],
+      "agentRoles": [
+        "engineer"
+      ],
+      "requires": []
+    },
+    {
+      "id": "T7",
+      "stage": "implementation",
+      "status": "done",
+      "blockedBy": [
         "T1",
         "T2",
         "T3",
-        "T4"
+        "T4",
+        "T5",
+        "T6"
       ],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "cmd/mcp-bridge/serve.go",
+          "cmd/mcp-bridge/wiring.go",
+          "cmd/mcp-bridge/serve_authorization_test.go",
+          "internal/service/reload.go",
+          "internal/service/reload_test.go",
+          ".omp/artifacts/receipt_T7.json"
+        ]
+      },
+      "acceptanceIds": [
+        "AC6",
+        "AC15"
+      ],
+      "evidenceIds": [
+        "T7-wiring-green"
+      ],
+      "agentRoles": [
+        "engineer"
+      ],
+      "requires": []
+    },
+    {
+      "id": "T8",
+      "stage": "implementation",
+      "status": "done",
+      "blockedBy": [
+        "T7"
+      ],
+      "effects": {
+        "kind": "write",
+        "paths": [
+          "cmd/mcp-bridge/serve_oauth_authorization_test.go",
+          ".omp/artifacts/receipt_T8.json"
+        ]
+      },
+      "acceptanceIds": [
+        "AC4",
+        "AC8",
+        "AC12",
+        "AC13",
+        "AC15",
+        "AC16",
+        "AC17"
+      ],
+      "evidenceIds": [
+        "T8-wire-green"
+      ],
+      "agentRoles": [
+        "engineer"
+      ],
+      "requires": []
+    },
+    {
+      "id": "CR1",
+      "stage": "research",
+      "status": "done",
+      "blockedBy": [],
+      "effects": {
+        "kind": "read",
+        "paths": [
+          "internal/auth/middleware.go",
+          "internal/service/inbound.go",
+          "internal/service/tools.go",
+          "internal/service/session_exposure.go",
+          "internal/service/prompts.go",
+          "internal/observe/metrics.go",
+          "cmd/mcp-bridge/serve.go"
+        ]
+      },
+      "acceptanceIds": [],
+      "evidenceIds": [
+        "review-evidence:specification:CR1:00ab96ada203863e"
+      ],
+      "agentRoles": [
+        "code-reviewer"
+      ],
+      "requires": []
+    },
+    {
+      "id": "CT1",
+      "stage": "research",
+      "status": "done",
+      "blockedBy": [
+        "CR1"
+      ],
+      "effects": {
+        "kind": "read",
+        "paths": [
+          "internal/auth/middleware.go",
+          "internal/service/inbound.go",
+          "internal/service/tools.go",
+          "internal/service/session_exposure.go",
+          "internal/service/prompts.go",
+          "internal/observe/metrics.go",
+          "cmd/mcp-bridge/serve.go"
+        ]
+      },
+      "acceptanceIds": [],
+      "evidenceIds": [
+        "review-evidence:tasks:CT1:0bbdaf84fe5b84fb"
+      ],
+      "agentRoles": [
+        "critic"
+      ],
+      "requires": []
+    },
+    {
+      "id": "T9",
+      "stage": "implementation",
+      "status": "pending",
+      "blockedBy": [],
       "requires": [],
       "effects": {
         "kind": "write",
         "paths": [
-          "cmd/mcp-bridge/serve_oauth_test.go"
+          ".omp/artifacts/T6-evidence.json",
+          ".omp/artifacts/oauth-scopes-spec-r3fix4-spec-r11.md",
+          ".omp/artifacts/oauth-scopes/owner-directive.md",
+          ".omp/artifacts/oauth-scopes/review-cr1-r0b.md",
+          ".omp/artifacts/oauth-scopes/review-cr10-r11.md",
+          ".omp/artifacts/oauth-scopes/spec-r1.md",
+          ".omp/artifacts/receipt_T1.json",
+          ".omp/artifacts/receipt_T2.json",
+          ".omp/artifacts/receipt_T3.json",
+          ".omp/artifacts/receipt_T4.json",
+          ".omp/artifacts/receipt_T5.json",
+          ".omp/artifacts/receipt_T6.json",
+          ".omp/artifacts/receipt_T7.json",
+          ".omp/artifacts/receipt_T8.json",
+          ".omp/plans/execution-state.json",
+          ".omp/plans/review-observation-packets.json",
+          ".omp/plans/review-runs.json",
+          ".omp/plans/review-sequence.json",
+          "cmd/mcp-bridge/config_envelope_test.go",
+          "cmd/mcp-bridge/serve.go",
+          "cmd/mcp-bridge/serve_authorization_test.go",
+          "cmd/mcp-bridge/serve_oauth_authorization_test.go",
+          "cmd/mcp-bridge/wiring.go",
+          "docs/logging-contract.md",
+          "internal/auth/claims.go",
+          "internal/auth/config.go",
+          "internal/auth/config_test.go",
+          "internal/auth/middleware.go",
+          "internal/auth/middleware_test.go",
+          "internal/auth/policy.go",
+          "internal/auth/policy_test.go",
+          "internal/config/authorization.go",
+          "internal/config/authorization_test.go",
+          "internal/config/config.go",
+          "internal/observe/envelope.go",
+          "internal/observe/log.go",
+          "internal/observe/log_test.go",
+          "internal/observe/metrics.go",
+          "internal/observe/metrics_test.go",
+          "internal/service/authorization_test.go",
+          "internal/service/inbound.go",
+          "internal/service/inbound_test.go",
+          "internal/service/projection.go",
+          "internal/service/prompts.go",
+          "internal/service/prompts_authorization_test.go",
+          "internal/service/reload.go",
+          "internal/service/reload_test.go",
+          "internal/service/session_exposure.go",
+          "internal/service/tools.go",
+          ".omp/artifacts/oauth-scopes/review-ct1-r11.md",
+          ".omp/plans/delivery-paths.json"
         ]
       },
-      "acceptanceIds": [
-        "AC-5"
-      ],
-      "evidenceIds": [
-        "ev-t5-ac"
-      ],
+      "acceptanceIds": [],
+      "evidenceIds": [],
       "agentRoles": [
-        "engineer"
+        "git-master"
       ]
     }
   ],
   "capabilities": [],
   "acceptance": [
     {
-      "id": "AC-1",
+      "id": "AC1",
       "requirementIds": [
         "R1"
       ],
       "ownerTaskIds": [
-        "T1"
+        "T2"
       ],
       "method": "test",
       "requiredEvidenceKinds": [
@@ -386,7 +772,7 @@
       ]
     },
     {
-      "id": "AC-2",
+      "id": "AC2",
       "requirementIds": [
         "R2"
       ],
@@ -399,12 +785,13 @@
       ]
     },
     {
-      "id": "AC-3",
+      "id": "AC3",
       "requirementIds": [
-        "R3"
+        "R2"
       ],
       "ownerTaskIds": [
-        "T3"
+        "T2",
+        "T4"
       ],
       "method": "test",
       "requiredEvidenceKinds": [
@@ -412,9 +799,53 @@
       ]
     },
     {
-      "id": "AC-4",
+      "id": "AC4",
+      "requirementIds": [
+        "R3"
+      ],
+      "ownerTaskIds": [
+        "T1",
+        "T3",
+        "T4",
+        "T8"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC5",
       "requirementIds": [
         "R4"
+      ],
+      "ownerTaskIds": [
+        "T1",
+        "T4"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC6",
+      "requirementIds": [
+        "R4"
+      ],
+      "ownerTaskIds": [
+        "T1",
+        "T7"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC7",
+      "requirementIds": [
+        "R5"
       ],
       "ownerTaskIds": [
         "T4"
@@ -425,12 +856,141 @@
       ]
     },
     {
-      "id": "AC-5",
+      "id": "AC8",
+      "requirementIds": [
+        "R1",
+        "R5"
+      ],
+      "ownerTaskIds": [
+        "T4",
+        "T8"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC9",
       "requirementIds": [
         "R5"
       ],
       "ownerTaskIds": [
+        "T4"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC10",
+      "requirementIds": [
+        "R7"
+      ],
+      "ownerTaskIds": [
+        "T4",
+        "T6"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC11",
+      "requirementIds": [
+        "R6"
+      ],
+      "ownerTaskIds": [
+        "T4",
         "T5"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC12",
+      "requirementIds": [
+        "R8"
+      ],
+      "ownerTaskIds": [
+        "T2",
+        "T3",
+        "T8"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC13",
+      "requirementIds": [
+        "R8"
+      ],
+      "ownerTaskIds": [
+        "T3",
+        "T4",
+        "T8"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC14",
+      "requirementIds": [
+        "R8"
+      ],
+      "ownerTaskIds": [
+        "T3",
+        "T4"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC15",
+      "requirementIds": [
+        "R9"
+      ],
+      "ownerTaskIds": [
+        "T7",
+        "T8"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC16",
+      "requirementIds": [
+        "R7"
+      ],
+      "ownerTaskIds": [
+        "T6",
+        "T8"
+      ],
+      "method": "test",
+      "requiredEvidenceKinds": [
+        "test"
+      ]
+    },
+    {
+      "id": "AC17",
+      "requirementIds": [
+        "R4",
+        "R5"
+      ],
+      "ownerTaskIds": [
+        "T8"
       ],
       "method": "test",
       "requiredEvidenceKinds": [
@@ -440,233 +1000,273 @@
   ],
   "evidence": [
     {
-      "id": "ev-t1-ac1",
-      "kind": "test",
+      "id": "review-evidence:specification:CR1:00ab96ada203863e",
+      "kind": "inspection",
       "artifact": {
-        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T1.json",
-        "sha256": "f19cda3a272d8542fa9c0899f87187ac4357dd37dcd9c388d3be032c86de36e2"
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth-scopes/review-cr10-r11.md",
+        "sha256": "00ab96ada203863ed7c314d7cae081faad6224716fe6fb3ea510d2d11ac8783c"
       },
-      "feature": "session-bound-oauth-admission",
-      "packetDigest": "658f556752759a53eb67fd7bf37361629218754c1aa3c16e39ba865be4ed4f7b",
-      "selectedBranchId": "approved-session-bound-oauth-admission",
+      "feature": "oauth-scopes",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+      "selectedBranchId": "oauth-scopes-r1",
       "taskIds": [
-        "T1"
+        "CR1"
       ],
-      "acceptanceIds": [
-        "AC-1"
-      ],
+      "acceptanceIds": [],
       "outcome": "pass",
-      "observedAt": "2026-12-14T20:30:00Z",
-      "producer": "engineer",
+      "observedAt": "2026-12-13T18:26:36.244Z",
+      "producer": "record-reviews",
       "details": {
-        "command": "receipt_T1: AC-1 wire tests exit 0; auth+cmd suites exit 0; vet exit 0",
-        "exitCode": 0
-      },
-      "contractAnchor": "0addfe93277676f995560b4dfc610d93115f7ab5d944e2698ce8ec5d1f88d155",
-      "executionInput": {
-        "argv": [
-          "receipt_T1:",
-          "AC-1",
-          "wire",
-          "tests",
-          "exit",
-          "0;",
-          "auth+cmd",
-          "suites",
-          "exit",
-          "0;",
-          "vet",
-          "exit",
-          "0"
-        ],
-        "cwd": "/home/opencode/projects/default/mcp-bridge",
-        "timeoutMs": 120000,
-        "declaredInputs": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
-            "sha256": "0b2bcbcd68233aea2e9905c27ac9447a0b45ceaf133887b68c7aa1adcf46fc1e"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/config.go",
-            "sha256": "ebf51613cec77caaadcdce753ebff709ce4a637601a98be4e0a53fc1d3285571"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/metadata.go",
-            "sha256": "866696511d7ec52fc9820bb75a225822cb02a59667e59b46a5b1a6ac4ee8906c"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/metadata_test.go",
-            "sha256": "6f6da60df673c95822d88bfa8badda9174fd4a6480ce798e990c0b835741cb1a"
-          }
-        ],
-        "effectPaths": [
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
-            "sha256": "0b2bcbcd68233aea2e9905c27ac9447a0b45ceaf133887b68c7aa1adcf46fc1e"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/config.go",
-            "sha256": "ebf51613cec77caaadcdce753ebff709ce4a637601a98be4e0a53fc1d3285571"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/metadata.go",
-            "sha256": "866696511d7ec52fc9820bb75a225822cb02a59667e59b46a5b1a6ac4ee8906c"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/metadata_test.go",
-            "sha256": "6f6da60df673c95822d88bfa8badda9174fd4a6480ce798e990c0b835741cb1a"
-          }
-        ]
+        "rubric": "independent code-reviewer review of the specification checkpoint",
+        "observedOutcome": "APPROVE"
       }
     },
     {
-      "id": "ev-t2-ac2",
+      "id": "review-evidence:tasks:CT1:0bbdaf84fe5b84fb",
+      "kind": "inspection",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/oauth-scopes/review-ct1-r11.md",
+        "sha256": "0bbdaf84fe5b84fbe9e20b3758adcda7de40ebf866fe050fc8516555e1dac70a"
+      },
+      "feature": "oauth-scopes",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+      "selectedBranchId": "oauth-scopes-r1",
+      "taskIds": [
+        "CT1"
+      ],
+      "acceptanceIds": [],
+      "outcome": "pass",
+      "observedAt": "2026-12-13T18:29:49.197Z",
+      "producer": "record-reviews",
+      "details": {
+        "rubric": "independent critic review of the tasks checkpoint",
+        "observedOutcome": "PASS"
+      }
+    },
+    {
+      "id": "T2-auth-tests-green",
       "kind": "test",
       "artifact": {
         "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T2.json",
-        "sha256": "f54f5df3d5b967d48a1ad889e2004cdced70dc8030ba0e0e3d54506af6d5a649"
+        "sha256": "8f4d979ef2bfb42c7f139977230f777e9d777103d887bfa7436c58d8b7f67f31"
       },
-      "feature": "session-bound-oauth-admission",
-      "packetDigest": "658f556752759a53eb67fd7bf37361629218754c1aa3c16e39ba865be4ed4f7b",
-      "selectedBranchId": "approved-session-bound-oauth-admission",
+      "feature": "oauth-scopes",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+      "selectedBranchId": "oauth-scopes-r1",
       "taskIds": [
         "T2"
       ],
       "acceptanceIds": [
-        "AC-2"
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC12"
       ],
       "outcome": "pass",
-      "observedAt": "2026-12-14T20:35:00Z",
+      "observedAt": "2026-12-13T18:33:19.762Z",
       "producer": "engineer",
       "details": {
-        "command": "receipt_T2: RED compile exit 1 -> GREEN 4 packages exit 0; vet exit 0",
+        "command": "go test ./internal/auth/...",
         "exitCode": 0
       },
-      "contractAnchor": "b8df06eeaa7ac70d339dc17ade919423f1f102e8a6883aad7d15bb381241cee6",
+      "contractAnchor": "a78211295dae92d2f246ccbd10b78d1307e27778a630d0c4b3d9730f11b4f872",
       "executionInput": {
         "argv": [
-          "receipt_T2:",
-          "RED",
-          "compile",
-          "exit",
-          "1",
-          "->",
-          "GREEN",
-          "4",
-          "packages",
-          "exit",
-          "0;",
-          "vet",
-          "exit",
-          "0"
+          "go",
+          "test",
+          "./internal/auth/..."
         ],
         "cwd": "/home/opencode/projects/default/mcp-bridge",
         "timeoutMs": 120000,
         "declaredInputs": [
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve.go",
-            "sha256": "c5780d43c128b8457d9bce86ebe440023b59ba1c398a94c5ad20983f656eff32"
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T2.json",
+            "sha256": "8f4d979ef2bfb42c7f139977230f777e9d777103d887bfa7436c58d8b7f67f31"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
-            "sha256": "0b2bcbcd68233aea2e9905c27ac9447a0b45ceaf133887b68c7aa1adcf46fc1e"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/claims.go",
+            "sha256": "b3b73e6a5337cc147fc9c281b2af5eb5925205dcf7a8fb11ec8dcd3e598e4efd"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/config.go",
+            "sha256": "dfd40299d6e0d70084ddb7d6d2efa1b470b8638ab086cb102854d18b4149140f"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/config_test.go",
+            "sha256": "85e51af4b68af83b772f97c172726b08aab04be9045de32ae610153ca1b45419"
           },
           {
             "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware.go",
-            "sha256": "cef385dbc9ad12d8a56260fd4a942df89127ba23ecda2aec064a87727926ee1c"
+            "sha256": "baef6018edf6fad274c021ab7b2ac3cde1f42437f1d8474c352405e5870e8d7d"
           },
           {
             "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware_test.go",
-            "sha256": "92db8dbb74de864ebcf2d54c18e4d2f117b5cfe04c40d9bb6a99fd8a856cf30c"
+            "sha256": "f211b1f20c0d5ba8d930aa72d8836f4c6935c1855c52511ea014aa7c91d22e5a"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound.go",
-            "sha256": "6b8660b08dd9fff2f4db81ddf1de07b8827f0f160ac49828233030cdd2112efa"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/policy.go",
+            "sha256": "c5a461793742b11254756b4f74a64358117cf11c5a66418c9a6c8ab2aee30b29"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound_test.go",
-            "sha256": "7dc132d0746202be1b67db699aaebca51024d8587c78cc03e9b962eff7327de6"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/policy_test.go",
+            "sha256": "310b0e6836b0ce12d6cbb3a0f78ccf26202c7b495b84c9ec267e79c8c288623f"
           }
         ],
         "effectPaths": [
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve.go",
-            "sha256": "c5780d43c128b8457d9bce86ebe440023b59ba1c398a94c5ad20983f656eff32"
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T2.json",
+            "sha256": "8f4d979ef2bfb42c7f139977230f777e9d777103d887bfa7436c58d8b7f67f31"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
-            "sha256": "0b2bcbcd68233aea2e9905c27ac9447a0b45ceaf133887b68c7aa1adcf46fc1e"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/claims.go",
+            "sha256": "b3b73e6a5337cc147fc9c281b2af5eb5925205dcf7a8fb11ec8dcd3e598e4efd"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/config.go",
+            "sha256": "dfd40299d6e0d70084ddb7d6d2efa1b470b8638ab086cb102854d18b4149140f"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/config_test.go",
+            "sha256": "85e51af4b68af83b772f97c172726b08aab04be9045de32ae610153ca1b45419"
           },
           {
             "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware.go",
-            "sha256": "cef385dbc9ad12d8a56260fd4a942df89127ba23ecda2aec064a87727926ee1c"
+            "sha256": "baef6018edf6fad274c021ab7b2ac3cde1f42437f1d8474c352405e5870e8d7d"
           },
           {
             "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware_test.go",
-            "sha256": "92db8dbb74de864ebcf2d54c18e4d2f117b5cfe04c40d9bb6a99fd8a856cf30c"
+            "sha256": "f211b1f20c0d5ba8d930aa72d8836f4c6935c1855c52511ea014aa7c91d22e5a"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound.go",
-            "sha256": "6b8660b08dd9fff2f4db81ddf1de07b8827f0f160ac49828233030cdd2112efa"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/policy.go",
+            "sha256": "c5a461793742b11254756b4f74a64358117cf11c5a66418c9a6c8ab2aee30b29"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound_test.go",
-            "sha256": "7dc132d0746202be1b67db699aaebca51024d8587c78cc03e9b962eff7327de6"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/policy_test.go",
+            "sha256": "310b0e6836b0ce12d6cbb3a0f78ccf26202c7b495b84c9ec267e79c8c288623f"
           }
         ]
       }
     },
     {
-      "id": "ev-t3-ac",
+      "id": "T1-config-tests-green",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T1.json",
+        "sha256": "e87c61fd93aaf262bc51ff3309f8321a6c424cb1538841a9f1918371a99d4b70"
+      },
+      "feature": "oauth-scopes",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+      "selectedBranchId": "oauth-scopes-r1",
+      "taskIds": [
+        "T1"
+      ],
+      "acceptanceIds": [
+        "AC4",
+        "AC5",
+        "AC6"
+      ],
+      "outcome": "pass",
+      "observedAt": "2026-12-13T18:36:53.595Z",
+      "producer": "engineer",
+      "details": {
+        "command": "go test ./internal/config/ -run TestAuthorization|TestParse -count=1",
+        "exitCode": 0
+      },
+      "contractAnchor": "bc1a1feddb253e03b4a65d81d570f2b4e323569c9b0aa18efe9407e28be507e4",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test",
+          "./internal/config/",
+          "-run",
+          "TestAuthorization|TestParse",
+          "-count=1"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 120000,
+        "declaredInputs": [
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T1.json",
+            "sha256": "e87c61fd93aaf262bc51ff3309f8321a6c424cb1538841a9f1918371a99d4b70"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/config/authorization.go",
+            "sha256": "7841f52bd1b3f584cab6cd6ee13427388948216c51d57c7b803c6aaf0a19e066"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/config/authorization_test.go",
+            "sha256": "bc463e50e6f1477b38f6bbdc48827178ea0f7443ea3933d212feb4546adf2983"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/config/config.go",
+            "sha256": "cbdea02a623fec930995bb213380c767295332755c20d6db5c302d065127933d"
+          }
+        ],
+        "effectPaths": [
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T1.json",
+            "sha256": "e87c61fd93aaf262bc51ff3309f8321a6c424cb1538841a9f1918371a99d4b70"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/config/authorization.go",
+            "sha256": "7841f52bd1b3f584cab6cd6ee13427388948216c51d57c7b803c6aaf0a19e066"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/config/authorization_test.go",
+            "sha256": "bc463e50e6f1477b38f6bbdc48827178ea0f7443ea3933d212feb4546adf2983"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/config/config.go",
+            "sha256": "cbdea02a623fec930995bb213380c767295332755c20d6db5c302d065127933d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T3-tests-green",
       "kind": "test",
       "artifact": {
         "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T3.json",
-        "sha256": "10b373a66d41c66b84540ad701ada4b4fc788c3014ceae547dbea4494cb2131d"
+        "sha256": "577a1dfbc11799f87d1e5d644b3e12bdfda194ccc46335fc2326c6e8a45db4c4"
       },
-      "feature": "session-bound-oauth-admission",
-      "packetDigest": "658f556752759a53eb67fd7bf37361629218754c1aa3c16e39ba865be4ed4f7b",
-      "selectedBranchId": "approved-session-bound-oauth-admission",
+      "feature": "oauth-scopes",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+      "selectedBranchId": "oauth-scopes-r1",
       "taskIds": [
         "T3"
       ],
       "acceptanceIds": [
-        "AC-3"
+        "AC4",
+        "AC12",
+        "AC13",
+        "AC14"
       ],
       "outcome": "pass",
-      "observedAt": "2026-12-14T20:45:00Z",
+      "observedAt": "2026-12-13T18:42:19.641Z",
       "producer": "engineer",
       "details": {
-        "command": "receipt_T3 verify-only exit 0 all selectors",
+        "command": "go test ./internal/service/ -count=1",
         "exitCode": 0
       },
-      "contractAnchor": "f1087058b04e64829a7348d2742801a587befb7ae50602df25693e27af1c6bf5",
+      "contractAnchor": "d8724de459fd7086d2f4f8ea0442fe0e70a095a4ed285323072f442e5effb055",
       "executionInput": {
         "argv": [
-          "receipt_T3",
-          "verify-only",
-          "exit",
-          "0",
-          "all",
-          "selectors"
+          "go",
+          "test",
+          "./internal/service/",
+          "-count=1"
         ],
         "cwd": "/home/opencode/projects/default/mcp-bridge",
         "timeoutMs": 120000,
         "declaredInputs": [
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
-            "sha256": "0b2bcbcd68233aea2e9905c27ac9447a0b45ceaf133887b68c7aa1adcf46fc1e"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware.go",
-            "sha256": "cef385dbc9ad12d8a56260fd4a942df89127ba23ecda2aec064a87727926ee1c"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware_test.go",
-            "sha256": "92db8dbb74de864ebcf2d54c18e4d2f117b5cfe04c40d9bb6a99fd8a856cf30c"
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T3.json",
+            "sha256": "577a1dfbc11799f87d1e5d644b3e12bdfda194ccc46335fc2326c6e8a45db4c4"
           },
           {
             "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound.go",
-            "sha256": "6b8660b08dd9fff2f4db81ddf1de07b8827f0f160ac49828233030cdd2112efa"
+            "sha256": "2777abe17e2ca488c3168758ff9801a3b45c54dc07a5e4a376c219a12565ef86"
           },
           {
             "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound_test.go",
@@ -675,20 +1275,12 @@
         ],
         "effectPaths": [
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
-            "sha256": "0b2bcbcd68233aea2e9905c27ac9447a0b45ceaf133887b68c7aa1adcf46fc1e"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware.go",
-            "sha256": "cef385dbc9ad12d8a56260fd4a942df89127ba23ecda2aec064a87727926ee1c"
-          },
-          {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware_test.go",
-            "sha256": "92db8dbb74de864ebcf2d54c18e4d2f117b5cfe04c40d9bb6a99fd8a856cf30c"
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T3.json",
+            "sha256": "577a1dfbc11799f87d1e5d644b3e12bdfda194ccc46335fc2326c6e8a45db4c4"
           },
           {
             "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound.go",
-            "sha256": "6b8660b08dd9fff2f4db81ddf1de07b8827f0f160ac49828233030cdd2112efa"
+            "sha256": "2777abe17e2ca488c3168758ff9801a3b45c54dc07a5e4a376c219a12565ef86"
           },
           {
             "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound_test.go",
@@ -698,137 +1290,504 @@
       }
     },
     {
-      "id": "ev-t4-ac",
+      "id": "T6-tests-green",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T6.json",
+        "sha256": "b01d39a88b57700ed737e27330a507181d119389b9cdf4e8764cdc7a1db7c55e"
+      },
+      "feature": "oauth-scopes",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+      "selectedBranchId": "oauth-scopes-r1",
+      "taskIds": [
+        "T6"
+      ],
+      "acceptanceIds": [
+        "AC10",
+        "AC16"
+      ],
+      "outcome": "pass",
+      "observedAt": "2026-12-13T18:42:19.642Z",
+      "producer": "engineer",
+      "details": {
+        "command": "go test ./internal/observe/ -count=1",
+        "exitCode": 0
+      },
+      "contractAnchor": "b98c3de37121ce91448ae14494a284c553a7a9f1d7567a0bf0c29a4a99f6091f",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test",
+          "./internal/observe/",
+          "-count=1"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 120000,
+        "declaredInputs": [
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T6.json",
+            "sha256": "b01d39a88b57700ed737e27330a507181d119389b9cdf4e8764cdc7a1db7c55e"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/docs/logging-contract.md",
+            "sha256": "72525873de96a316d1773eaccd26b8fc338975b545cfa8d0e26caf6b8254a5d6"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/envelope.go",
+            "sha256": "18a7c64ef4de1325e45b490fcc76345fc7b4e2afb5872c64aaf545e2ac488d26"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
+            "sha256": "68f43756bb6900b98920d0df13beaf4df903d674d368564a7236fdc56898ca2c"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
+            "sha256": "74037e975b4dc6385be2823a1974e0dcc065fb9633fb90550e2cafb550d62beb"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+            "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics_test.go",
+            "sha256": "ffd28d20d8d08288623197be11c451045e9668b22eb4b894076d1289b04814c6"
+          }
+        ],
+        "effectPaths": [
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T6.json",
+            "sha256": "b01d39a88b57700ed737e27330a507181d119389b9cdf4e8764cdc7a1db7c55e"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/docs/logging-contract.md",
+            "sha256": "72525873de96a316d1773eaccd26b8fc338975b545cfa8d0e26caf6b8254a5d6"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/envelope.go",
+            "sha256": "18a7c64ef4de1325e45b490fcc76345fc7b4e2afb5872c64aaf545e2ac488d26"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
+            "sha256": "68f43756bb6900b98920d0df13beaf4df903d674d368564a7236fdc56898ca2c"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
+            "sha256": "74037e975b4dc6385be2823a1974e0dcc065fb9633fb90550e2cafb550d62beb"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+            "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics_test.go",
+            "sha256": "ffd28d20d8d08288623197be11c451045e9668b22eb4b894076d1289b04814c6"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T6-obs-green-r2",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/T6-evidence.json",
+        "sha256": "2ebdd0fbd3963d8d41f8a48cf6b9ffafe0f4c2e345dc9b76eb950f03ba14ab3a"
+      },
+      "feature": "oauth-scopes",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+      "selectedBranchId": "oauth-scopes-r1",
+      "taskIds": [
+        "T6"
+      ],
+      "acceptanceIds": [
+        "AC10",
+        "AC16"
+      ],
+      "outcome": "pass",
+      "observedAt": "2026-12-13T18:50:03.461Z",
+      "producer": "engineer",
+      "details": {
+        "command": "go test ./internal/observe/ -count=1",
+        "exitCode": 0
+      },
+      "contractAnchor": "f90beae97833ee4b7d7459b5882bdc74a85047d265af59f3f3987e3057eaaa0c",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test",
+          "./internal/observe/",
+          "-count=1"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 120000,
+        "declaredInputs": [
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T6.json",
+            "sha256": "2ebdd0fbd3963d8d41f8a48cf6b9ffafe0f4c2e345dc9b76eb950f03ba14ab3a"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/docs/logging-contract.md",
+            "sha256": "72525873de96a316d1773eaccd26b8fc338975b545cfa8d0e26caf6b8254a5d6"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/envelope.go",
+            "sha256": "18a7c64ef4de1325e45b490fcc76345fc7b4e2afb5872c64aaf545e2ac488d26"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
+            "sha256": "68f43756bb6900b98920d0df13beaf4df903d674d368564a7236fdc56898ca2c"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
+            "sha256": "74037e975b4dc6385be2823a1974e0dcc065fb9633fb90550e2cafb550d62beb"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+            "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics_test.go",
+            "sha256": "ffd28d20d8d08288623197be11c451045e9668b22eb4b894076d1289b04814c6"
+          }
+        ],
+        "effectPaths": [
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T6.json",
+            "sha256": "2ebdd0fbd3963d8d41f8a48cf6b9ffafe0f4c2e345dc9b76eb950f03ba14ab3a"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/docs/logging-contract.md",
+            "sha256": "72525873de96a316d1773eaccd26b8fc338975b545cfa8d0e26caf6b8254a5d6"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/envelope.go",
+            "sha256": "18a7c64ef4de1325e45b490fcc76345fc7b4e2afb5872c64aaf545e2ac488d26"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log.go",
+            "sha256": "68f43756bb6900b98920d0df13beaf4df903d674d368564a7236fdc56898ca2c"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/log_test.go",
+            "sha256": "74037e975b4dc6385be2823a1974e0dcc065fb9633fb90550e2cafb550d62beb"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics.go",
+            "sha256": "11a7eefb6e19c60c549c7cf7fcb77b4cc351bf381cebd6426b01638ded87e76f"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/observe/metrics_test.go",
+            "sha256": "ffd28d20d8d08288623197be11c451045e9668b22eb4b894076d1289b04814c6"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T4-seams-green",
       "kind": "test",
       "artifact": {
         "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T4.json",
-        "sha256": "ddbe8f84672d38a78b90e89f8cc37eac651a6e353d49829915808cd124bbe458"
+        "sha256": "cf18fbc10caa83c0b92c807e3a56151f557df8224019638aee1e14f04b789ff4"
       },
-      "feature": "session-bound-oauth-admission",
-      "packetDigest": "658f556752759a53eb67fd7bf37361629218754c1aa3c16e39ba865be4ed4f7b",
-      "selectedBranchId": "approved-session-bound-oauth-admission",
+      "feature": "oauth-scopes",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+      "selectedBranchId": "oauth-scopes-r1",
       "taskIds": [
         "T4"
       ],
       "acceptanceIds": [
-        "AC-4"
+        "AC3",
+        "AC4",
+        "AC5",
+        "AC7",
+        "AC8",
+        "AC9",
+        "AC10",
+        "AC11",
+        "AC13",
+        "AC14"
       ],
       "outcome": "pass",
-      "observedAt": "2026-12-14T20:50:00Z",
+      "observedAt": "2026-12-13T18:49:13.611Z",
       "producer": "engineer",
       "details": {
-        "command": "receipt_T4 verify-only exit 0 all selectors",
+        "command": "go test ./internal/service/ -count=1",
         "exitCode": 0
       },
-      "contractAnchor": "d5b835302a116ef77cc6efb86e661ed4cbd4883e84cdfbba871fc78d8c34a6d5",
+      "contractAnchor": "55b608ec0c8cec1894713dbeef84962564cac85b112d388a37f7fc88c6d08b10",
       "executionInput": {
         "argv": [
-          "receipt_T4",
-          "verify-only",
-          "exit",
-          "0",
-          "all",
-          "selectors"
+          "go",
+          "test",
+          "./internal/service/",
+          "-count=1"
         ],
         "cwd": "/home/opencode/projects/default/mcp-bridge",
         "timeoutMs": 120000,
         "declaredInputs": [
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
-            "sha256": "0b2bcbcd68233aea2e9905c27ac9447a0b45ceaf133887b68c7aa1adcf46fc1e"
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T4.json",
+            "sha256": "cf18fbc10caa83c0b92c807e3a56151f557df8224019638aee1e14f04b789ff4"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware.go",
-            "sha256": "cef385dbc9ad12d8a56260fd4a942df89127ba23ecda2aec064a87727926ee1c"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/authorization_test.go",
+            "sha256": "d1adf59fba703c225a4a620bdbe3b49d01fa63d1a69903a4516100df92ee8032"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware_test.go",
-            "sha256": "92db8dbb74de864ebcf2d54c18e4d2f117b5cfe04c40d9bb6a99fd8a856cf30c"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/name_grammar_test.go",
+            "sha256": "2caca1f9a90645b6102ceaa331ce1c98c682565705805b35c5cb07bec68d5732"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound.go",
-            "sha256": "6b8660b08dd9fff2f4db81ddf1de07b8827f0f160ac49828233030cdd2112efa"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/projection.go",
+            "sha256": "667ab79d4be204cc7c5def13300c7565c0ad14465420b7d27eae5da764567be0"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound_test.go",
-            "sha256": "7dc132d0746202be1b67db699aaebca51024d8587c78cc03e9b962eff7327de6"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+            "sha256": "9c7d956efc15ce4f1adb98b08c4233f06705ff97a942c6401c88339f722cd734"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+            "sha256": "eded99595360ae2dc88fe44d9601813695decd1e3ae40211ae51b0e696061308"
           }
         ],
         "effectPaths": [
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
-            "sha256": "0b2bcbcd68233aea2e9905c27ac9447a0b45ceaf133887b68c7aa1adcf46fc1e"
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T4.json",
+            "sha256": "cf18fbc10caa83c0b92c807e3a56151f557df8224019638aee1e14f04b789ff4"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware.go",
-            "sha256": "cef385dbc9ad12d8a56260fd4a942df89127ba23ecda2aec064a87727926ee1c"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/authorization_test.go",
+            "sha256": "d1adf59fba703c225a4a620bdbe3b49d01fa63d1a69903a4516100df92ee8032"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/auth/middleware_test.go",
-            "sha256": "92db8dbb74de864ebcf2d54c18e4d2f117b5cfe04c40d9bb6a99fd8a856cf30c"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/name_grammar_test.go",
+            "sha256": "2caca1f9a90645b6102ceaa331ce1c98c682565705805b35c5cb07bec68d5732"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound.go",
-            "sha256": "6b8660b08dd9fff2f4db81ddf1de07b8827f0f160ac49828233030cdd2112efa"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/projection.go",
+            "sha256": "667ab79d4be204cc7c5def13300c7565c0ad14465420b7d27eae5da764567be0"
           },
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/inbound_test.go",
-            "sha256": "7dc132d0746202be1b67db699aaebca51024d8587c78cc03e9b962eff7327de6"
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/session_exposure.go",
+            "sha256": "9c7d956efc15ce4f1adb98b08c4233f06705ff97a942c6401c88339f722cd734"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/tools.go",
+            "sha256": "eded99595360ae2dc88fe44d9601813695decd1e3ae40211ae51b0e696061308"
           }
         ]
       }
     },
     {
-      "id": "ev-t5-ac",
+      "id": "T5-prompts-green",
       "kind": "test",
       "artifact": {
         "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T5.json",
-        "sha256": "3539979ae2fe767e33800dc15b6a8371da492daec69f5574ce16b80de7863040"
+        "sha256": "eb50f305115ad326483c4b786e4f8b964388a310eea0f193fe510f4b05d11eaf"
       },
-      "feature": "session-bound-oauth-admission",
-      "packetDigest": "658f556752759a53eb67fd7bf37361629218754c1aa3c16e39ba865be4ed4f7b",
-      "selectedBranchId": "approved-session-bound-oauth-admission",
+      "feature": "oauth-scopes",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+      "selectedBranchId": "oauth-scopes-r1",
       "taskIds": [
         "T5"
       ],
       "acceptanceIds": [
-        "AC-5"
+        "AC11"
       ],
       "outcome": "pass",
-      "observedAt": "2026-12-14T21:00:00Z",
+      "observedAt": "2026-12-13T18:52:11.198Z",
       "producer": "engineer",
       "details": {
-        "command": "receipt_T5: 5 lifecycle tests exit 0; vet 0; full-race flakes pre-existing disclosed",
+        "command": "go test ./internal/service/ -count=1",
         "exitCode": 0
       },
-      "contractAnchor": "e95d333529190929e06e10e1e8147a1641424155785d16c542df50f25ffbfb82",
+      "contractAnchor": "7062bdfd6afbf8f19c5db928b1e198ec2ab88141d96fa0b6121a7d7ad9808b18",
       "executionInput": {
         "argv": [
-          "receipt_T5:",
-          "5",
-          "lifecycle",
-          "tests",
-          "exit",
-          "0;",
-          "vet",
-          "0;",
-          "full-race",
-          "flakes",
-          "pre-existing",
-          "disclosed"
+          "go",
+          "test",
+          "./internal/service/",
+          "-count=1"
         ],
         "cwd": "/home/opencode/projects/default/mcp-bridge",
         "timeoutMs": 120000,
         "declaredInputs": [
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
-            "sha256": "aa7ab4a2ac619be0e8de203bbf752da614f7cfa68d25644b322694d076a79b80"
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T5.json",
+            "sha256": "eb50f305115ad326483c4b786e4f8b964388a310eea0f193fe510f4b05d11eaf"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/prompts.go",
+            "sha256": "788309c2f94206bce62b351e6cae22f12785975710d08b10ae9e66e249e6b22c"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/prompts_authorization_test.go",
+            "sha256": "815377788b1ce6fa1e9ed4ba1e4e2956dff37893fdc0823d20e89162639887d2"
           }
         ],
         "effectPaths": [
           {
-            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_test.go",
-            "sha256": "aa7ab4a2ac619be0e8de203bbf752da614f7cfa68d25644b322694d076a79b80"
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T5.json",
+            "sha256": "eb50f305115ad326483c4b786e4f8b964388a310eea0f193fe510f4b05d11eaf"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/prompts.go",
+            "sha256": "788309c2f94206bce62b351e6cae22f12785975710d08b10ae9e66e249e6b22c"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/prompts_authorization_test.go",
+            "sha256": "815377788b1ce6fa1e9ed4ba1e4e2956dff37893fdc0823d20e89162639887d2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T7-wiring-green",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T7.json",
+        "sha256": "f8c7689ded3cd730a5c9369d4bdc0f16031043eac98e6cafcc86b6abe9452386"
+      },
+      "feature": "oauth-scopes",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+      "selectedBranchId": "oauth-scopes-r1",
+      "taskIds": [
+        "T7"
+      ],
+      "acceptanceIds": [
+        "AC6",
+        "AC15"
+      ],
+      "outcome": "pass",
+      "observedAt": "2026-12-13T18:56:33.362Z",
+      "producer": "engineer",
+      "details": {
+        "command": "go test ./cmd/mcp-bridge/ ./internal/service/ -count=1",
+        "exitCode": 0
+      },
+      "contractAnchor": "7a67b9629e075a9e8dec63e8f7a388390e244685ac731bbebc739b73f354be37",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test",
+          "./cmd/mcp-bridge/",
+          "./internal/service/",
+          "-count=1"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 120000,
+        "declaredInputs": [
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T7.json",
+            "sha256": "f8c7689ded3cd730a5c9369d4bdc0f16031043eac98e6cafcc86b6abe9452386"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve.go",
+            "sha256": "878970475b98969d95072f688d90a5cfa6ce9304ee3f44a72073e555c47aba45"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_authorization_test.go",
+            "sha256": "fa327b5bcc0e290883c5d44af0f0d638cdcf36e5174759afa6a7c979cd256354"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/wiring.go",
+            "sha256": "6da24fc0366ec317779a30976da4130f7702c1c5e9d8ac6a71b873472f1de7df"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/reload.go",
+            "sha256": "af3152fbb1573797e479badd7c94c3fc784bb5da7a78586ff7d0cfaaab02366a"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/reload_test.go",
+            "sha256": "d5c993c881117d7c5d2cb8c6e9afc394542d2b0384fec4deeace1a5f9e4cee7e"
+          }
+        ],
+        "effectPaths": [
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T7.json",
+            "sha256": "f8c7689ded3cd730a5c9369d4bdc0f16031043eac98e6cafcc86b6abe9452386"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve.go",
+            "sha256": "878970475b98969d95072f688d90a5cfa6ce9304ee3f44a72073e555c47aba45"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_authorization_test.go",
+            "sha256": "fa327b5bcc0e290883c5d44af0f0d638cdcf36e5174759afa6a7c979cd256354"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/wiring.go",
+            "sha256": "6da24fc0366ec317779a30976da4130f7702c1c5e9d8ac6a71b873472f1de7df"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/reload.go",
+            "sha256": "af3152fbb1573797e479badd7c94c3fc784bb5da7a78586ff7d0cfaaab02366a"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/internal/service/reload_test.go",
+            "sha256": "d5c993c881117d7c5d2cb8c6e9afc394542d2b0384fec4deeace1a5f9e4cee7e"
+          }
+        ]
+      }
+    },
+    {
+      "id": "T8-wire-green",
+      "kind": "test",
+      "artifact": {
+        "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T8.json",
+        "sha256": "4246f82fbffa964a2e63e8fb98e833fd886bbd49b5ad9497600acfac0d2282c0"
+      },
+      "feature": "oauth-scopes",
+      "packetDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
+      "selectedBranchId": "oauth-scopes-r1",
+      "taskIds": [
+        "T8"
+      ],
+      "acceptanceIds": [
+        "AC4",
+        "AC8",
+        "AC12",
+        "AC13",
+        "AC15",
+        "AC16",
+        "AC17"
+      ],
+      "outcome": "pass",
+      "observedAt": "2026-12-13T18:59:51.356Z",
+      "producer": "engineer",
+      "details": {
+        "command": "go test ./cmd/mcp-bridge/ -run TestServeOAuthAuthorization -count=1",
+        "exitCode": 0
+      },
+      "contractAnchor": "285a5643e53139fd9b5f5f6de5fc944ccf71096716bc37d0fe83d95e3e5162ea",
+      "executionInput": {
+        "argv": [
+          "go",
+          "test",
+          "./cmd/mcp-bridge/",
+          "-run",
+          "TestServeOAuthAuthorization",
+          "-count=1"
+        ],
+        "cwd": "/home/opencode/projects/default/mcp-bridge",
+        "timeoutMs": 120000,
+        "declaredInputs": [
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T8.json",
+            "sha256": "4246f82fbffa964a2e63e8fb98e833fd886bbd49b5ad9497600acfac0d2282c0"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_authorization_test.go",
+            "sha256": "1acff644bb7e32cac07b1aaede8ef7bc5aa5a20344dacf4a7e129f08797929d4"
+          }
+        ],
+        "effectPaths": [
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T8.json",
+            "sha256": "4246f82fbffa964a2e63e8fb98e833fd886bbd49b5ad9497600acfac0d2282c0"
+          },
+          {
+            "path": "/home/opencode/projects/default/mcp-bridge/cmd/mcp-bridge/serve_oauth_authorization_test.go",
+            "sha256": "1acff644bb7e32cac07b1aaede8ef7bc5aa5a20344dacf4a7e129f08797929d4"
           }
         ]
       }
@@ -836,18 +1795,7 @@
   ],
   "blockers": [],
   "gate": {
-    "markerPath": ".superpowers/sdd/GATE_OPEN",
+    "markerPath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/oauth-scopes/gate-marker.md",
     "activationEvidenceIds": []
-  },
-  "suspension": {
-    "decisionId": "feature-suspension:oauth-scopes",
-    "suspendedFeature": "oauth-scopes",
-    "suspendedRevision": "r11",
-    "suspendedPacketDigest": "b4b50129a69e36a13bc8cd9c19fae43ce73160624e7490faedb2ad317d1c4fed",
-    "suspendedStateSha256": "96987c1a45562e0dc7dbc94da4a657a0e5a30402c2508b18d38308264e3759ea",
-    "dependentFeature": "session-bound-oauth-admission",
-    "dependentRevision": "r1",
-    "dependentSpecSha256": "5ac28d5df1300a352064f62b21f90aebbbee2b566c125bfdb4a03975815ad34d",
-    "recordedAt": "2026-12-14T18:36:32.887Z"
   }
 }

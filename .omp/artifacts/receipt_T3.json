@@ -3,37 +3,33 @@
   "status": "COMPLETED",
   "artifact_receipt": ".omp/artifacts/receipt_T3.json",
   "telemetry_ref": null,
-  "summary": "T3 VERIFY-ONLY (AC-3, spec 2.3/2.4): credential precedence + dynamic renewal confirmed at HEAD; all three targeted selectors exit 0, witnesses pass, zero code edits.",
+  "summary": "T3 (oauth-scopes r11): sessionRecord tokenExpiry+staticCredentialID set at all 3 writers (rehydration bind, bindingMatch renewal, issued create/update) via applyAuthBinding (OAuth: expiry+8h deadline+clear static; static-with-id: store id+bind-relative 8h; static-no-id/tokenless: preserve, CR24); CR20 gate both cross-kind directions + same-credential static rebind + guard-dropped presented bearer => 401 identityConflict with record unchanged (legacy pair-less static-static keeps 404); SessionAdmission static leg + tokenExpiry bound; authenticate tokenless static leg against per-request CredentialPair snapshot (InboundOptions.Credentials, loaded once in ServeHTTP, threaded authenticate->gate->writers->ctx static enrichment); sdkToClient reverse index in lockstep with sdkSessions writes/deletes incl. stale-entry deletion on rebind (setSDKSessionLocked/deleteSDKSessionLocked); InboundHandler.Resolve(ctx,sdkSessionID) branches (0) ctx-only / (1) reverse-then-identity-fallback record-first with expiry + binding-key defense, snapshot claims via principal from live record.",
   "error_code": null,
-  "baseline": {
-    "head": "6be54ae1cc5dff14a191b4b395516aef9cf42b70"
-  },
-  "steps": [
+  "evidence": [
     {
-      "command": "go test ./internal/auth/ -count=1",
-      "exit": 0,
-      "note": "ok github.com/jjohnson83853/mcp-bridge/internal/auth 3.388s"
+      "command": "go test ./internal/service/ -run 'TestPrincipalResolver|TestInboundStaticBindingAndAdmission|TestInboundReverseIndexRehydration' -count=1",
+      "phase": "RED",
+      "exit_code": 1,
+      "output": "build failed: undefined service.CredentialPair, unknown field Credentials, inbound.Resolve undefined (expected RED before implementation)"
     },
     {
-      "command": "go test ./internal/service/ -run 'Renew|Precedence|SessionAdmission|Bearer' -count=1 -v",
-      "exit": 0,
-      "note": "ok internal/service 0.194s. Matching T3 witnesses PASS: TestInboundSessionTokenRenewal/matching_identity_renews_token_binding, /conflicting_subject_rejected, /conflicting_issuer_rejected; TestInboundSessionAuthorizationCeilingAndRenewal; TestInboundHandler_SessionAdmission_DeadlineBoundary/{nonexistent,nil_claims,before_deadline,at_deadline,after_deadline}; TestInboundSessionAdmissionDiscoveryBurst; TestInboundRehydratedSessionRemainsBearerBound. (Regex also matched unrelated Precedence tests: TestEffectiveReadOnlyHintPrecedence, TestRetrieveValidationPrecedence, TestMetadataExactToolPrecedence, TestToolSurfaceSearchToolsReadOnlyPrecedence.)"
+      "command": "go test ./internal/service/ -run 'TestPrincipalResolver|TestInbound|TestSessionAdmission|TestAuthenticate' -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 0.907s"
     },
     {
-      "command": "go test ./cmd/mcp-bridge/ -run 'TestServeOAuthSessionBoundAdmissionLifecycle|TestChatGPTSessionAdmissionDiscoveryBurstWire' -count=1 -v",
-      "exit": 0,
-      "note": "--- PASS: TestServeOAuthSessionBoundAdmissionLifecycle (0.14s); --- PASS: TestChatGPTSessionAdmissionDiscoveryBurstWire (0.24s); ok cmd/mcp-bridge 0.388s"
-    },
-    {
-      "command": "go test ./internal/auth/ -count=1 -v",
-      "exit": 0,
-      "note": "Supplementary witness listing (exit 0, ok 3.400s): TestCredentialPrecedenceOverSessionAdmission/{malformed_credentials,expired_credentials,insufficient_scope,empty_explicit_authorization} PASS; TestMiddlewareWrongAudience PASS; TestMiddlewareWrongIssuer PASS; TestMiddlewareExpiredToken PASS; TestFreshOrdinaryLackingRequired403 PASS."
+      "command": "go test ./internal/service/ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 6.874s (full suite, no failures)"
     }
   ],
-  "changes": [
-    "none — VERIFY-ONLY: zero code edits; no witness test failed, so no RED/fix within the T3 write set was triggered. No commits, no state edits.",
-    "(a) Invalid/expired/malformed bearer WITH valid session ->401, insufficient scope ->403: TestCredentialPrecedenceOverSessionAdmission (middleware_test.go:95) — validSessionClaims admitted by stub, yet malformed_credentials want 401, expired_credentials want 401, empty_explicit_authorization want 401, insufficient_scope want 403 (StatusForbidden); asserts downstream not called and sessionAdmissionCalls==0 (explicit Authorization never falls back to session admission). Corroborated by TestMiddlewareSessionAdmissionRejectsInsufficientScope and TestFreshOrdinaryLackingRequired403.",
-    "(b) Matching fresh bearer renews bound fingerprint + authDeadline=now+8h without teardown: TestInboundSessionTokenRenewal/matching_identity_renews_token_binding ->202 on the same sessionID (bound.token replaced only when Subject+Issuer match, inbound.go binding gate; fingerprint basis in TestSessionBoundToTokenFingerprint); TestInboundSessionAuthorizationCeilingAndRenewal — tokenless at +8h1s after bind ->401, fresh token-two bearer ->202, tokenless again 1s before renewed deadline ->202 (applyAuthBinding sets authDeadline=now.Add(8*time.Hour), inbound.go:148/155).",
-    "(c) Identity mismatch (iss/sub/aud) ->401: TestInboundSessionTokenRenewal/conflicting_subject_rejected ->401 and /conflicting_issuer_rejected ->401 (inbound gate compares Subject+Issuer vs bound.claims); audience mismatch is rejected at the verifier before inbound: TestMiddlewareWrongAudience PASS (401) and TestAudienceMatches/unrelated_endpoint_audience_rejected + /no_match PASS."
-  ]
+  "decisions": [
+    "[AUTO-DECISION]: Pair seam named CredentialPair{Hashes, CredentialIDs map[[32]byte]string} dialed via InboundOptions.Credentials func() CredentialPair; nil falls back to Tokens/tokenHashes with no ids so existing wiring compiles unchanged. T7 dials the single-load accessor.",
+    "[AUTO-DECISION]: authenticate signature gained the pair parameter (unexported, single caller).",
+    "[AUTO-DECISION]: Existing inboundOAuthTestMiddleware token exp moved far-future: harnesses pin the 8h authDeadline, now correctly preempted by real token expiry (AC12 covered by TestPrincipalResolver).",
+    "[AUTO-DECISION]: Static-static gate conflicts only when the bound record carries a credential id; pair-less legacy records keep the pre-existing 404 fingerprint-mismatch path (pinned by TestInboundRehydratedSessionRemainsBearerBound)."
+  ],
+  "notes": "Resolver expiry: zero authDeadline (pair-less legacy) never expires in Resolve; SessionAdmission keeps prior zero-deadline-expired semantics for OAuth. Stale reverse-entry deletion implemented in setSDKSessionLocked and exercised indirectly; direct stale-rebind wire leg not constructed (no public path rebinds same client to a new sdk id in one handler lifetime)."
 }

@@ -3,28 +3,38 @@
   "status": "COMPLETED",
   "artifact_receipt": ".omp/artifacts/receipt_T5.json",
   "telemetry_ref": null,
-  "summary": "T5 (R5/AC-5): 4 lifecycle tests + new disabled-gate witness exit 0, vet exit 0. Full race gate exit 1 disclosed as known pre-existing flakes (prompt in-package, catalog alloc-guard under -race) with isolation passes; no production edits.",
+  "summary": "T5 r11: PromptSurface.Definitions() snapshot (PromptDefinitionSource assertion); SetAuthorization(policy,resolver,recorder) for T7; p.get pre-denies via sessionIDOf/Resolve/AllowsServer with {CodeInvalidRequest,insufficient_scope} + prompts_get record (no tool) pre-dispatch.",
   "error_code": null,
-  "baseline": { "head": "6be54ae1cc5dff14a191b4b395516aef9cf42b70" },
-  "steps": [
-    { "command": "go test ./cmd/mcp-bridge/ -run 'TestServeOAuthActionDiscoveryEndToEnd|TestServeOAuthSessionBoundAdmissionLifecycle|TestChatGPTOAuthAndActionDiscoveryWire|TestChatGPTSessionAdmissionDiscoveryBurstWire' -count=1 -v", "exit": 0, "note": "PASS all 4 (0.08-0.15s each); ok cmd/mcp-bridge 0.538s" },
-    { "command": "go test ./cmd/mcp-bridge/ -run 'TestServeOAuthSessionAdmissionDisabledTokenlessRejected|TestServeOAuthActionDiscoveryEndToEnd|TestServeOAuthSessionBoundAdmissionLifecycle|TestChatGPTOAuthAndActionDiscoveryWire|TestChatGPTSessionAdmissionDiscoveryBurstWire' -count=1 -v", "exit": 0, "note": "Follow-up: PASS all 5 incl new disabled-gate witness (0.09s); ok 0.683s. go vet ./cmd/mcp-bridge/ exit 0; gofmt -l clean." },
-    { "command": "go vet ./...", "exit": 0, "note": "no output" },
-    { "command": "go test -race ./... -count=1", "exit": 1, "note": "run1 FAIL verbatim: TestPromptPassThroughCT07 (prompts_acceptance_test.go:473 initialize Unauthorized); TestFirstInvalidPropertyPath/resource-safety (huge=677 small=679); TestDedicatedToolsListTimeoutReportsClassValueAndScheduledRetry (http_status present although timed out)" },
-    { "command": "go test -race ./... -count=1", "exit": 1, "note": "run2 FAIL: TestPromptPassThroughCT07 + TestFirstInvalidPropertyPath only (upstream passed)" },
-    { "command": "go test -race ./cmd/mcp-bridge/ -run 'TestPromptPassThroughCT07' -count=1", "exit": 0, "note": "isolated PASS 1.978s" },
-    { "command": "go test ./cmd/mcp-bridge/ -run 'TestPromptPassThroughCT07' -count=1 -v", "exit": 0, "note": "isolated PASS" },
-    { "command": "go test -race ./internal/upstream/ -run 'TestDedicatedToolsListTimeoutReportsClassValueAndScheduledRetry' -count=1", "exit": 0, "note": "isolated PASS (flake)" },
-    { "command": "go test -race ./internal/catalog/ -run 'TestFirstInvalidPropertyPath' -count=1", "exit": 1, "note": "huge=678 small=679 alloc-count smoke guard (schema_validation_test.go:281 exact-equality)" },
-    { "command": "go test ./internal/catalog/ -run 'TestFirstInvalidPropertyPath' -count=1", "exit": 0, "note": "PASS without -race" },
-    { "command": "go test -race ./cmd/mcp-bridge/ -run 'TestServeOAuthActionDiscoveryEndToEnd|TestServeOAuthSessionBoundAdmissionLifecycle|TestChatGPTOAuthAndActionDiscoveryWire|TestChatGPTSessionAdmissionDiscoveryBurstWire' -count=1 -v", "exit": 0, "note": "T5 four PASS under -race isolated" }
+  "evidence": [
+    {
+      "command": "go test ./internal/service/ -run 'TestPromptGetAuthorization|TestPromptDefinitions' -count=1",
+      "phase": "RED",
+      "exit_code": 1,
+      "output": "build failed: PromptSurface missing Definitions/SetAuthorization (expected RED)"
+    },
+    {
+      "command": "go test ./internal/service/ -run 'TestPromptGetAuthorization|TestPromptDefinitions|TestPrompt' -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 0.313s"
+    },
+    {
+      "command": "go test ./internal/service/ -count=1",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 4.351s (first full run flaked on TestErrorPayloadNamesTargetTool invalid exposure; passes standalone and on rerun)"
+    },
+    {
+      "command": "go build ./...",
+      "phase": "GREEN",
+      "exit_code": 0,
+      "output": ""
+    }
   ],
-  "changes": [
-    "serve_oauth_test.go only: follow-up added TestServeOAuthSessionAdmissionDisabledTokenlessRejected (L875) — MCP_SESSION_ADMISSION_ENABLED=false, Bearer initialize 200 + session, then tokenless tools/list with that Mcp-Session-Id -> 401 + Bearer realm/resource_metadata challenge. No production edits. No commits, no state edits.",
-    "Lifecycle mapping: probe401+canonical /mcp metadata+Bearer initialize -> TestServeOAuthActionDiscoveryEndToEnd (L927: unauth initialize 401, exact WWW-Authenticate resource_metadata=https://mcp.bullprog.com/mcp/.well-known/oauth-protected-resource, metadata 200 resource match, Bearer initialize 200 both audiences) and TestServeOAuthSessionBoundAdmissionLifecycle (L697: anon probe 401+canonical challenge, metadata 200, Bearer initialize 200+session).",
-    "tokenless notifications/initialized 200/202 -> Lifecycle L697 asserts 200||202; TestChatGPTOAuthAndActionDiscoveryWire (L1064) asserts exactly 202 empty body. tokenless tools/list 200 -> Lifecycle + ChatGPTWire + BurstWire (L1409 step3). tokenless tools/call 200 -> Lifecycle only (first listed tool, no Authorization).",
-    "renewal -> Lifecycle: fresh Bearer token on active session 200 then tokenless 200. bogus session 401 -> Lifecycle (unknown-session-id + Bearer realm challenge), ChatGPTWire (unknown-bogus-session, outer_oauth/session_absent diag), BurstWire step4. invalid token 401 -> Lifecycle (invalid-token on active session).",
-    "disabled gate 401: ADDED TestServeOAuthSessionAdmissionDisabledTokenlessRejected — explicit MCP_SESSION_ADMISSION_ENABLED=false; Bearer initialize 200 issued a session, tokenless tools/list carrying that Mcp-Session-Id -> 401. PASS (0.09s) in combined 5-test run exit 0.",
-    "Known pre-existing race flakes (disclosed, out of T5 scope): full -race gate exit 1 twice — TestFirstInvalidPropertyPath/resource-safety alloc-count equality fails only under -race (passes plain, huge=678 small=679 isolated -race); TestPromptPassThroughCT07 fails in full package runs (2/2) but passes isolated plain+race; upstream timeout flaked run1 only, passes isolated+run2. T5 five pass plain; T5 four pass isolated -race."
-  ]
+  "decisions": [
+    "[AUTO-DECISION]: PromptSurface gains SetAuthorization(policy auth.Policy, resolver auth.PrincipalResolver, recorder *observe.AuthorizationDenialRecorder) mirroring SetMetrics; T7 serve wiring MUST call it (zero policy => legacy allow, nil resolver => no principal). Recorder nil falls back to metrics-only recorder when metrics set.",
+    "[AUTO-DECISION]: Denial record uses observe.AuthorizationOperationPromptsGet, denialKind/denialSubject helpers (tools.go), Server=definition.ServerID, Tool empty (recorder omits tool for prompts_get); RequestID/OperationID omitted (none available at this seam).",
+    "[AUTO-DECISION]: Test file named prompts_authorization_test.go per dispatch effect paths (assignment said prompts_test.go loosely); reuses authzResolverStub/promptTestUpstream from existing tests."
+  ],
+  "unrun": []
 }
