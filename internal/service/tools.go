@@ -958,13 +958,26 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 	}
 	if pinnedNames[pub] {
 		// Pinned tools answer with the generation's effective view: the
-		// server defaults applied over the source, plus the provenance of
-		// every winning field path. An empty list means no correction.
-		effective, overrides, ok := assembly.PinMetadataView(binding.ServerID, binding.RawName)
+		// effective description and metadata (source → server defaults →
+		// exact-tool exception) plus the provenance of every winning field
+		// path. A pinned tool without a view has no applicable metadata
+		// layer for its server, so it falls back to the source-effective
+		// values with an explicit empty provenance list. An empty list
+		// means no correction.
+		effective, description, overrides, ok := assembly.PinMetadataView(binding.ServerID, binding.RawName)
 		if ok {
+			payload["description"] = description
+			if overrides == nil {
+				overrides = []MetadataOverrideField{}
+			}
 			payload["metadata_override_fields"] = overrides
 			if effectiveView := upstreamMetadataValue(effective); effectiveView != nil {
 				payload["metadata"] = effectiveView
+			}
+		} else {
+			payload["metadata_override_fields"] = []MetadataOverrideField{}
+			if sourceView := upstreamMetadataValue(binding.Def.Metadata); sourceView != nil {
+				payload["metadata"] = sourceView
 			}
 		}
 	} else if assembly.toolMetadata != nil {

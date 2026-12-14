@@ -43,6 +43,7 @@ func metadataDefaultsUpstreamServer(t *testing.T) *httptest.Server {
 const metadataDefaultsDefaults = `    tool_metadata:
       defaults:
         title: Corrected read
+        description: Corrected read description
         annotations:
           readOnlyHint: true
           destructiveHint: false
@@ -163,6 +164,9 @@ func TestServeHybridMetadataServerDefaults(t *testing.T) {
 	if pinned.Title != "Corrected read" {
 		t.Fatalf("tools/list title for alpha__read = %q; want the configured default %q (RED)", pinned.Title, "Corrected read")
 	}
+	if pinned.Description != "Corrected read description" {
+		t.Fatalf("tools/list description for alpha__read = %q; want the configured default %q (RED)", pinned.Description, "Corrected read description")
+	}
 	if len(pinned.Annotations) == 0 {
 		t.Fatal("tools/list omitted the default annotations for alpha__read")
 	}
@@ -234,6 +238,7 @@ func TestServeHybridMetadataServerDefaults(t *testing.T) {
 		t.Fatalf("decode describe response: %v (%s)", err, body)
 	}
 	var describePayload struct {
+		Description        string                     `json:"description"`
 		UpstreamMetadata   map[string]json.RawMessage `json:"upstream_metadata"`
 		Metadata           map[string]json.RawMessage `json:"metadata"`
 		MetadataOverridden []struct {
@@ -266,7 +271,10 @@ func TestServeHybridMetadataServerDefaults(t *testing.T) {
 		}
 		winningPaths[field.Path] = field.Layer
 	}
-	for _, want := range []string{"title", "annotations.readOnlyHint", "annotations.destructiveHint"} {
+	if describePayload.Description != "Corrected read description" {
+		t.Errorf("describe description = %q; want the configured default %q (RED: still the source description)", describePayload.Description, "Corrected read description")
+	}
+	for _, want := range []string{"title", "description", "annotations.readOnlyHint", "annotations.destructiveHint"} {
 		if _, ok := winningPaths[want]; !ok {
 			t.Fatalf("metadata_override_fields omitted %q: %s", want, described.Result.StructuredContent)
 		}
@@ -306,9 +314,57 @@ func TestServeHybridMetadataServerDefaults(t *testing.T) {
 		}
 		for index := range reloaded.Result.Tools {
 			if reloaded.Result.Tools[index].Name == "alpha__read" {
-				return reloaded.Result.Tools[index].Title == "" && len(reloaded.Result.Tools[index].Annotations) == 0
+				return reloaded.Result.Tools[index].Title == "" && len(reloaded.Result.Tools[index].Annotations) == 0 &&
+					reloaded.Result.Tools[index].Description == "Read a file from disk"
 			}
 		}
 		return false
 	})
+
+	// The same session's describe reverts with the list: source description
+	// and an explicit empty provenance list, with no stale corrected text.
+	response, body = mcpSend(t, ctx, client, httpURL, session, `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"search_tools","arguments":{"query":"read"}}}`)
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("post-reload search_tools status = %d; want 200 (body=%s)", response.StatusCode, body)
+	}
+	var reloadedSearch struct {
+		Result *struct {
+			StructuredContent json.RawMessage `json:"structuredContent"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(ssePayload(body), &reloadedSearch); err != nil {
+		t.Fatalf("decode post-reload search payload: %v (%s)", err, body)
+	}
+	var reloadedSearchPayload struct {
+		CatalogRevision string `json:"catalog_revision"`
+	}
+	if err := json.Unmarshal(reloadedSearch.Result.StructuredContent, &reloadedSearchPayload); err != nil {
+		t.Fatalf("decode post-reload search revision: %v (%s)", err, reloadedSearch.Result.StructuredContent)
+	}
+	describe = `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"describe_tool","arguments":{"tool_name":"alpha__read","catalog_revision":"` + reloadedSearchPayload.CatalogRevision + `"}}}`
+	response, body = mcpSend(t, ctx, client, httpURL, session, describe)
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("post-reload describe_tool status = %d; want 200 (body=%s)", response.StatusCode, body)
+	}
+	var reloadedDescribe struct {
+		Result *struct {
+			StructuredContent json.RawMessage `json:"structuredContent"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(ssePayload(body), &reloadedDescribe); err != nil {
+		t.Fatalf("decode post-reload describe response: %v (%s)", err, body)
+	}
+	var reloadedPayload struct {
+		Description            string          `json:"description"`
+		MetadataOverrideFields json.RawMessage `json:"metadata_override_fields"`
+	}
+	if err := json.Unmarshal(reloadedDescribe.Result.StructuredContent, &reloadedPayload); err != nil {
+		t.Fatalf("decode post-reload describe payload: %v (%s)", err, reloadedDescribe.Result.StructuredContent)
+	}
+	if reloadedPayload.Description != "Read a file from disk" {
+		t.Errorf("post-reload describe description = %q; want the source description (RED: stale corrected description)", reloadedPayload.Description)
+	}
+	if string(reloadedPayload.MetadataOverrideFields) != "[]" || !strings.Contains(string(reloadedDescribe.Result.StructuredContent), `"metadata_override_fields":[]`) {
+		t.Errorf("post-reload describe metadata_override_fields = %s; want exactly [] (%s)", reloadedPayload.MetadataOverrideFields, reloadedDescribe.Result.StructuredContent)
+	}
 }

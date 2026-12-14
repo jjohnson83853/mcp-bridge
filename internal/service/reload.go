@@ -104,27 +104,32 @@ type Assembly struct {
 	dormantGrants     map[string]bool
 }
 
-// pinMetadataEntry is one pinned tool's effective metadata view and the
-// provenance of every winning override field.
+// pinMetadataEntry is one pinned tool's effective metadata view, its
+// effective description, and the provenance of every winning override field.
 type pinMetadataEntry struct {
 	Effective      core.ToolMetadata
+	Description    string
 	OverrideFields []MetadataOverrideField
 }
 
-// PinMetadataView returns one pinned tool's effective metadata and the sorted
-// winning override paths, or false when the generation derived no effective
-// view for that pin (no configured defaults, or a startup generation whose
-// pins are still deferred). The returned metadata is the generation's own
-// immutable view and must never be mutated by callers.
-func (a *Assembly) PinMetadataView(serverID, rawName string) (core.ToolMetadata, []MetadataOverrideField, bool) {
+// PinMetadataView returns one pinned tool's effective metadata, effective
+// description, and the sorted winning override paths, or false when the
+// generation derived no effective view for that pin. In a live generation
+// absence means no metadata layer applies to that pin's server; startup
+// generations have no resolved pins, so they never present a pinned tool
+// here. The boolean is the authority: a present entry with an empty
+// description means the effective description is empty. The returned
+// metadata is the generation's own immutable view and must never be mutated
+// by callers.
+func (a *Assembly) PinMetadataView(serverID, rawName string) (core.ToolMetadata, string, []MetadataOverrideField, bool) {
 	if a == nil || len(a.pinMetadata) == 0 {
-		return core.ToolMetadata{}, nil, false
+		return core.ToolMetadata{}, "", nil, false
 	}
 	entry, ok := a.pinMetadata[serverID+"\x00"+rawName]
 	if !ok {
-		return core.ToolMetadata{}, nil, false
+		return core.ToolMetadata{}, "", nil, false
 	}
-	return entry.Effective, entry.OverrideFields, true
+	return entry.Effective, entry.Description, entry.OverrideFields, true
 }
 
 // Generation is the monotonic publication counter of this assembly.

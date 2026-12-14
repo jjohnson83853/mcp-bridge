@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,6 +50,7 @@ func metadataUpstreamServer(t *testing.T) *httptest.Server {
 // asserts on.
 type listedTool struct {
 	Name        string          `json:"name"`
+	Description string          `json:"description"`
 	Title       string          `json:"title"`
 	Annotations json.RawMessage `json:"annotations"`
 	Icons       json.RawMessage `json:"icons"`
@@ -100,6 +102,9 @@ func TestServeHybridMetadataSourceRoundTrip(t *testing.T) {
 	}
 	if preloaded.Title != "Read a file" {
 		t.Fatalf("tools/list title for alpha__read = %q; want %q", preloaded.Title, "Read a file")
+	}
+	if preloaded.Description != "Read a file from disk" {
+		t.Fatalf("tools/list description for alpha__read = %q; want %q", preloaded.Description, "Read a file from disk")
 	}
 	if len(preloaded.Annotations) == 0 {
 		t.Fatal("tools/list omitted annotations for alpha__read")
@@ -174,6 +179,13 @@ func TestServeHybridMetadataSourceRoundTrip(t *testing.T) {
 		t.Fatalf("decode describe response: %v (%s)", err, body)
 	}
 	var describePayload struct {
+		Description string `json:"description"`
+		Metadata    *struct {
+			Title       string          `json:"title"`
+			Annotations json.RawMessage `json:"annotations"`
+			Icons       json.RawMessage `json:"icons"`
+			Meta        json.RawMessage `json:"_meta"`
+		} `json:"metadata"`
 		UpstreamMetadata *struct {
 			Title       string          `json:"title"`
 			Annotations json.RawMessage `json:"annotations"`
@@ -192,6 +204,34 @@ func TestServeHybridMetadataSourceRoundTrip(t *testing.T) {
 	}
 	if len(describePayload.UpstreamMetadata.Annotations) == 0 || len(describePayload.UpstreamMetadata.Icons) == 0 || len(describePayload.UpstreamMetadata.Meta) == 0 {
 		t.Fatalf("describe upstream_metadata lost members: %+v", describePayload.UpstreamMetadata)
+	}
+	// An uncorrected pin presents the effective (source) metadata in
+	// `metadata` with an explicit empty provenance list, and its describe
+	// description agrees with the direct descriptor.
+	if describePayload.Description != preloaded.Description {
+		t.Errorf("describe description = %q; want the tools/list description %q", describePayload.Description, preloaded.Description)
+	}
+	if !strings.Contains(string(described.Result.StructuredContent), `"metadata_override_fields":[]`) {
+		t.Errorf("describe omitted the explicit empty metadata_override_fields for the uncorrected pin: %s", described.Result.StructuredContent)
+	}
+	if describePayload.Metadata == nil {
+		t.Errorf("describe omitted metadata for the uncorrected pin: %s", described.Result.StructuredContent)
+	} else {
+		if describePayload.Metadata.Title != describePayload.UpstreamMetadata.Title {
+			t.Errorf("describe metadata title = %q; want the upstream title %q", describePayload.Metadata.Title, describePayload.UpstreamMetadata.Title)
+		}
+		var effectiveAnnotations struct {
+			Destructive *bool `json:"destructiveHint"`
+		}
+		if err := json.Unmarshal(describePayload.Metadata.Annotations, &effectiveAnnotations); err != nil {
+			t.Fatalf("decode describe metadata annotations: %v (%s)", err, describePayload.Metadata.Annotations)
+		}
+		if effectiveAnnotations.Destructive == nil || *effectiveAnnotations.Destructive {
+			t.Errorf("describe metadata lost the explicit destructiveHint false: %s", describePayload.Metadata.Annotations)
+		}
+		if string(describePayload.Metadata.Annotations) != string(describePayload.UpstreamMetadata.Annotations) {
+			t.Errorf("describe metadata annotations = %s; want the upstream annotations %s", describePayload.Metadata.Annotations, describePayload.UpstreamMetadata.Annotations)
+		}
 	}
 }
 

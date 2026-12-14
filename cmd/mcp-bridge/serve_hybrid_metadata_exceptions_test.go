@@ -47,6 +47,7 @@ func metadataExceptionsUpstreamServer(t *testing.T) *httptest.Server {
 // tool claims read-only, non-destructive, idempotent.
 const metadataExceptionsDefaults = `    tool_metadata:
       defaults:
+        description: Corrected alpha description
         annotations:
           readOnlyHint: true
           destructiveHint: false
@@ -56,6 +57,7 @@ const metadataExceptionsDefaults = `    tool_metadata:
 // metadataExceptionsTool is the exact raw-tool-name exception for write.
 const metadataExceptionsTool = `      tools:
         write:
+          description: Corrected write description
           annotations:
             readOnlyHint: false
             destructiveHint: true
@@ -263,6 +265,12 @@ func TestServeHybridMetadataExactToolExceptions(t *testing.T) {
 	if writeHints.ReadOnly == nil || *writeHints.ReadOnly || writeHints.Destructive == nil || !*writeHints.Destructive || writeHints.Idempotent == nil || *writeHints.Idempotent {
 		t.Fatalf("alpha__write did not carry the exact-tool exception: %s (RED)", write.Annotations)
 	}
+	if read.Description != "Corrected alpha description" {
+		t.Fatalf("tools/list alpha__read description = %q; want the configured default (RED)", read.Description)
+	}
+	if write.Description != "Corrected write description" {
+		t.Fatalf("tools/list alpha__write description = %q; want the exact-tool description (RED)", write.Description)
+	}
 	for _, builtin := range []struct {
 		name string
 		tool *listedTool
@@ -299,10 +307,41 @@ func TestServeHybridMetadataExactToolExceptions(t *testing.T) {
 		"annotations.readOnlyHint":    "tool",
 		"annotations.destructiveHint": "tool",
 		"annotations.idempotentHint":  "tool",
+		"description":                 "tool",
 	} {
 		if layers[path] != layer {
 			t.Fatalf("describe provenance %q layer = %q; want %q (%s) (RED)", path, layers[path], layer, payload["metadata_override_fields"])
 		}
+	}
+	var writeDescription string
+	if err := json.Unmarshal(payload["description"], &writeDescription); err != nil {
+		t.Fatalf("decode alpha__write describe description: %v (%s)", err, payload["description"])
+	}
+	if writeDescription != "Corrected write description" {
+		t.Errorf("describe alpha__write description = %q; want the exact-tool description (RED: still the source description)", writeDescription)
+	}
+
+	readPayload := describeMetadataExceptionsTool(t, ctx, client, httpURL, session, "alpha__read")
+	var readOverrideFields []struct {
+		Path  string `json:"path"`
+		Layer string `json:"layer"`
+	}
+	if err := json.Unmarshal(readPayload["metadata_override_fields"], &readOverrideFields); err != nil {
+		t.Fatalf("decode alpha__read metadata_override_fields: %v (%s)", err, readPayload["metadata_override_fields"])
+	}
+	readLayers := map[string]string{}
+	for _, field := range readOverrideFields {
+		readLayers[field.Path] = field.Layer
+	}
+	if readLayers["description"] != "server_default" {
+		t.Fatalf("describe alpha__read description provenance = %q; want server_default (%s) (RED)", readLayers["description"], readPayload["metadata_override_fields"])
+	}
+	var readDescription string
+	if err := json.Unmarshal(readPayload["description"], &readDescription); err != nil {
+		t.Fatalf("decode alpha__read describe description: %v (%s)", err, readPayload["description"])
+	}
+	if readDescription != "Corrected alpha description" {
+		t.Errorf("describe alpha__read description = %q; want the configured default (RED: still the source description)", readDescription)
 	}
 
 	// Remove only the tools mapping on reload: the same session reverts write
@@ -331,9 +370,37 @@ func TestServeHybridMetadataExactToolExceptions(t *testing.T) {
 		if writeHints.ReadOnly == nil || !*writeHints.ReadOnly || writeHints.Destructive == nil || *writeHints.Destructive {
 			return false
 		}
+		if write.Description != "Corrected alpha description" {
+			return false
+		}
 		if err := json.Unmarshal(read.Annotations, &readHints); err != nil {
 			t.Fatalf("decode alpha__read annotations after reload: %v (%s)", err, read.Annotations)
 		}
 		return readHints.ReadOnly != nil && *readHints.ReadOnly
 	})
+
+	// With only the tools mapping removed, write's describe reverts to the
+	// defaults description with server_default provenance in the same session.
+	revertedPayload := describeMetadataExceptionsTool(t, ctx, client, httpURL, session, "alpha__write")
+	var revertedDescription string
+	if err := json.Unmarshal(revertedPayload["description"], &revertedDescription); err != nil {
+		t.Fatalf("decode alpha__write describe description after reload: %v (%s)", err, revertedPayload["description"])
+	}
+	if revertedDescription != "Corrected alpha description" {
+		t.Errorf("describe alpha__write description after reload = %q; want the defaults description (RED)", revertedDescription)
+	}
+	var revertedFields []struct {
+		Path  string `json:"path"`
+		Layer string `json:"layer"`
+	}
+	if err := json.Unmarshal(revertedPayload["metadata_override_fields"], &revertedFields); err != nil {
+		t.Fatalf("decode alpha__write metadata_override_fields after reload: %v (%s)", err, revertedPayload["metadata_override_fields"])
+	}
+	revertedLayers := map[string]string{}
+	for _, field := range revertedFields {
+		revertedLayers[field.Path] = field.Layer
+	}
+	if revertedLayers["description"] != "server_default" {
+		t.Fatalf("describe alpha__write description provenance after reload = %q; want server_default (%s) (RED)", revertedLayers["description"], revertedPayload["metadata_override_fields"])
+	}
 }

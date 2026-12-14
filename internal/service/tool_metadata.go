@@ -176,7 +176,7 @@ func effectiveReadOnlyHint(assembly *Assembly, binding *core.Binding) *bool {
 		}
 	}
 	if pinned {
-		if effective, _, ok := assembly.PinMetadataView(binding.ServerID, binding.RawName); ok {
+		if effective, _, _, ok := assembly.PinMetadataView(binding.ServerID, binding.RawName); ok {
 			metadata = effective
 		}
 	} else if assembly.toolMetadata != nil {
@@ -411,6 +411,7 @@ func applyServerMetadataDefaults(
 		updated[index].Binding = &binding
 		views[serverID+"\x00"+rawName] = pinMetadataEntry{
 			Effective:      view.Definition.Metadata,
+			Description:    view.Definition.Description,
 			OverrideFields: view.OverrideFields,
 		}
 	}

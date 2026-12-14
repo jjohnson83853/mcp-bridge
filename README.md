@@ -555,7 +555,12 @@ same publication path as any definition change: `tools/list` serves the
 effective descriptor for pinned tools, and `describe_tool` reports the
 source view as `upstream_metadata`, the effective view as `metadata`, and the
 winning field paths with `layer: "server_default"` in
-`metadata_override_fields` (an empty list means no correction). Only source
+`metadata_override_fields` (an empty list means no correction). For a pinned
+tool in a resolved-pin generation, `describe_tool`'s description is that
+effective description and an uncorrected pin reports an empty provenance list
+(`metadata_override_fields: []`) in `describe_tool`; the startup window before
+the first refresh, while `pins=nil`/pin resolution is deferred, is excluded
+from that guarantee and keeps existing delayed-startup exposure. Only source
 metadata is persisted; corrections never become upstream truth, and removing
 a defaults member (or the whole `tool_metadata` block) on reload reverts the
 same session to the current source values.

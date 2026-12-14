@@ -3,6 +3,72 @@
   "status": "COMPLETED",
   "artifact_receipt": ".omp/artifacts/receipt_T1.json",
   "telemetry_ref": null,
-  "summary": "GH185 bounded repair (failure-path-structured-content r42, reopened T1): RED TestLive185ContentCarrierProjection/TestLive185SelectDisclosureOmitsFields/TestToolSurfaceCallToolUpstreamErrorAttribution failed on live carrier shapes; fix tools.go projectionPayloadFromValue unwraps {content:[{type:text,text:<array>}]} carriers + result/string carriers, projectedPayloadJSON rewraps same shape, projectionDisclosure omits fields on upstream_select_present; error_attribution.go multiplexerFailureFields merges code/message/result/retryable/execution_state into provenance envelope gated on advertised output schema. GREEN coordinator-verified: go test ./internal/service/ -count=1 exit 0 (4.495s). Files: tools.go, error_attribution.go, progressive_direct_execution_test.go, tools_test.go (+352/-22). Live TC re-run pending deploy.",
-  "error_code": null
+  "summary": "tool-metadata T1: pinned describe publishes effective description+metadata with explicit empty provenance (AD1-AD4); focused GREEN exit 0. Full internal/service exit 1 on 3 out-of-envelope golden/branch tests (known_failures) needing an envelope amendment.",
+  "error_code": null,
+  "baseline": {
+    "head": "370655e861e011af328dd4b91d70df292096899c",
+    "test_exit": 0,
+    "cover_exit": 0,
+    "statement_total": "91.1%",
+    "method": "six-package coverpkg atomic temp profile on unmodified HEAD, then go tool cover -func total"
+  },
+  "steps": {
+    "step1_first_full": "go test ./internal/service/ ./cmd/mcp-bridge/ -count=1 exit 1 (TestLegacyParamHeaderCallFailsWithNamedCode)",
+    "step1_single_rerun": "go test ./cmd/mcp-bridge/ -run TestLegacyParamHeaderCallFailsWithNamedCode -count=1 -v exit 0",
+    "step1_full_rerun": "go test ./internal/service/ ./cmd/mcp-bridge/ -count=1 exit 0",
+    "step1_focused": "go test ./internal/service/ -run 'TestMetadata|TestProgressiveMetadataParity|TestToolSurfaceDescribe' -count=1 -v exit 0"
+  },
+  "red": {
+    "service_command": "go test ./internal/service/ -run 'TestMetadata|TestProgressiveMetadataParity|TestToolSurfaceDescribe' -count=1 -v",
+    "service_exit": 1,
+    "service_signatures": [
+      "tools_test.go:861 uncorrected write metadata_override_fields = null; want []",
+      "tools_test.go:876 empty-description describe description = read one row; want empty"
+    ],
+    "cmd_command": "go test ./cmd/mcp-bridge/ -run 'TestServeHybridMetadataSourceRoundTrip|TestServeHybridMetadataServerDefaults|TestServeHybridMetadataExactToolExceptions|TestServeHybridMetadataBuiltinAnnotations' -count=1 -v",
+    "cmd_exit": 1,
+    "cmd_signatures": [
+      "source: describe omitted metadata and metadata_override_fields for uncorrected pin",
+      "defaults: describe description = Read a file from disk; want Corrected read description",
+      "defaults-removal: post-reload metadata_override_fields omitted; want exactly []",
+      "exceptions: describe alpha__write/alpha__read descriptions still Metadata fixture write/read"
+    ],
+    "supporting_rows_passed_pre_fix": ["TestMetadataPinViewDescription", "TestMetadataPinViewAbsentForOtherServer", "TestMetadataAcceptedTargetTable"]
+  },
+  "green": {
+    "cmd_focused_exit": 0,
+    "service_focused_exit": 0,
+    "build_exit": 0,
+    "build_command": "go build ./internal/service/... ./internal/storage/... ./internal/config/... ./internal/core/... ./internal/upstream/... ./cmd/mcp-bridge/...",
+    "vet_exit": 0,
+    "vet_command": "go vet ./internal/service/... ./internal/storage/... ./internal/config/... ./internal/core/... ./internal/upstream/... ./cmd/mcp-bridge/...",
+    "gofmt_exit": 0,
+    "cmd_full_exit": 0,
+    "other_packages_exit": 0,
+    "other_packages_command": "go test ./internal/storage/... ./internal/config/... ./internal/core/... ./internal/upstream/... -count=1"
+  },
+  "known_failures": {
+    "command": "go test ./internal/service/ ./cmd/mcp-bridge/ -count=1",
+    "exit": 1,
+    "service_exit": 1,
+    "tests": [
+      "TestPagingAllSurfaces/describe_tool (discovery_paging_test.go golden bytes 24658 vs preview total 24720)",
+      "TestPerSurfaceHandleRetrievalRoundTrip/describe_tool (result_paging_integration_test.go golden mismatch)",
+      "TestReadOnlyHintCrossSurfaceEquality (read_only_discovery_test.go pinned branch now metadata, want upstream)"
+    ],
+    "cause": "Intentional AD2 payload change (metadata + explicit empty provenance adds bytes; branch classification flips). Fixing requires edits outside the T1 exact write set; needs coordinator envelope amendment before project-wide gate.",
+    "rerun_exit": 1,
+    "rerun_command": "go test ./internal/service/ -run 'TestPagingAllSurfaces|TestPerSurfaceHandleRetrievalRoundTrip|TestReadOnlyHintCrossSurfaceEquality' -count=1 -v"
+  },
+  "files": [
+    "internal/service/tools.go",
+    "internal/service/reload.go",
+    "internal/service/tool_metadata.go",
+    "internal/service/tool_metadata_test.go",
+    "internal/service/tools_test.go",
+    "cmd/mcp-bridge/serve_hybrid_metadata_source_test.go",
+    "cmd/mcp-bridge/serve_hybrid_metadata_defaults_test.go",
+    "cmd/mcp-bridge/serve_hybrid_metadata_exceptions_test.go",
+    ".omp/artifacts/receipt_T1.json"
+  ]
 }

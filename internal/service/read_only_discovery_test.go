@@ -60,12 +60,13 @@ pins:
 `
 
 type ro6Expectation struct {
-	server   string
-	rawName  string
-	token    string // unique search term carried only by this tool's description
-	want     any    // hand-written effective tri-state: true, false, or nil
-	branch   string // hand-written describe branch: metadata, metadata-nokey, upstream, neither
-	describe string
+	server        string
+	rawName       string
+	token         string // unique search term carried only by this tool's description
+	want          any    // hand-written effective tri-state: true, false, or nil
+	branch        string // hand-written describe branch: metadata, metadata-nokey, upstream, neither
+	branchStartup string // describe branch in the startup (pins=nil) generation, when it differs from branch
+	describe      string
 }
 
 // ro6FixtureDefs builds a fresh copy of the fixture catalog on every call so
@@ -104,7 +105,11 @@ func ro6FixtureDefs() map[string][]core.ToolDefinition {
 			// Unpinned with no metadata at all: neither block is emitted.
 			{RawName: "neither", Description: "zzro6neither tool", InputSchema: json.RawMessage(toolReadSchema)},
 			// Pinned on a patch-free server: no pin view exists, so the
-			// source definition supplies the tri-state on all surfaces.
+			// pinned fallback presents the source metadata as the effective
+			// metadata block (with empty provenance) on describe in
+			// resolved-pin generations, and the source definition supplies
+			// the tri-state on all surfaces. The startup generation
+			// (pins=nil) instead takes the unpinned upstream branch.
 			{RawName: "pinstrue", Description: "zzro6pinstrue tool", InputSchema: json.RawMessage(toolReadSchema),
 				Metadata: ann(`{"readOnlyHint":true}`)},
 			{RawName: "pinsfalse", Description: "zzro6pinsfalse tool", InputSchema: json.RawMessage(toolReadSchema),
@@ -122,8 +127,8 @@ func ro6Expectations() []ro6Expectation {
 		{server: "zeta", rawName: "upstrue", token: "zzro6upstrue", want: true, branch: "upstream"},
 		{server: "zeta", rawName: "upsfalse", token: "zzro6upsfalse", want: false, branch: "upstream"},
 		{server: "zeta", rawName: "neither", token: "zzro6neither", want: nil, branch: "neither"},
-		{server: "zeta", rawName: "pinstrue", token: "zzro6pinstrue", want: true, branch: "upstream"},
-		{server: "zeta", rawName: "pinsfalse", token: "zzro6pinsfalse", want: false, branch: "upstream"},
+		{server: "zeta", rawName: "pinstrue", token: "zzro6pinstrue", want: true, branch: "metadata", branchStartup: "upstream"},
+		{server: "zeta", rawName: "pinsfalse", token: "zzro6pinsfalse", want: false, branch: "metadata", branchStartup: "upstream"},
 	}
 }
 
@@ -241,8 +246,15 @@ func ro6AssertCrossSurface(t *testing.T, h *toolHarness, phase string) {
 		if describeValue != want.want {
 			t.Errorf("%s: describe %q tri-state = %v; want hand-written %v", phase, public, describeValue, want.want)
 		}
-		if branch != want.branch {
-			t.Errorf("%s: describe %q branch = %q; want hand-written %q", phase, public, branch, want.branch)
+		wantBranch := want.branch
+		if phase == "storage reload" && want.branchStartup != "" {
+			// Startup generation (pins=nil, AdmitStartup before the first
+			// live refresh): describe takes the unpinned branch, excluded
+			// from the resolved-pin effective-metadata guarantee.
+			wantBranch = want.branchStartup
+		}
+		if branch != wantBranch {
+			t.Errorf("%s: describe %q branch = %q; want hand-written %q", phase, public, branch, wantBranch)
 		}
 		if searchValue != listingValue || listingValue != describeValue {
 			t.Errorf("%s: %q surfaces disagree: search=%v listing=%v describe=%v",

@@ -127,7 +127,7 @@ func newPagingTestObservation(t *testing.T, surfaceName string, logger *observe.
 
 		arguments := `{"tool_name":"alpha__old"}`
 		response := harness.send(t, http.MethodPost, sessionID, pagingToolCallBody(catalog.ToolDescribeTool, arguments), nil)
-		payload := fmt.Sprintf(`{"availability":"available","catalog_revision":%q,"description":%q,"input_schema":{"type":"object"},"pinned":true,"server":"alpha","tool_name":"alpha__old","upstream_name":"old","validation_status":"supported"}`, assembly.CatalogRevision(), description)
+		payload := fmt.Sprintf(`{"availability":"available","catalog_revision":%q,"description":%q,"input_schema":{"type":"object"},"metadata_override_fields":[],"pinned":true,"server":"alpha","tool_name":"alpha__old","upstream_name":"old","validation_status":"supported"}`, assembly.CatalogRevision(), description)
 		return harness, sessionID, decodePagingToolResult(t, response), pagingTextResultGolden(payload)
 	default:
 		t.Fatalf("unknown paging surface %q", surfaceName)

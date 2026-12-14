@@ -836,6 +836,45 @@ func TestToolSurfaceDescribeToolServesExactStoredSchema(t *testing.T) {
 	if code := structured(t, mismatch)["code"]; code != "catalog_changed" {
 		t.Fatalf("stale describe code = %v; want catalog_changed", code)
 	}
+
+	// An uncorrected pin with zero source metadata and no patches still
+	// reports an explicit empty provenance list, with source description
+	// and no invented metadata members.
+	writePinConfig := strings.Replace(toolSurfaceConfig, "tool: read", "tool: write", 1)
+	writeHarness := newToolHarnessWithDefinitions(t, parseReloadConfig(t, writePinConfig), service.ToolSurfaceConfig{
+		Model: search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+	}, definitions)
+	writePayload := structured(t, writeHarness.call(t, catalog.ToolDescribeTool, map[string]any{
+		"tool_name":        writeHarness.writeName,
+		"catalog_revision": writeHarness.assembly.CatalogRevision(),
+	}))
+	if writePayload["description"] != "write one row" {
+		t.Errorf("uncorrected write description = %v; want the source description", writePayload["description"])
+	}
+	if _, present := writePayload["metadata"]; present {
+		t.Errorf("uncorrected zero-metadata write invented a metadata member: %v", writePayload)
+	}
+	if _, present := writePayload["upstream_metadata"]; present {
+		t.Errorf("zero-metadata write invented an upstream_metadata member: %v", writePayload)
+	}
+	if got := canonical(t, writePayload["metadata_override_fields"]); got != "[]" {
+		t.Errorf("uncorrected write metadata_override_fields = %s; want [] (present, never null)", got)
+	}
+
+	// An exact-tool empty-string description patch is authoritative: the
+	// present pin entry wins over the source description.
+	emptyDescriptionConfig := strings.Replace(toolSurfaceConfig, "    endpoint: https://alpha.invalid/mcp\n",
+		"    endpoint: https://alpha.invalid/mcp\n    tool_metadata:\n      tools:\n        read:\n          description: \"\"\n", 1)
+	emptyHarness := newToolHarnessWithDefinitions(t, parseReloadConfig(t, emptyDescriptionConfig), service.ToolSurfaceConfig{
+		Model: search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+	}, definitions)
+	emptyPayload := structured(t, emptyHarness.call(t, catalog.ToolDescribeTool, map[string]any{
+		"tool_name":        emptyHarness.readName,
+		"catalog_revision": emptyHarness.assembly.CatalogRevision(),
+	}))
+	if emptyPayload["description"] != "" {
+		t.Errorf("empty-description describe description = %v; want \"\" from the exact-tool patch", emptyPayload["description"])
+	}
 }
 
 // search_tools answers from the durable snapshot: keyword ranking and an

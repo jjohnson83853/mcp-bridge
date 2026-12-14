@@ -593,3 +593,148 @@ pins: []
 		t.Fatal("progressive metadata derivation mutated source data or schemas")
 	}
 }
+
+// TestMetadataPinViewDescription verifies the generation pin view carries the
+// effective description beside the effective metadata: the exact-tool layer
+// wins over server defaults, a tool-only patch applies directly, and a
+// present entry with an empty description is authoritative (ok=true).
+func TestMetadataPinViewDescription(t *testing.T) {
+	read := core.ToolDefinition{RawName: "read", Description: "Read a file", InputSchema: json.RawMessage(`{"type":"object"}`)}
+	write := core.ToolDefinition{RawName: "write", Description: "Write a file", InputSchema: json.RawMessage(`{"type":"object"}`)}
+	definitions := map[string][]core.ToolDefinition{"alpha": {read, write}}
+	view := func(t *testing.T, candidate *config.Config, serverID, rawName string) (string, map[string]string, bool) {
+		t.Helper()
+		_, views, err := applyServerMetadataDefaults(candidate, exceptionPins(read, write), definitions, buildReload)
+		if err != nil {
+			t.Fatalf("applyServerMetadataDefaults: %v", err)
+		}
+		assembly := &Assembly{pinMetadata: views}
+		_, description, overrides, ok := assembly.PinMetadataView(serverID, rawName)
+		layers := map[string]string{}
+		for _, field := range overrides {
+			layers[field.Path] = field.Layer
+		}
+		return description, layers, ok
+	}
+
+	combined := exceptionsConfigYAML(t, `    tool_metadata:
+      defaults:
+        description: Default description
+      tools:
+        write:
+          description: Exact write description
+`)
+	if description, layers, ok := view(t, combined, "alpha", "write"); !ok || description != "Exact write description" || layers["description"] != "tool" {
+		t.Fatalf("combined write view = (%q, %v, %v); want exact-tool description with tool provenance", description, layers, ok)
+	}
+	if description, layers, ok := view(t, combined, "alpha", "read"); !ok || description != "Default description" || layers["description"] != "server_default" {
+		t.Fatalf("combined read view = (%q, %v, %v); want default description with server_default provenance", description, layers, ok)
+	}
+
+	toolOnly := exceptionsConfigYAML(t, `    tool_metadata:
+      tools:
+        write:
+          description: Tool only description
+        read:
+          description: ""
+`)
+	if description, layers, ok := view(t, toolOnly, "alpha", "write"); !ok || description != "Tool only description" || layers["description"] != "tool" {
+		t.Fatalf("tool-only write view = (%q, %v, %v); want the tool-only description", description, layers, ok)
+	}
+	// Authority is the boolean, never the string: a present entry whose
+	// effective description is empty must win over the source description.
+	if description, layers, ok := view(t, toolOnly, "alpha", "read"); !ok || description != "" || layers["description"] != "tool" {
+		t.Fatalf("empty-description read view = (%q, %v, %v); want present entry with empty description and tool provenance", description, layers, ok)
+	}
+
+	descriptionOnly := exceptionsConfigYAML(t, `    tool_metadata:
+      defaults:
+        description: Only a description
+`)
+	_, views, err := applyServerMetadataDefaults(descriptionOnly, exceptionPins(read, write), definitions, buildReload)
+	if err != nil {
+		t.Fatalf("applyServerMetadataDefaults description-only: %v", err)
+	}
+	entry := views["alpha\x00read"]
+	if entry.Description != "Only a description" || len(entry.OverrideFields) != 1 || entry.OverrideFields[0].Path != "description" || entry.OverrideFields[0].Layer != "server_default" {
+		t.Fatalf("description-only entry = %+v; want present description with [description/server_default] provenance", entry)
+	}
+	if !entry.Effective.IsZero() {
+		t.Fatalf("description-only patch invented metadata: %+v", entry.Effective)
+	}
+}
+
+// TestMetadataPinViewAbsentForOtherServer verifies a pin on a server with no
+// metadata patches has no pin view even when another server is patched, so
+// describe falls back to the source-effective values for that pin.
+func TestMetadataPinViewAbsentForOtherServer(t *testing.T) {
+	t.Setenv("TEST_CLIENT_SECRET", "private-client-value")
+	candidate, err := config.Parse([]byte(`schema_version: 1
+servers:
+  - id: alpha
+    endpoint: https://alpha.invalid/mcp
+    tool_metadata:
+      defaults:
+        title: Alpha title
+  - id: beta
+    endpoint: https://beta.invalid/mcp
+client_auth:
+  bearer_tokens:
+    - {env: TEST_CLIENT_SECRET}
+pins:
+  - {server: alpha, tool: read}
+  - {server: beta, tool: read}
+`), ".")
+	if err != nil {
+		t.Fatalf("config.Parse: %v", err)
+	}
+	readAlpha := core.ToolDefinition{RawName: "read", Description: "Alpha read", InputSchema: json.RawMessage(`{"type":"object"}`)}
+	readBeta := core.ToolDefinition{RawName: "read", Description: "Beta read", InputSchema: json.RawMessage(`{"type":"object"}`)}
+	definitions := map[string][]core.ToolDefinition{"alpha": {readAlpha}, "beta": {readBeta}}
+	resolved := []core.ResolvedPin{
+		{PinnedTool: core.PinnedTool{ServerID: "alpha", RawName: "read"}, Binding: &core.Binding{ServerID: "alpha", RawName: "read", Def: readAlpha}},
+		{PinnedTool: core.PinnedTool{ServerID: "beta", RawName: "read"}, Binding: &core.Binding{ServerID: "beta", RawName: "read", Def: readBeta}},
+	}
+	_, views, err := applyServerMetadataDefaults(candidate, resolved, definitions, buildReload)
+	if err != nil {
+		t.Fatalf("applyServerMetadataDefaults: %v", err)
+	}
+	assembly := &Assembly{pinMetadata: views}
+	if _, _, _, ok := assembly.PinMetadataView("beta", "read"); ok {
+		t.Fatal("pin on the unpatched other server gained a pin view")
+	}
+	if _, description, _, ok := assembly.PinMetadataView("alpha", "read"); !ok || description != "Alpha read" {
+		t.Fatalf("patched-server pin view = (%q, %v); want present with the source description", description, ok)
+	}
+}
+
+// TestMetadataAcceptedTargetTable verifies exact-tool selector acceptance: a
+// same-server pin and a same-server catalog-only tool are accepted, while an
+// other-server tool and an unknown name are rejected.
+func TestMetadataAcceptedTargetTable(t *testing.T) {
+	definitions := map[string][]core.ToolDefinition{
+		"alpha": {{RawName: "read"}},
+		"beta":  {{RawName: "write"}},
+	}
+	resolved := []core.ResolvedPin{
+		{PinnedTool: core.PinnedTool{ServerID: "alpha", RawName: "peek"}},
+		{PinnedTool: core.PinnedTool{ServerID: "beta", RawName: "write"}},
+	}
+	for _, tc := range []struct {
+		name     string
+		serverID string
+		rawName  string
+		want     bool
+	}{
+		{name: "same-server catalog-only", serverID: "alpha", rawName: "read", want: true},
+		{name: "same-server pin", serverID: "alpha", rawName: "peek", want: true},
+		{name: "other-server catalog", serverID: "alpha", rawName: "write", want: false},
+		{name: "other-server pin", serverID: "alpha", rawName: "write", want: false},
+		{name: "unknown", serverID: "alpha", rawName: "absent", want: false},
+		{name: "other-server unknown to beta catalog", serverID: "beta", rawName: "read", want: false},
+	} {
+		if got := hasAcceptedMetadataTarget(definitions, resolved, tc.serverID, tc.rawName); got != tc.want {
+			t.Fatalf("%s: hasAcceptedMetadataTarget(%s, %s) = %v; want %v", tc.name, tc.serverID, tc.rawName, got, tc.want)
+		}
+	}
+}
