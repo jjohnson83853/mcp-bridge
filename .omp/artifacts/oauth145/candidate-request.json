@@ -1,0 +1,15 @@
+{
+ "candidateId": "oauth-session-diagnostics-r1",
+ "revision": "r1",
+ "feature": "oauth-session-diagnostics",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": ".omp/artifacts/oauth145/spec-r1.md",
+   "sha256": "bca24d47adc2033a28e5fa741697754b58d30093fb1002135279fe796141d9a3"
+  }
+ ],
+ "reviewers": []
+}

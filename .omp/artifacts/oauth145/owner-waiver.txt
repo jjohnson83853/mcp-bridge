@@ -1,0 +1,3 @@
+Owner waiver (2026-12-14 chat): "I don't need you to verify delivery. waive that."
+Scope: live Loki delivery verification for #62 / AC-D8 external portion of #145 is waived. Partial evidence stands: >=1 oauth_diag_v1 record proven in deployed Loki 2026-12-14T19:19:14Z (.omp/artifacts/oauth145/receipt_T2.json, committed 2cbbfb0). Full field/count audit blocked by mcp-grafana upstream backend_unavailable.
+Internal state-machine completion (waiver registry candidate cycle) not executed; residual state preserved at .omp/plans/oauth-session-diagnostics/.
