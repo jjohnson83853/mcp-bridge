@@ -1,0 +1,38 @@
+{
+  "task_id": "T3",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T3.json",
+  "telemetry_ref": null,
+  "summary": "DC-58 (spec-r26 AC21): tools/list descriptor path now threads ToolSurface logger through projection into sdkToolDescriptorWithLogger; cyclic-schema fallback emits debug schema_normalization_fallback (tools_list/degraded/failure=cycle) on stdout plus counter, original bytes unchanged. Nil logger preserves counter-only behavior.",
+  "error_code": null,
+  "mode": "IMPLEMENT",
+  "edits": [
+    "internal/service/schemanormalize.go",
+    "internal/service/tool_metadata.go",
+    "internal/service/projection.go",
+    "internal/service/schemanormalize_test.go",
+    ".omp/artifacts/receipt_T3.json"
+  ],
+  "commands": [
+    {
+      "command": "go test ./internal/service/ -run TestDescriptorPathCyclicSchemaEmitsFallbackDebugAndCounter -count=1 (production files reverted to HEAD, test kept)",
+      "exit_code": 1,
+      "result": "RED: build failed, too many arguments in call to prepareProjectionWithBuiltinTools (logger seam absent pre-fix)"
+    },
+    {
+      "command": "go test ./internal/service/ -run 'Present|Schema|Descriptor|Projection' -count=1",
+      "exit_code": 0,
+      "result": "ok internal/service 0.901s; regression asserts original bytes, tools_list/cycle counter, stdout debug record event/level/operation/outcome/failure, stderr empty"
+    },
+    {
+      "command": "go test ./internal/service/ ./internal/observe/ -count=1",
+      "exit_code": 0,
+      "result": "ok internal/service 4.947s, ok internal/observe 0.162s"
+    },
+    {
+      "command": "go vet ./internal/service/ ./internal/observe/",
+      "exit_code": 0,
+      "result": "clean"
+    }
+  ]
+}

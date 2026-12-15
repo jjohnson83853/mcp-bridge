@@ -63,27 +63,18 @@ func reportSchemaNormalizationFallback(operation, reason string) {
 	}
 }
 
-// presentedSchema normalizes raw for presentation at a descriptor site and
-// reports any whole-schema fallback to the counter hook. Callers without a
-// logger (the tools/list descriptor conversion) use this form.
-func presentedSchema(operation string, raw []byte) []byte {
+// presentedSchemaWithLogger normalizes raw for presentation and, on
+// whole-schema fallback, reports the counter hook and — when logger is
+// non-nil — emits the debug schema_normalization_fallback record (stdout
+// lane) with Fields failure=<reason>. The returned bytes are presented
+// bytes only; the stored schema is never modified. This is the
+// logger-bearing form the tools/list descriptor producer uses (DC-58).
+func presentedSchemaWithLogger(operation string, raw []byte, logger *observe.Logger) []byte {
 	presented, reason := normalizeSchemaForPresentation(raw)
 	if reason != "" {
 		reportSchemaNormalizationFallback(operation, reason)
-	}
-	return presented
-}
-
-// presentSchema normalizes raw for presentation and, on whole-schema
-// fallback, emits the debug schema_normalization_fallback record (stdout
-// lane) in addition to the counter hook. The returned bytes are presented
-// bytes only; the stored schema is never modified.
-func (t *ToolSurface) presentSchema(operation string, raw []byte) []byte {
-	presented, reason := normalizeSchemaForPresentation(raw)
-	if reason != "" {
-		reportSchemaNormalizationFallback(operation, reason)
-		if t != nil && t.logger != nil {
-			t.logger.Log(observe.Entry{
+		if logger != nil {
+			logger.Log(observe.Entry{
 				Level:     "debug",
 				Event:     "schema_normalization_fallback",
 				Operation: operation,
@@ -93,6 +84,25 @@ func (t *ToolSurface) presentSchema(operation string, raw []byte) []byte {
 		}
 	}
 	return presented
+}
+
+// presentedSchema normalizes raw for presentation at a descriptor site and
+// reports any whole-schema fallback to the counter hook only. Callers
+// without a logger use this nil-logger form.
+func presentedSchema(operation string, raw []byte) []byte {
+	return presentedSchemaWithLogger(operation, raw, nil)
+}
+
+// presentSchema normalizes raw for presentation and, on whole-schema
+// fallback, emits the debug schema_normalization_fallback record (stdout
+// lane) in addition to the counter hook. The returned bytes are presented
+// bytes only; the stored schema is never modified.
+func (t *ToolSurface) presentSchema(operation string, raw []byte) []byte {
+	var logger *observe.Logger
+	if t != nil {
+		logger = t.logger
+	}
+	return presentedSchemaWithLogger(operation, raw, logger)
 }
 
 func isSingleSchemaKey(key string) bool {

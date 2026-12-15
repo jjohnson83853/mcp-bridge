@@ -10,6 +10,7 @@ import (
 
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
+	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 )
 
 // sdkToolDescriptor builds the complete effective SDK descriptor of one
@@ -19,17 +20,26 @@ import (
 // supported metadata, and unsupported metadata shapes reject before
 // publication instead of surfacing as a swallowed AddTool error.
 func sdkToolDescriptor(name string, def core.ToolDefinition) (*mcp.Tool, error) {
+	return sdkToolDescriptorWithLogger(name, def, nil)
+}
+
+// sdkToolDescriptorWithLogger is the logger-bearing form of
+// sdkToolDescriptor (DC-58): schema-presentation fallbacks on the tools/list
+// descriptor path emit the debug schema_normalization_fallback record
+// through logger (when non-nil) in addition to the fallback counter. A nil
+// logger preserves the counter-only behavior exactly.
+func sdkToolDescriptorWithLogger(name string, def core.ToolDefinition, logger *observe.Logger) (*mcp.Tool, error) {
 	if err := def.Metadata.Validate(); err != nil {
 		return nil, fmt.Errorf("service: tool %q metadata: %w", name, err)
 	}
 	descriptor := &mcp.Tool{
 		Name:        name,
 		Description: def.Description,
-		InputSchema: json.RawMessage(presentedSchema("tools_list", def.InputSchema)),
+		InputSchema: json.RawMessage(presentedSchemaWithLogger("tools_list", def.InputSchema, logger)),
 		Title:       def.Metadata.Title,
 	}
 	if len(def.OutputSchema) > 0 {
-		descriptor.OutputSchema = json.RawMessage(presentedSchema("tools_list", def.OutputSchema))
+		descriptor.OutputSchema = json.RawMessage(presentedSchemaWithLogger("tools_list", def.OutputSchema, logger))
 	}
 	if len(def.Metadata.Icons) > 0 {
 		var icons []mcp.Icon
@@ -56,7 +66,14 @@ func sdkToolDescriptor(name string, def core.ToolDefinition) (*mcp.Tool, error) 
 }
 
 func sdkToolDescriptorWithVerdict(name string, def core.ToolDefinition, repairable bool) (*mcp.Tool, error) {
-	descriptor, err := sdkToolDescriptor(name, def)
+	return sdkToolDescriptorWithVerdictAndLogger(name, def, repairable, nil)
+}
+
+// sdkToolDescriptorWithVerdictAndLogger is the logger-bearing form of
+// sdkToolDescriptorWithVerdict used by the projection descriptor producer
+// (DC-58); a nil logger preserves the counter-only behavior exactly.
+func sdkToolDescriptorWithVerdictAndLogger(name string, def core.ToolDefinition, repairable bool, logger *observe.Logger) (*mcp.Tool, error) {
+	descriptor, err := sdkToolDescriptorWithLogger(name, def, logger)
 	if err != nil {
 		return nil, err
 	}

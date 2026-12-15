@@ -12,6 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
+	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 )
 
 type projectionOwnerKind uint8
@@ -232,7 +233,16 @@ func prepareProjection(owner projectionOwner, previous *toolProjection, runtimeG
 	return prepareProjectionWithBuiltinTools(owner, previous, runtimeGeneration, specs, interests, builtinTools)
 }
 
-func prepareProjectionWithBuiltinTools(owner projectionOwner, previous *toolProjection, runtimeGeneration uint64, specs []projectionToolSpec, interests map[logicalToolTarget]struct{}, builtinTools []*mcp.Tool) (*toolProjection, error) {
+// prepareProjectionWithBuiltinTools prepares a projection, threading an
+// optional logger (variadic, preserving existing callers/tests) into the
+// tools/list descriptor producer so schema-presentation fallbacks emit the
+// debug schema_normalization_fallback record (DC-58). No logger (or a nil
+// one) preserves the counter-only behavior exactly.
+func prepareProjectionWithBuiltinTools(owner projectionOwner, previous *toolProjection, runtimeGeneration uint64, specs []projectionToolSpec, interests map[logicalToolTarget]struct{}, builtinTools []*mcp.Tool, loggers ...*observe.Logger) (*toolProjection, error) {
+	var logger *observe.Logger
+	if len(loggers) > 0 {
+		logger = loggers[0]
+	}
 	generation := uint64(1)
 	if previous != nil {
 		generation = previous.generation + 1
@@ -258,7 +268,7 @@ func prepareProjectionWithBuiltinTools(owner projectionOwner, previous *toolProj
 		}
 		binding := cloneProjectionBinding(spec.binding)
 		maxObject, wrapResult, repairable := computePublicationVerdict(binding.Def.OutputSchema, spec.name, binding.ServerID)
-		descriptor, err := sdkToolDescriptorWithVerdict(spec.name, binding.Def, repairable)
+		descriptor, err := sdkToolDescriptorWithVerdictAndLogger(spec.name, binding.Def, repairable, logger)
 		if err != nil {
 			return nil, err
 		}
@@ -300,7 +310,7 @@ func cloneInterests(source map[logicalToolTarget]struct{}) map[logicalToolTarget
 	return interests
 }
 
-func preparePinProjection(owner projectionOwner, previous *toolProjection, assembly *Assembly, catalogBindings map[logicalToolTarget]*core.Binding, topKDefault, topKMax int, omitPinnedEnumeration ...bool) (*toolProjection, error) {
+func preparePinProjection(owner projectionOwner, previous *toolProjection, assembly *Assembly, catalogBindings map[logicalToolTarget]*core.Binding, topKDefault, topKMax int, logger *observe.Logger, omitPinnedEnumeration ...bool) (*toolProjection, error) {
 	if assembly == nil {
 		return nil, errors.New("service: progressive publication needs an assembly")
 	}
@@ -350,7 +360,7 @@ func preparePinProjection(owner projectionOwner, previous *toolProjection, assem
 		}
 	}
 	omitPinned := len(omitPinnedEnumeration) > 0 && omitPinnedEnumeration[0]
-	return prepareProjectionWithBuiltinTools(owner, previous, assembly.Generation(), specs, interests, renderBuiltinDescriptors(resolvedPins, topKDefault, topKMax, omitPinned))
+	return prepareProjectionWithBuiltinTools(owner, previous, assembly.Generation(), specs, interests, renderBuiltinDescriptors(resolvedPins, topKDefault, topKMax, omitPinned), logger)
 }
 
 // exposedTargets derives the owner's currently exposed logical tool targets
@@ -440,7 +450,7 @@ func (t *ToolSurface) commitDiscovery(owner projectionOwner, assembly *Assembly,
 	base := *previous
 	base.interests = interests
 	topKDefault, topKMax := t.searchBounds()
-	next, err := preparePinProjection(owner, &base, assembly, catalogBindings, topKDefault, topKMax, t.cfg.Policy.Enabled)
+	next, err := preparePinProjection(owner, &base, assembly, catalogBindings, topKDefault, topKMax, t.logger, t.cfg.Policy.Enabled)
 	if err != nil {
 		return err
 	}
@@ -966,7 +976,7 @@ func (t *ToolSurface) publishProjection(owner projectionOwner, assembly *Assembl
 	changedDescriptors := make(map[string]*mcp.Tool)
 	needsReconcile := false
 	for _, liveOwner := range owners {
-		projection, err := preparePinProjection(liveOwner, previous[liveOwner], assembly, catalogBindings, topKDefault, topKMax, t.cfg.Policy.Enabled)
+		projection, err := preparePinProjection(liveOwner, previous[liveOwner], assembly, catalogBindings, topKDefault, topKMax, t.logger, t.cfg.Policy.Enabled)
 		if err != nil {
 			return err
 		}
