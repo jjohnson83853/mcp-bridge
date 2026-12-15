@@ -1,19 +1,92 @@
 {
-  "task_id": "T3",
-  "status": "COMPLETED",
-  "acceptance": ["AC2", "AC3", "AC6"],
-  "spec": ".omp/artifacts/prompt-cross-index-r2-spec-r2.md",
-  "spec_sha256": "bfd0049b72c48e5deb1bd0e5ad26965b57e6313bd6275472a79eb10eeec30be9",
-  "commands": [
-    {"command": "go test ./internal/service/ -count=1", "phase": "RED", "exit_code": 1, "note": "build failed: PromptEmbeddings undefined on *Assembly (new lifecycle tests)"},
-    {"command": "go test ./internal/service/ -count=1", "phase": "GREEN", "exit_code": 1, "note": "first GREEN attempt: 3 failures (idx prompts validation: unindexed peer rows; orphan embeddings for removed/reinstated prompts retained by IndexPrompts) then fixed by final-row embedding filter + pre-indexing all servers"},
-    {"command": "go test ./internal/service/ -count=1", "phase": "GREEN", "exit_code": 0, "note": "ok github.com/jjohnson83853/mcp-bridge/internal/service"}
-  ],
-  "files": [
-    "internal/service/reload.go",
-    "internal/service/prompts_edge_test.go",
-    "internal/service/reload_test.go",
-    ".omp/artifacts/receipt_T3.json"
-  ],
-  "summary": "Assembly.promptEmbeddings + deep-copy PromptEmbeddings() beside Prompts(). Build seeding order: seed from previous generation / loaded prompt snapshot, currentPromptEmbeddings digest filter on every mode (startup included), promptsForServers filter dropping embeddings with rows, per-server IndexPrompts (indexedPromptRows) at tool-indexing phase after disabled/reinstatement purges; orphan embeddings for removed/purged prompts filtered to final rows first. Non-startup fillPromptVectors (missingPromptVectors+mergePromptVectors; nil/failing/empty embedder keeps filtered set); startup embeds nothing, carries only filtered vectors. Both persist branches (pending + ordinary) carry Embeddings; ordinary-branch persist failure reverts next.promptEmbeddings to previous.PromptEmbedtings() exactly. Tests: extended TestPromptRefreshLKGAcrossRestartAndOutage (restart + outage retention of rows/hashes/vectors, no startup embed), new TestPromptVectorModelChangeDropsAtStartupAndReembedsOnRefresh (startup stale dropped/no-call/absent, refresh re-embeds new digest persisted, failing-embedder refresh persists filtered-only), TestPromptDisabledServerPurgesEmbeddings, TestPromptReinstatementPurgesEmbeddings, extended TestPersistPromptsFailureEmitsWarningAndRestoresPreviousPrompts (seeded previous embedding, candidate changes it, ordinary persist failure reverts identity/hash/digest/vector exactly)."
+ "task_id": "T3",
+ "status": "COMPLETED",
+ "artifact_receipt": ".omp/artifacts/receipt_T3.json",
+ "telemetry_ref": null,
+ "summary": "T3 COMPLETED: INV-AC2-RESTART-FULLFIELD and INV-AC4-HTTPWIRE-SEARCH-READONLY-NEVEREXPOSED-UNPINNED closed with new tests only, GREEN first run on unchanged shipped code, zero production edits; returns to T2 recertification.",
+ "error_code": null,
+ "mode": "TEST-ONLY",
+ "feature": "tool-metadata-closure",
+ "revision": "r4",
+ "spec": ".omp/artifacts/toolmeta2/spec-r4.md",
+ "spec_sha256": "d6d8a373809bbab2fd39f2e579f6cd4bbd1e24316c8a17cf30bf36958f2c23fe",
+ "head": "5c685b23c5d8d01c66b7458876b6f282e4750422",
+ "trigger": "EV-T2-gap-demonstrated inventory in .omp/artifacts/tool-metadata-closure-ac1-13-evidence-31da040186a9-20261215T012804Z.md (reused verbatim from attempt-1 .omp/artifacts/tool-metadata-closure-ac1-13-evidence-344e6f51fa16-20261215T012137Z.md) + DEC-T3 amendment .omp/artifacts/toolmeta2/amendment-t3.json",
+ "edits": [
+  "cmd/mcp-bridge/serve_hybrid_metadata_source_test.go (additions only, 329 insertions 0 deletions)",
+  "cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go (additions only, 290 insertions 0 deletions)",
+  ".omp/artifacts/receipt_T3.json (this receipt)"
+ ],
+ "new_tests": [
+  {
+   "name": "TestServeHybridMetadataRestartFullFieldPreservation",
+   "file": "cmd/mcp-bridge/serve_hybrid_metadata_source_test.go",
+   "line": 288,
+   "gap": "INV-AC2-RESTART-FULLFIELD",
+   "closure": "CLOSED: phase-1 runContext lifetime asserts full fields (description/title/icons/annotations incl explicit destructiveHint:false/_meta/outputSchema on tools/list; same plus pinned=true and metadata_override_fields:[] pinned view on describe), bridge cancelled+joined exit 0, durable snapshot on disk waited for, fresh runContext lifetime over same config/state dir re-asserts every hand-written field post-restart. Lifecycle boundary documented in test comment: in-process runContext restart over shared on-disk snapshot+config (closest restart equivalent at this seam; no in-memory assembly carried across).",
+   "helpers": [
+    "metadataRestartUpstreamServer (serve_hybrid_metadata_source_test.go:243)"
+   ],
+   "first_run": {
+    "command": "go test ./cmd/mcp-bridge -run '^TestServeHybridMetadataRestartFullFieldPreservation$' -count=1 -v",
+    "exit_code": 0,
+    "result": "--- PASS TestServeHybridMetadataRestartFullFieldPreservation (0.08s) [EV-T3-green-on-shipped]"
+   }
+  },
+  {
+   "name": "TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned",
+   "file": "cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go",
+   "line": 636,
+   "gap": "INV-AC4-HTTPWIRE-SEARCH-READONLY-NEVEREXPOSED-UNPINNED",
+   "closure": "CLOSED: HTTP JSON-RPC seam with alpha tool_metadata server default readOnlyHint:true + exact-tool exception readOnlyHint:false for write; never-exposed unpinned alpha__delete search read_only=true (server default) and alpha__write read_only=false (exact exception wins), describe_tool metadata annotations agree for both (pinned=false, annotations.readOnlyHint override provenance present), tools/list omits both before and after describe.",
+   "helpers": [
+    "fakeUpstreamReadWriteDeleteTools (serve_hybrid_progressive_reveal_test.go:519)",
+    "startHybridBridgeWithProgressiveMetadataDefaultsAndExact (serve_hybrid_progressive_reveal_test.go:550)"
+   ],
+   "first_run": {
+    "command": "go test ./cmd/mcp-bridge -run '^TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned$' -count=1 -v",
+    "exit_code": 0,
+    "result": "--- PASS TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned (0.03s) [EV-T3-green-on-shipped]"
+   }
+  }
+ ],
+ "commands": [
+  {
+   "command": "go test ./cmd/mcp-bridge -run '^TestServeHybridMetadataRestartFullFieldPreservation$' -count=1 -v",
+   "exit_code": 0,
+   "result": "first run PASS (EV-T3-green-on-shipped, unchanged shipped code)"
+  },
+  {
+   "command": "go test ./cmd/mcp-bridge -run '^TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned$' -count=1 -v",
+   "exit_code": 0,
+   "result": "first run PASS (EV-T3-green-on-shipped, unchanged shipped code)"
+  },
+  {
+   "command": "go test ./cmd/mcp-bridge -run 'TestServeHybridMetadata|TestServeHybridProgressiveReveal' -count=1",
+   "exit_code": 0,
+   "result": "ok github.com/jjohnson83853/mcp-bridge/cmd/mcp-bridge 0.707s"
+  },
+  {
+   "command": "go test ./internal/service -run 'TestReadOnlyHintCrossSurfaceEquality' -count=1",
+   "exit_code": 0,
+   "result": "ok github.com/jjohnson83853/mcp-bridge/internal/service 0.082s"
+  },
+  {
+   "command": "go test ./internal/storage -run 'TestSnapshotV1|TestSnapshotV2' -count=1",
+   "exit_code": 0,
+   "result": "ok github.com/jjohnson83853/mcp-bridge/internal/storage 0.012s"
+  },
+  {
+   "command": "git diff --numstat -- cmd/mcp-bridge/serve_hybrid_metadata_source_test.go cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go",
+   "exit_code": 0,
+   "result": "329 insertions 0 deletions; 290 insertions 0 deletions (additions only; no production files touched; no commits)"
+  }
+ ],
+ "witnesses": [
+  ".omp/artifacts/tool-metadata-closure-ac1-13-evidence-31da040186a9-20261215T012804Z.md",
+  ".omp/artifacts/tool-metadata-closure-ac1-13-evidence-344e6f51fa16-20261215T012137Z.md",
+  ".omp/artifacts/toolmeta2/amendment-t3.json",
+  ".omp/artifacts/toolmeta2/spec-r4.md"
+ ],
+ "routing": "EV-T3-green-on-shipped observed for both new tests; work returns to T2 recertification per spec T3 completion routing. T3 claims no AC PASS."
 }

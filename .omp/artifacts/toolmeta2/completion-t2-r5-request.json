@@ -1,0 +1,69 @@
+{
+ "baseSha64hex": "4c3942b4df4d6782b1a8e4e5615867edf4702d2fcbfa768f7f55e8b87a42f151",
+ "taskId": "T2",
+ "evidence": [
+  {
+   "id": "ev-tm2r5-t2-1",
+   "kind": "test",
+   "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/tool-metadata-closure-ac1-13-evidence-31da040186a9-20261215T012804Z.md"
+   },
+   "acceptanceIds": [
+    "AC1",
+    "AC2",
+    "AC3",
+    "AC4",
+    "AC5",
+    "AC6",
+    "AC7",
+    "AC8",
+    "AC10",
+    "AC11",
+    "AC12"
+   ],
+   "outcome": "pass",
+   "observedAt": "2026-12-15T04:45:00Z",
+   "producer": "engineer",
+   "details": {
+    "command": "11-command battery all exit 0 incl race; covcheck 90.4%%; AC2/AC4 remainders inventoried -> T3 (closed by T3 tests; recertification follows)",
+    "exitCode": 0
+   }
+  },
+  {
+   "id": "ev-tm2r5-t2-2",
+   "kind": "inspection",
+   "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/tool-metadata-closure-ac1-13-evidence-31da040186a9-20261215T012804Z.md"
+   },
+   "acceptanceIds": [
+    "AC8",
+    "AC9",
+    "AC13"
+   ],
+   "outcome": "pass",
+   "observedAt": "2026-12-15T04:45:00Z",
+   "producer": "engineer",
+   "details": {
+    "rubric": "gap analysis + rollback rehearsal vs EV-T1-baseline",
+    "observedOutcome": "inventory complete; reverse-patch reproduced baseline hashes"
+   }
+  },
+  {
+   "id": "ev-tm2r5-t2-3",
+   "kind": "external",
+   "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/tool-metadata-closure-ac1-13-evidence-31da040186a9-20261215T012804Z.md"
+   },
+   "acceptanceIds": [
+    "AC13"
+   ],
+   "outcome": "pass",
+   "observedAt": "2026-12-15T04:45:00Z",
+   "producer": "engineer",
+   "details": {
+    "system": "Gemini client observation",
+    "observedOutcome": "NOT RUN \u2014 no safe access; no claim made"
+   }
+  }
+ ]
+}

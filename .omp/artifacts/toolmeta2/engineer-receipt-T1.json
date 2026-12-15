@@ -1,0 +1,644 @@
+{
+  "task": "T1",
+  "feature": "tool-metadata-closure",
+  "revision": "r4",
+  "spec": ".omp/artifacts/toolmeta2/spec-r4.md",
+  "spec_sha256": "d6d8a373809bbab2fd39f2e579f6cd4bbd1e24316c8a17cf30bf36958f2c23fe",
+  "EV-T1-baseline": {
+    "sha256_README.md": "b520af75898b25bd340e3db9954e40a414f82bc0bbcb2a1e630dbd585cf41cee",
+    "sha256_CHANGELOG.md": "2742f71b2629d639e8052a734ec1c6cedb03c6abbb3a7bb5b88671885bdc121a",
+    "git_diff_README_CHANGELOG": "",
+    "git_status_README_CHANGELOG": "clean (not listed in git status --porcelain; unrelated pre-existing dirty files elsewhere untouched)",
+    "commands": [
+      {
+        "command": "sha256sum README.md CHANGELOG.md",
+        "exit_code": 0
+      },
+      {
+        "command": "git status --porcelain",
+        "exit_code": 0
+      },
+      {
+        "command": "git diff -- README.md CHANGELOG.md",
+        "exit_code": 0
+      }
+    ]
+  },
+  "EV-T1-red-grep": {
+    "phase": "RED pre-edit",
+    "slices": {
+      "README_defaults_heading": 521,
+      "README_defaults_later": 568,
+      "README_exc_heading": 579,
+      "README_later_para": 599,
+      "README_prog_heading": 626,
+      "CL_exc_start": 74,
+      "CL_def_start": 88,
+      "CL_builtin_start": 126,
+      "CL_builtin_end_excl": 133,
+      "CL_def_entry_end_excl": 103
+    },
+    "results": {
+      "F1": {
+        "type": "absence",
+        "file": "CHANGELOG.md",
+        "phrase": "The three bridge-owned tools",
+        "present": true,
+        "hits": [
+          126
+        ],
+        "result": "FAIL"
+      },
+      "F2": {
+        "type": "absence",
+        "file": "CHANGELOG.md",
+        "phrase": "open-world discovery (no destructive hint)",
+        "present": true,
+        "hits": [
+          128
+        ],
+        "result": "FAIL"
+      },
+      "F3": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "that server's configured pins only",
+        "present": true,
+        "hits": [
+          524
+        ],
+        "result": "FAIL"
+      },
+      "F4": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "when declared through `expose_tools`; their winning paths report",
+        "present": true,
+        "hits": [
+          569
+        ],
+        "result": "FAIL"
+      },
+      "F5": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "declared through `expose_tools`. **Risk:**",
+        "present": true,
+        "hits": [
+          573
+        ],
+        "result": "FAIL"
+      },
+      "F6": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "misclassifies every pinned tool of a",
+        "present": true,
+        "hits": [
+          574
+        ],
+        "result": "FAIL"
+      },
+      "F7": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "for that one pinned tool only",
+        "present": true,
+        "hits": [
+          583
+        ],
+        "result": "FAIL"
+      },
+      "F8": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "when a caller explicitly declares",
+        "present": true,
+        "hits": [
+          601
+        ],
+        "result": "FAIL"
+      },
+      "F9": {
+        "type": "absence",
+        "file": "CHANGELOG.md",
+        "phrase": "Entries must name tools",
+        "present": true,
+        "hits": [
+          77
+        ],
+        "result": "FAIL"
+      },
+      "F10": {
+        "type": "absence",
+        "file": "CHANGELOG.md",
+        "phrase": "to that server's configured pins only.",
+        "present": true,
+        "hits": [
+          91
+        ],
+        "result": "FAIL"
+      },
+      "F11": {
+        "type": "absence",
+        "file": "CHANGELOG.md",
+        "phrase": "pinned on the same server",
+        "present": true,
+        "hits": [
+          78
+        ],
+        "result": "FAIL"
+      },
+      "P1": {
+        "type": "presence",
+        "file": "CHANGELOG.md",
+        "phrase": "six bridge-owned tools",
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      },
+      "P2": {
+        "type": "presence",
+        "file": "CHANGELOG.md",
+        "phrase": "openWorldHint:false",
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      },
+      "P3": {
+        "type": "presence",
+        "file": "README.md",
+        "phrase": "consistently in `describe_tool` and `search_tools`",
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      },
+      "P4": {
+        "type": "presence",
+        "file": "README.md",
+        "phrase": "pinned and default-eligible unpinned tools",
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      },
+      "P6": {
+        "type": "presence",
+        "file": "CHANGELOG.md",
+        "phrase": "eligible unpinned",
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      },
+      "P5a": {
+        "type": "presence-slice",
+        "file": "README.md",
+        "phrase": "eligible unpinned tool",
+        "slice": [
+          579,
+          598
+        ],
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      },
+      "P5b": {
+        "type": "presence-slice",
+        "file": "README.md",
+        "phrase": "consistently in `describe_tool` and `search_tools`",
+        "slice": [
+          599,
+          625
+        ],
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      },
+      "P3_slice": {
+        "type": "presence-slice",
+        "file": "README.md",
+        "phrase": "consistently in `describe_tool` and `search_tools`",
+        "slice": [
+          568,
+          578
+        ],
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      },
+      "P7": {
+        "type": "presence-slice",
+        "file": "CHANGELOG.md",
+        "phrase": "accepted candidate tool or configured pin on that same server",
+        "slice": [
+          74,
+          87
+        ],
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      },
+      "P8": {
+        "type": "presence-slice",
+        "file": "CHANGELOG.md",
+        "phrase": "unknown or cross-server targets",
+        "slice": [
+          74,
+          87
+        ],
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      },
+      "P2_slice": {
+        "type": "presence-slice",
+        "file": "CHANGELOG.md",
+        "phrase": "openWorldHint:false",
+        "slice": [
+          126,
+          133
+        ],
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      },
+      "P6_slice": {
+        "type": "presence-slice",
+        "file": "CHANGELOG.md",
+        "phrase": "eligible unpinned",
+        "slice": [
+          88,
+          103
+        ],
+        "present": false,
+        "hits": [],
+        "result": "FAIL"
+      }
+    },
+    "summary": "All F1-F11 present (FAIL under absence wrapper) and all P present-checks absent (FAIL) pre-edit; no site already GREEN. Wrapper: F=! grep -Fq (exit0=PASS absent), P=grep -Fq exit0=PASS present; section slices via sed-equivalent line ranges in oracle script."
+  },
+  "EV-T1-docs-diff": {
+    "diff_stat": "CHANGELOG.md | 34 +++++++++++++++++++++++-----------\n README.md    | 38 ++++++++++++++++++++++++--------------\n 2 files changed, 47 insertions(+), 25 deletions(-)",
+    "post_sha256_README.md": "7181e2d51546874af5e99c00d8c7c7764175a7598715db4cb2f267014887e726",
+    "post_sha256_CHANGELOG.md": "90cf5916dca0f32f41c8f34e3f0715eb595f21b08191c8b68a5fefb0d3aebbd3",
+    "hunk_site_mapping": [
+      {
+        "file": "CHANGELOG.md",
+        "hunk": "@@ -74,10 +74,11 @@ (exceptions entry)",
+        "sites": [
+          "F9",
+          "F11",
+          "P7",
+          "P8",
+          "fix4"
+        ]
+      },
+      {
+        "file": "CHANGELOG.md",
+        "hunk": "@@ -88,7 +89,10 @@ (defaults entry)",
+        "sites": [
+          "F10",
+          "P6",
+          "fix5"
+        ]
+      },
+      {
+        "file": "CHANGELOG.md",
+        "hunk": "@@ -123,12 +127,20 @@ (built-in entry)",
+        "sites": [
+          "F1",
+          "F2",
+          "P1",
+          "P2",
+          "fix1 six-tool scope, search/describe false/false, call_tool open-world retained, other three shipped classifications"
+        ]
+      },
+      {
+        "file": "README.md",
+        "hunk": "@@ -521,7 +521,10 @@ (defaults opening)",
+        "sites": [
+          "F3",
+          "fix2a"
+        ]
+      },
+      {
+        "file": "README.md",
+        "hunk": "@@ -565,14 +568,18 @@ (defaults later para + pins-less + risk)",
+        "sites": [
+          "F4",
+          "F5",
+          "F6",
+          "P3",
+          "P4",
+          "fix2b/2c"
+        ]
+      },
+      {
+        "file": "README.md",
+        "hunk": "@@ -580,8 +587,9 @@ (exceptions intro)",
+        "sites": [
+          "F7",
+          "P5a",
+          "fix3a"
+        ]
+      },
+      {
+        "file": "README.md",
+        "hunk": "@@ -598,9 +606,11 @@ (exceptions later para)",
+        "sites": [
+          "F8",
+          "P5b",
+          "fix3b"
+        ]
+      }
+    ],
+    "consistency_sweep": "fix6: grep for superseded phrases (configured pins only/three bridge-owned/for that one pinned/when a caller explicitly declares/misclassifies every pinned/Entries must name tools/pinned on the same server/open-world discovery (no destructive) across both files: none found post-edit."
+  },
+  "GREEN": {
+    "phase": "GREEN post-edit",
+    "slices": {
+      "README_defaults_heading": 521,
+      "README_defaults_later": 571,
+      "README_exc_heading": 586,
+      "README_later_para": 607,
+      "README_prog_heading": 636,
+      "CL_exc_start": 74,
+      "CL_def_start": 89,
+      "CL_builtin_start": 130,
+      "CL_builtin_end_excl": 145,
+      "CL_def_entry_end_excl": 107
+    },
+    "results": {
+      "F1": {
+        "type": "absence",
+        "file": "CHANGELOG.md",
+        "phrase": "The three bridge-owned tools",
+        "present": false,
+        "hits": [],
+        "result": "PASS"
+      },
+      "F2": {
+        "type": "absence",
+        "file": "CHANGELOG.md",
+        "phrase": "open-world discovery (no destructive hint)",
+        "present": false,
+        "hits": [],
+        "result": "PASS"
+      },
+      "F3": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "that server's configured pins only",
+        "present": false,
+        "hits": [],
+        "result": "PASS"
+      },
+      "F4": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "when declared through `expose_tools`; their winning paths report",
+        "present": false,
+        "hits": [],
+        "result": "PASS"
+      },
+      "F5": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "declared through `expose_tools`. **Risk:**",
+        "present": false,
+        "hits": [],
+        "result": "PASS"
+      },
+      "F6": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "misclassifies every pinned tool of a",
+        "present": false,
+        "hits": [],
+        "result": "PASS"
+      },
+      "F7": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "for that one pinned tool only",
+        "present": false,
+        "hits": [],
+        "result": "PASS"
+      },
+      "F8": {
+        "type": "absence",
+        "file": "README.md",
+        "phrase": "when a caller explicitly declares",
+        "present": false,
+        "hits": [],
+        "result": "PASS"
+      },
+      "F9": {
+        "type": "absence",
+        "file": "CHANGELOG.md",
+        "phrase": "Entries must name tools",
+        "present": false,
+        "hits": [],
+        "result": "PASS"
+      },
+      "F10": {
+        "type": "absence",
+        "file": "CHANGELOG.md",
+        "phrase": "to that server's configured pins only.",
+        "present": false,
+        "hits": [],
+        "result": "PASS"
+      },
+      "F11": {
+        "type": "absence",
+        "file": "CHANGELOG.md",
+        "phrase": "pinned on the same server",
+        "present": false,
+        "hits": [],
+        "result": "PASS"
+      },
+      "P1": {
+        "type": "presence",
+        "file": "CHANGELOG.md",
+        "phrase": "six bridge-owned tools",
+        "present": true,
+        "hits": [
+          130
+        ],
+        "result": "PASS"
+      },
+      "P2": {
+        "type": "presence",
+        "file": "CHANGELOG.md",
+        "phrase": "openWorldHint:false",
+        "present": true,
+        "hits": [
+          135,
+          138,
+          140,
+          141
+        ],
+        "result": "PASS"
+      },
+      "P3": {
+        "type": "presence",
+        "file": "README.md",
+        "phrase": "consistently in `describe_tool` and `search_tools`",
+        "present": true,
+        "hits": [
+          572,
+          611
+        ],
+        "result": "PASS"
+      },
+      "P4": {
+        "type": "presence",
+        "file": "README.md",
+        "phrase": "pinned and default-eligible unpinned tools",
+        "present": true,
+        "hits": [
+          581
+        ],
+        "result": "PASS"
+      },
+      "P6": {
+        "type": "presence",
+        "file": "CHANGELOG.md",
+        "phrase": "eligible unpinned",
+        "present": true,
+        "hits": [
+          93
+        ],
+        "result": "PASS"
+      },
+      "P5a": {
+        "type": "presence-slice",
+        "file": "README.md",
+        "phrase": "eligible unpinned tool",
+        "slice": [
+          586,
+          606
+        ],
+        "present": true,
+        "hits": [
+          590
+        ],
+        "result": "PASS"
+      },
+      "P5b": {
+        "type": "presence-slice",
+        "file": "README.md",
+        "phrase": "consistently in `describe_tool` and `search_tools`",
+        "slice": [
+          607,
+          635
+        ],
+        "present": true,
+        "hits": [
+          611
+        ],
+        "result": "PASS"
+      },
+      "P3_slice": {
+        "type": "presence-slice",
+        "file": "README.md",
+        "phrase": "consistently in `describe_tool` and `search_tools`",
+        "slice": [
+          571,
+          585
+        ],
+        "present": true,
+        "hits": [
+          572
+        ],
+        "result": "PASS"
+      },
+      "P7": {
+        "type": "presence-slice",
+        "file": "CHANGELOG.md",
+        "phrase": "accepted candidate tool or configured pin on that same server",
+        "slice": [
+          74,
+          88
+        ],
+        "present": true,
+        "hits": [
+          78
+        ],
+        "result": "PASS"
+      },
+      "P8": {
+        "type": "presence-slice",
+        "file": "CHANGELOG.md",
+        "phrase": "unknown or cross-server targets",
+        "slice": [
+          74,
+          88
+        ],
+        "present": true,
+        "hits": [
+          79
+        ],
+        "result": "PASS"
+      },
+      "P2_slice": {
+        "type": "presence-slice",
+        "file": "CHANGELOG.md",
+        "phrase": "openWorldHint:false",
+        "slice": [
+          130,
+          145
+        ],
+        "present": true,
+        "hits": [
+          135,
+          138,
+          140,
+          141
+        ],
+        "result": "PASS"
+      },
+      "P6_slice": {
+        "type": "presence-slice",
+        "file": "CHANGELOG.md",
+        "phrase": "eligible unpinned",
+        "slice": [
+          89,
+          107
+        ],
+        "present": true,
+        "hits": [
+          93
+        ],
+        "result": "PASS"
+      }
+    },
+    "summary": "All F1-F11 absence wrappers PASS, all P1-P8 presence incl P5a/P5b/P7/P8/P2/P3/P6 slices PASS."
+  },
+  "commands": [
+    {
+      "command": "python3 /tmp/run_oracle.py RED",
+      "exit_code": 0,
+      "note": "per-site FAIL expected (RED)"
+    },
+    {
+      "command": "python3 /tmp/run_oracle.py GREEN",
+      "exit_code": 0,
+      "note": "all PASS"
+    },
+    {
+      "command": "git diff --check -- README.md CHANGELOG.md",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --stat -- README.md CHANGELOG.md",
+      "exit_code": 0
+    }
+  ],
+  "rollback": "Reverse only task-owned hunks in EV-T1-docs-diff vs EV-T1-baseline hashes; baseline diff for README/CHANGELOG was empty so whole-file restore would also be baseline-proven for these two files, but hunk reversal is the recorded method.",
+  "write_set": [
+    "README.md",
+    "CHANGELOG.md",
+    ".omp/artifacts/receipt_T1.json"
+  ],
+  "notes": "P3 locator phrase updated post-edit in oracle script (Defaults apply...pinned tools) after wording change; RED capture retained with original locator. Built-in per-tool classifications verified against README table lines 379-385 (retrieve_result/expose_tools/list_catalog)."
+}

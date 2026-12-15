@@ -1,0 +1,98 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "tool-metadata-closure-r3",
+ "revision": "r3",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "TM2-9",
+   "class": "documentation-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r3.md:44",
+   "summary": "search_tools read_only anchor wrong: tools.go:1245 is listCatalog; snapshot() at :739 is source.",
+   "fix": "Replace anchor with tools.go:739; cite :1245 only for list_catalog."
+  },
+  {
+   "id": "TM2-10",
+   "class": "documentation-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r3.md:49",
+   "summary": "Design fix 4 says F9/F11 exceptions-slice-scoped while T1 defines F1-F11 file-scoped absence.",
+   "fix": "State F9/F11 file-scoped absence, P7/P8 section-local presence; align handoff wording."
+  }
+ ],
+ "format": "installed",
+ "source": {
+  "path": ".omp/artifacts/toolmeta2/review-cr3-packet.json",
+  "sha256": "25addccf9f24f5e2c1da7201b2ddd9c4bc68a9441887be53754e0fb9808927c3"
+ },
+ "recordedAt": "2026-12-15T04:05:00Z",
+ "output": "## Code Review Summary\n\n**Mode/Pass:** Specification, initial; candidate r3 `tool-metadata-closure-r3` (HEAD `5c685b2`).\n**Files Reviewed:** 5 bound inputs (`spec-r3.md`, parent `spec.md`, `README.md`, `CHANGELOG.md`, cited tests/source anchors)\n**Total Issues:** 2 (LOW)\n\n### Issues\n\n[LOW] TM2-9 \u2014 Incorrect `search_tools` source anchor.\nFile: `.omp/artifacts/toolmeta2/spec-r3.md:44` (also `:262`, `:311`, `:328`)\nConfidence: HIGH\nIssue: The spec repeatedly claims `search_tools` emits `read_only` at `internal/service/tools.go:1245`. At HEAD, line 1245 is `listCatalog`; `search_tools` gets `read_only` from `snapshot()` at `internal/service/tools.go:739` (consumed by `searchTools`). The behavioral scope claim is still true, but the \"verified at\" anchor is wrong.\nFix: Replace the `search_tools` anchor with `internal/service/tools.go:739` (and cite `:1245` only for `list_catalog`, which shares `effectiveReadOnlyHint`).\n\n[LOW] TM2-10 \u2014 Oracle scope wording inconsistency for F9/F11.\nFile: `.omp/artifacts/toolmeta2/spec-r3.md:49` vs `:152-162`\nConfidence: HIGH\nIssue: Design fix 4 says F9/F11 are checked against the exceptions-entry slice, while T1 normatively defines F1\u2013F11 as file-scoped absence checks and explicitly states F11 is file-scoped. Both cap the same defect, but the contradiction can lead an engineer to run F9/F11 slice-only.\nFix: State that F9/F11 absence is file-scoped and P7/P8 presence is section-local; align the critic-handoff wording similarly.\n\n### Closed prior findings\n- **TM2-5/C3 \u2014 CLOSED:** F11 added; P7/P8 are section-local; P5 split into P5a/P5b with recorded hit-line ordering (`spec-r3.md:152-174`). Pre-edit target phrases verified present/absent in current README/CHANGELOG.\n- **TM2-6 \u2014 CLOSED:** R4, R12/126.4, and design row consistently state describe/search regardless of `expose_tools`, plus projected descriptor on exposure. Code path verified (`tools.go:739,1091`; `tool_metadata.go:164-186`; `projection.go:335`).\n- **TM2-7 \u2014 CLOSED:** AC4 citations match actual assertions in `TestServeHybridProgressiveRevealDiscovery` and `TestReadOnlyHintCrossSurfaceEquality`; remaining HTTP-wire search gap is correctly narrowed and routed to T2 confirm-or-close. Minor wording note: the reveal test asserts `upstream_metadata` is nil/absent for its empty-source fixture, not preservation of non-empty source metadata; AC4's core claim is unaffected.\n- **TM2-8/C1 \u2014 CLOSED:** T3 RED is T2's inventory only; first-run GREEN on unchanged code is required; behavioral failure routes to BLOCKED; successful T3 returns to T2 recertification (R15, T3, AC routing, release table).\n- **C2 \u2014 CLOSED:** EV-T1-baseline capture and task-owned-hunk reversal are required; whole-file restore is conditional on baseline proof (`spec-r3.md:148,176`; T2 rollback proof and release table align).\n\n### Verification Limits\nRead-only source/spec inspection only; no tests, builds, coverage, or oracle commands executed. Runtime test results and evidence-artifact generation remain T2 work.\n\n### Recommendation\nAPPROVE",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/spec-r3.md",
+   "sha256": "df275c95e297a7220aa1a9bf5b61d3c40b944abd06bffbbc62ca9838f2261774"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/ticket-digest.md",
+   "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/refiner-assessment.md",
+   "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.scratch/tool-metadata/spec.md",
+   "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/review-cr2-output.md",
+   "sha256": "a7206450476ee48e5ca1c83f124452523c2813d390aedc49d982fd10f2af3bcd"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/review-ct2-output.md",
+   "sha256": "b939b615dbae4e8f9eb60017939dc1529b8e9301a19b10823b7803d8b0e70dd7"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewToolMetadataClosureR3",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "tool-metadata-closure-r3",
+   "targetRevision": "r3",
+   "taskSha256": "598eb27854852bf4093f662cb6cbb53ab969f7e54e4aaeb754fbd87806a58ede",
+   "instructionsSha256": "cfb2659d1fd306f662142c43b956e04fcba838716b0c9c7ad15b87ed7c18b866",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  },
+  {
+   "name": "CriticToolMetadataClosureR3",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "tool-metadata-closure-r3",
+   "targetRevision": "r3",
+   "taskSha256": "59bd944b9587f184d25d3cf60233d0c4e45793dbf78a37aba7ab79734746eb77",
+   "instructionsSha256": "cfb2659d1fd306f662142c43b956e04fcba838716b0c9c7ad15b87ed7c18b866",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  }
+ ],
+ "invocationId": "d053345a-a7f3-42b8-b504-8a502c8e65a4"
+}

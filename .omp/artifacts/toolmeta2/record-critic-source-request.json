@@ -1,0 +1,7 @@
+{
+ "candidateId": "tool-metadata-closure-r2",
+ "revision": "r2",
+ "sourcePath": ".omp/artifacts/toolmeta2/review-ct2-output.md",
+ "expectedRunStoreSha256": "0c9b268b53ea8ec2997a3cbd87d92c96bbc8a2b0981f7de5f4626dbaa41aacac",
+ "recordedAt": "2026-12-15T03:56:00Z"
+}

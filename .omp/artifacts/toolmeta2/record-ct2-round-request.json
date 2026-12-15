@@ -1,0 +1,56 @@
+{
+ "candidateId": "tool-metadata-closure-r2",
+ "revision": "r2",
+ "reviewerId": "critic",
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "id": "TM2-C1",
+   "class": "spec-contract",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:189-192",
+   "summary": "T3 coverage-gap trigger incompatible with fail-on-shipped-behavior RED rule (behavioral failure must BLOCK, production edits forbidden).",
+   "fix": "Coverage-gap RED = T2 failed assertion inventory; added test GREEN on unchanged shipped code; return T3 success to T2 recertification."
+  },
+  {
+   "id": "TM2-C2",
+   "class": "spec-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:170",
+   "summary": "Rollback prescribes git checkout -- README.md CHANGELOG.md, discarding pre-existing user edits.",
+   "fix": "Preserve initial baselines; reverse only task-owned hunks; never restore whole files without task-ownership evidence."
+  },
+  {
+   "id": "TM2-C3",
+   "class": "spec-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:159-168",
+   "summary": "T1 oracle: no positive assertion of replacement eligibility rule; P5 file-wide satisfies both README sites from one paragraph.",
+   "fix": "Section-local positive assertions for replacement target rule; separate intro/later-paragraph checks."
+  },
+  {
+   "id": "TM2-6",
+   "class": "documentation-accuracy",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:9,17,35",
+   "summary": "R4/R12 126.4 omit search_tools + regardless-of-expose qualifier.",
+   "fix": "Align wording across R4/R12/design table."
+  },
+  {
+   "id": "TM2-7",
+   "class": "acceptance-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:218",
+   "summary": "AC4 gap claim wrong: TestServeHybridProgressiveRevealDiscovery + TestReadOnlyHintCrossSurfaceEquality already assert unexposed describe/search equality.",
+   "fix": "Cite them; narrow gap to HTTP-wire search_tools read_only never-exposed unpinned, confirm at T2."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/toolmeta2/review-ct2-packet.json",
+ "dispatchName": "CriticToolMetadataClosureR2",
+ "recordedAt": "2026-12-15T03:55:00Z"
+}

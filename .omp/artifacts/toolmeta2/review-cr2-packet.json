@@ -1,0 +1,112 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "tool-metadata-closure-r2",
+ "revision": "r2",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "TM2-5",
+   "class": "spec-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:159-167",
+   "summary": "T1 oracle lacks GREEN presence assertion for design fix 4; F9 catches only part; CHANGELOG:78 'pinned on the same server' uncovered; P5 phrases not bound to distinct README sites.",
+   "fix": "Add F for 'pinned on the same server', P assertions for exceptions replacement rule, split P5 into intro/later-paragraph checks."
+  },
+  {
+   "id": "TM2-6",
+   "class": "documentation-accuracy",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:9,17,35",
+   "summary": "R4/R12 126.4 omit search_tools and regardless-of-expose qualifier, contradicting R13(b)/design fixes/shipped behavior.",
+   "fix": "Align to describe_tool+search_tools regardless of expose_tools, and projected descriptor on explicit exposure."
+  },
+  {
+   "id": "TM2-7",
+   "class": "acceptance-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:218",
+   "summary": "AC4 'no asserting test at HEAD' wrong for wire describe_tool never-exposed unpinned: TestServeHybridProgressiveRevealDiscovery + TestReadOnlyHintCrossSurfaceEquality assert it.",
+   "fix": "Cite those tests; narrow gap to HTTP-wire search_tools read_only on never-exposed unpinned (confirm at T2)."
+  },
+  {
+   "id": "TM2-8",
+   "class": "spec-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:189-192",
+   "summary": "T3 trigger (missing-test gap) incompatible with RED rule (new test must fail on shipped behavior) for presumptive gaps where behavior is correct but untested.",
+   "fix": "For coverage-gap routing, RED-equivalent is demonstrated absence (grep/test inventory) + new test passing post-addition; keep fail-first RED only for demonstrated behavior gaps."
+  }
+ ],
+ "format": "installed",
+ "source": {
+  "path": ".omp/artifacts/toolmeta2/review-cr2-packet.json",
+  "sha256": "0157a09b56a0abf422a9baf130a18521cd8e34cd725b3dd22ea9944cacbb305d"
+ },
+ "recordedAt": "2026-12-15T03:50:00Z",
+ "output": "## Code Review Summary\n\n**Subject mode:** Specification closure; **pass:** repair r2 (`tool-metadata-closure`)\n**Files Reviewed:** spec-r2.md, CR1 record, README.md, CHANGELOG.md, internal/service/{tools.go,tool_metadata.go,projection.go,tool_metadata_test.go,progressive_projection_test.go,read_only_discovery_test.go}, internal/config/tool_metadata_test.go, cmd/mcp-bridge/serve_hybrid_metadata*_test.go, serve_hybrid_progressive_reveal_test.go\n**Total Issues:** 4\n\n### By Severity\n- CRITICAL: 0\n- HIGH: 0\n- MEDIUM: 4\n- LOW: 0\n\n### Issues\n\n[MEDIUM] TM2-5: T1 oracle still lacks a GREEN presence assertion for design fix 4, and F9 catches only part of the stale exceptions rule.\nFile: .omp/artifacts/toolmeta2/spec-r2.md:159-167\nConfidence: HIGH\nIssue: F9 checks only `Entries must name tools`; CHANGELOG.md:78 still says `pinned on the same server` (pin-only), which no F check covers. No P check asserts the reconciled rule (`accepted candidate tool or configured pin`, `cross-server targets`). A deletion-only or wrong rewrite of fix 4 passes the oracle. Also P5's two phrases are not bound to distinct intro/later-paragraph sites, so both could be satisfied in the later paragraph while the exceptions intro merely drops `for that one pinned tool only`.\nFix: Add F for `pinned on the same server` and P assertions for the CHANGELOG exceptions replacement rule (`accepted candidate tool`, `cross-server`), and split P5 into explicit README intro and later-paragraph checks.\n\n[MEDIUM] TM2-6: R4 and R12 126.4 omit `search_tools` and the \"regardless of expose_tools declaration\" qualifier, contradicting R13(b), design fixes 2\u20133, and shipped behavior.\nFile: .omp/artifacts/toolmeta2/spec-r2.md:9,17,35\nConfidence: HIGH\nIssue: R4/R12/table say \"consistently in describe and explicit exposure\", while R13(b) (:18), design fixes 2(b)/3(b), the critic handoff, and README.md:460-472 require describe_tool + search_tools regardless of expose_tools. Shipped `effectiveReadOnlyHint` (internal/service/tool_metadata.go:164-199) applies configured defaults/exceptions to unpinned bindings in search_tools, and `describe_tool` does the same (tools.go:1088-1098). Copying R12 126.4 verbatim into GH126 or the README opening would omit the search path and re-introduce exposure-conditional wording.\nFix: Align R4, R12 126.4 and the design table row to \"describe_tool and search_tools regardless of expose_tools, and the projected descriptor on explicit exposure\", or explicitly resolve the issue-text abbreviation against R13.\n\n[MEDIUM] TM2-7: AC4's \"no asserting test identified at HEAD\" claim is factually wrong for wire describe_tool on a never-exposed eligible unpinned tool.\nFile: .omp/artifacts/toolmeta2/spec-r2.md:218 (also :180)\nConfidence: HIGH\nIssue: `TestServeHybridProgressiveRevealDiscovery` (cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go:200-248) configures `tool_metadata.tools.write` for unpinned alpha__write (pins only alpha__read) and asserts `describe_tool` on never-exposed alpha__write returns the configured description, effective metadata and non-empty `metadata_override_fields` (`description`, `annotations.readOnlyHint`), while `tools/list` omits it. `TestReadOnlyHintCrossSurfaceEquality` (internal/service/read_only_discovery_test.go:210-262) also asserts search/list/describe equality for unpinned defaults/exceptions at the service handler level. Leaving the AC4 statement broad would have T2 emit an EV-T2-gap-demonstrated for describe despite existing assertions.\nFix: Cite those two tests for their asserted sub-obligations and narrow the presumptive gap to HTTP-wire `search_tools` `read_only` application to a never-exposed unpinned target (confirm at T2).\n\n[MEDIUM] TM2-8: T3's trigger (missing-test coverage gap) is incompatible with its RED rule (\"new test must fail on current shipped behavior\").\nFile: .omp/artifacts/toolmeta2/spec-r2.md:189-192\nConfidence: HIGH\nIssue: For the routed presumptive gaps (AC2 process-restart, AC4 unpinned wire search), shipped behavior may already be correct; a newly added asserting test would pass immediately, so \"RED not observed\" marks T3 unsuccessful/not-triggered. If it does fail, that proves a shipped-code defect, which T3 must BLOCK rather than fix. T3 therefore has no success path that closes a coverage gap, yet closure requires every AC PASS.\nFix: Define T3 RED as the T2 evidence-mapping FAIL / absent asserting coverage (with the test required GREEN on shipped behavior), reserving failing-on-shipped-behavior solely for the BLOCKED defect path; or remove coverage gaps from T3's trigger and resolve them as evidence-citation tasks.\n\n### Closed prior findings\n- **TM2-2 CLOSED:** design fixes 2(b)(c), 3(b) rewrite README later defaults/exceptions paragraphs, pins-less and risk sentences to describe/search scope regardless of `expose_tools`; F4/F5/F6/F8 and P3/P4/P5 target them, and shipped code anchors confirm the scope claims. Sweep found no other exposure-conditional metadata scope statements.\n- **TM2-4 CLOSED:** `renderBuiltinDescriptors` (internal/service/tools.go:335-435) returns six annotated built-ins with classifications matching design fix 1; P1/F1 enforce six-tool scope.\n- **TM2-1 PARTIALLY CLOSED:** F1\u2013F10 verified present pre-edit and P1\u2013P6 absent pre-edit at HEAD (all phrases checked; exit-wrapper semantics now normative). Remaining gap is TM2-5.\n- **TM2-3 PARTIALLY CLOSED:** AC2/AC4 citations for parity, pin-view, storage and config-retention were checked against test bodies and are accurate. Remaining gap is TM2-7.\n\n### Positive Observations\n- The per-site oracle phrases were independently verified against HEAD; the r1 four-line-match and exit-code defects are resolved for the covered sites.\n- AC2 and AC4 now distinguish asserting tests from config-retention and exposed-projection tests, and route no-assertion sub-obligations explicitly rather than claiming PASS.\n\n### Verification Limits\nRead-only review; no builds/tests/commands run. GH issue originals and the full bodies of every cited test were not exhaustively read; test citations were spot-checked against the specific assertions named. Line anchors refer to working tree at HEAD `5c685b2` and candidate spec-r2 hash as supplied.\n\n### Recommendation\nREQUEST CHANGES",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/spec-r2.md",
+   "sha256": "388b904721fe73dfb5ff55c8c8d0394497fb2278edd6eb24af196f89506f2c0d"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/ticket-digest.md",
+   "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/refiner-assessment.md",
+   "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.scratch/tool-metadata/spec.md",
+   "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/review-cr1-output.md",
+   "sha256": "f1c81ab06404152c1e120f19f833a33db578b4b5fea3bdda164f294e7e508da7"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewToolMetadataClosureR2",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "tool-metadata-closure-r2",
+   "targetRevision": "r2",
+   "taskSha256": "5a956e1f48a2728834879cb256ba553d7982989902a16b669588b85df1dcbf2c",
+   "instructionsSha256": "0c131c1f836da5d732383b8c284d6c35626e2ee900eafff68def05d8f30ca4c4",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  },
+  {
+   "name": "CriticToolMetadataClosureR2",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "tool-metadata-closure-r2",
+   "targetRevision": "r2",
+   "taskSha256": "23050fa6a373322ad0ee100d36bc14fe89f3d5c139897bed6edc881e4d4e9e40",
+   "instructionsSha256": "0c131c1f836da5d732383b8c284d6c35626e2ee900eafff68def05d8f30ca4c4",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  }
+ ],
+ "invocationId": "e655b53a-4cb7-4519-bdac-cb21921df493"
+}

@@ -521,7 +521,10 @@ with a current revision.
 ### Server metadata defaults
 
 Any configured server may own an optional `tool_metadata` mapping whose
-`defaults` patch is applied to **that server's configured pins only**:
+`defaults` patch is applied to that server's pinned tools and eligible
+unpinned tools in `describe_tool` and `search_tools` regardless of
+`expose_tools` declaration, and in the projected descriptor on explicit
+exposure:
 
 ```yaml
 servers:
@@ -565,14 +568,18 @@ metadata is persisted; corrections never become upstream truth, and removing
 a defaults member (or the whole `tool_metadata` block) on reload reverts the
 same session to the current source values.
 
-Defaults apply to the owning server's pins and to that server's unpinned tools
-when declared through `expose_tools`; their winning paths report
-`layer: "server_default"`. Another server sharing the same raw tool name, the
-bridge built-ins and generic `call_tool` are unaffected. A server with no pins
-may still declare defaults; they apply if an unpinned tool from that server is
-declared through `expose_tools`. **Risk:** a server-wide
-assertion such as `readOnlyHint: true` misclassifies every pinned tool of a
-mixed read/write server, and clients may suppress their own warnings on the
+Defaults apply to the owning server's pinned tools and eligible unpinned
+tools consistently in `describe_tool` and `search_tools` regardless of
+`expose_tools` declaration, and the same effective view is projected on
+explicit exposure; their winning paths report `layer: "server_default"`.
+Another server sharing the same raw tool name, the bridge built-ins and
+generic `call_tool` are unaffected. A server with no pins may still declare
+defaults; they are retained and apply to that server's eligible unpinned
+tools in `describe_tool` and `search_tools` regardless of declaration, and
+in the projected descriptor on explicit exposure. **Risk:** a server-wide
+assertion such as `readOnlyHint: true` can misclassify
+pinned and default-eligible unpinned tools of a mixed
+read/write server, and clients may suppress their own warnings on the
 strength of it. Defaults are advisory claims, not authorization, and a
 blanket read-only default is never installed automatically.
 
@@ -580,8 +587,9 @@ blanket read-only default is never installed automatically.
 
 A server's `tool_metadata` mapping may also carry a `tools` mapping of exact
 raw tool names to patches. Each entry is layered **above** that server's
-defaults for that one pinned tool only — precedence is upstream source →
-server defaults → exact-tool exception, highest wins:
+defaults for a configured pin or an eligible unpinned tool on that same
+server — precedence is upstream source → server defaults → exact-tool
+exception, highest wins:
 
 ```yaml
     tool_metadata:
@@ -598,9 +606,11 @@ server defaults → exact-tool exception, highest wins:
 
 There are no wildcard or cross-server selectors: a `tools` entry may name any
 valid raw tool on the same server, including an unpinned one. An unpinned
-entry is accepted without declaring the tool; when a caller explicitly declares
-that tool through `expose_tools`, its patch is layered above defaults and winning
-paths report `layer: "tool"`. Unknown tool names reject the whole candidate
+entry is accepted without declaring the tool; its patch is layered above
+defaults for that eligible unpinned target
+consistently in `describe_tool` and `search_tools` regardless of declaration,
+and the same layering is projected on explicit exposure, with winning
+paths reporting `layer: "tool"`. Unknown tool names reject the whole candidate
 with a typed, redacted diagnostic (`tool_metadata_tool_unknown`), as do
 invalid tool names, unsupported patch members and duplicate entries. The
 shared merge semantics

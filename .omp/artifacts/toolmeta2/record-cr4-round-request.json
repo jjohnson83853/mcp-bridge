@@ -1,0 +1,20 @@
+{
+ "candidateId": "tool-metadata-closure-r4",
+ "revision": "r4",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "TM2-11",
+   "class": "spec-contract",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r4.md:111",
+   "summary": "Ledger T2 effects.paths names fixed base file, not W14 fresh-name pattern; envelope does not authorize that literal path.",
+   "fix": "Change T2 effect path to naming pattern/glob .omp/artifacts/tool-metadata-closure-ac1-13-evidence-*.md."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/toolmeta2/review-cr4-packet.json",
+ "dispatchName": "ReviewToolMetadataClosureR4",
+ "recordedAt": "2026-12-15T04:20:00Z"
+}

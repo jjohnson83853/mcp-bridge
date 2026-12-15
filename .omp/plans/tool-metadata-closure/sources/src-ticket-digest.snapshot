@@ -1,0 +1,4 @@
+# Tool-metadata closure ticket (from GH #124-128, milestone tool-metadata, parent #159)
+Feature slug: tool-metadata-closure. HEAD 5c685b2.
+Problem: implementation already in main (148aeff, 6be54ae, 1c6ef7f) but tickets 124-128 remain open: wording conflicts with shipped #138/#162 behavior, documentation contradictions (README defaults opening vs later paragraph; README exception intro + CHANGELOG pin-only wording; CHANGELOG open-world wording), and no consolidated current AC1-13 acceptance evidence (incl. race + coverage >=90% SOURCE-LINE per #128).
+Closure scope: (1) reconcile issue wording per substitutions in assessment; (2) fix README/CHANGELOG contradictions; (3) run final validation battery and produce AC1-13 evidence mapping artifact; (4) conditional test additions ONLY for demonstrated uncovered ACs. NO production code rewrite. #167 excluded.

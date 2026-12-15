@@ -1,0 +1,12 @@
+{
+ "i": "Repairing tool-metadata closure spec r5 owners",
+ "context": "{\"instructions\":\"Mechanical repair only: tool-metadata closure spec r4 (.omp/artifacts/toolmeta2/spec-r4.md sha256 d6d8a373809bbab2fd39f2e579f6cd4bbd1e24316c8a17cf30bf36958f2c23fe) has an internal inconsistency blocking T3 completion recording: T3 task acceptanceIds include AC3 and AC6 (spec T3 acceptance line), but acceptance-section ownerTaskIds for AC3 and AC6 omit T3. Fix: in acceptance section, AC3 ownerTaskIds add \\\"T3\\\"; AC6 ownerTaskIds add \\\"T3\\\". Make any other spot that enumerates AC owners consistent with that single change. EVERYTHING else byte-identical in substance: same requirements, design, tasks ledger (ids/stages/effects/acceptanceIds unchanged), envelope, status, evidence, observability, release, critic, ledger sections. Revision becomes r5. Verify against r4 text before/after (diff mentally: only ownerTaskIds lists for AC3/AC6 change, plus revision labels r4->r5 where the spec states its own revision). Output COMPLETE revised spec markdown as r5 with all specdd sections preserved and valid tasks-ledger JSON (no stray characters).\"}",
+ "tasks": [
+  {
+   "name": "RepairToolMetadataClosureR5",
+   "agent": "planner",
+   "task": "Mechanical repair only: tool-metadata closure spec r4 (.omp/artifacts/toolmeta2/spec-r4.md sha256 d6d8a373809bbab2fd39f2e579f6cd4bbd1e24316c8a17cf30bf36958f2c23fe) has an internal inconsistency blocking T3 completion recording: T3 task acceptanceIds include AC3 and AC6 (spec T3 acceptance line), but acceptance-section ownerTaskIds for AC3 and AC6 omit T3. Fix: in acceptance section, AC3 ownerTaskIds add \"T3\"; AC6 ownerTaskIds add \"T3\". Make any other spot that enumerates AC owners consistent with that single change. EVERYTHING else byte-identical in substance: same requirements, design, tasks ledger (ids/stages/effects/acceptanceIds unchanged), envelope, status, evidence, observability, release, critic, ledger sections. Revision becomes r5. Verify against r4 text before/after (diff mentally: only ownerTaskIds lists for AC3/AC6 change, plus revision labels r4->r5 where the spec states its own revision). Output COMPLETE revised spec markdown as r5 with all specdd sections preserved and valid tasks-ledger JSON (no stray characters).",
+   "solutionSpace": "one mechanical fix given"
+  }
+ ]
+}

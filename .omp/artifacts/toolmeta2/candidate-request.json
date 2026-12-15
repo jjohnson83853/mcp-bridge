@@ -1,0 +1,42 @@
+{
+ "candidateId": "tool-metadata-closure",
+ "revision": "r1",
+ "feature": "tool-metadata-closure",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": ".omp/artifacts/toolmeta2/spec-r1.md",
+   "sha256": "a05f4c1affa3bcb951ec149c4fce437a5674cca456223e0853c43c89d082c07b"
+  },
+  {
+   "path": ".omp/artifacts/toolmeta2/ticket-digest.md",
+   "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+  },
+  {
+   "path": ".omp/artifacts/toolmeta2/refiner-assessment.md",
+   "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+  },
+  {
+   "path": ".scratch/tool-metadata/spec.md",
+   "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+  }
+ ],
+ "reviewers": [
+  {
+   "name": "ReviewToolMetadataClosureR1",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "native": true,
+   "payloadPath": ".omp/artifacts/toolmeta2/cr1-payload.json"
+  },
+  {
+   "name": "CriticToolMetadataClosureR1",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "native": true,
+   "payloadPath": ".omp/artifacts/toolmeta2/ct1-payload.json"
+  }
+ ]
+}

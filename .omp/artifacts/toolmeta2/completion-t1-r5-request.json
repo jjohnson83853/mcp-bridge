@@ -1,0 +1,60 @@
+{
+ "baseSha64hex": "4ce3df79649af4d7638aa1d9d0e84ac78e4b10693de1ac74b35d64cc1b95a813",
+ "taskId": "T1",
+ "evidence": [
+  {
+   "id": "ev-tm2r5-t1-1",
+   "kind": "test",
+   "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T1.json"
+   },
+   "acceptanceIds": [
+    "AC1",
+    "AC4",
+    "AC5"
+   ],
+   "outcome": "pass",
+   "observedAt": "2026-12-15T04:30:00Z",
+   "producer": "engineer",
+   "details": {
+    "command": "per-site F1-F11/P1-P8 oracle RED->GREEN; git diff --check exit 0 (r4 run; artifacts immutable, re-recorded on r5)",
+    "exitCode": 0
+   }
+  },
+  {
+   "id": "ev-tm2r5-t1-2",
+   "kind": "inspection",
+   "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T1.json"
+   },
+   "acceptanceIds": [
+    "AC9",
+    "AC13"
+   ],
+   "outcome": "pass",
+   "observedAt": "2026-12-15T04:30:00Z",
+   "producer": "engineer",
+   "details": {
+    "rubric": "docs match shipped behavior per spec design fixes",
+    "observedOutcome": "all contradiction sites corrected; sweep clean"
+   }
+  },
+  {
+   "id": "ev-tm2r5-t1-3",
+   "kind": "external",
+   "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/receipt_T1.json"
+   },
+   "acceptanceIds": [
+    "AC13"
+   ],
+   "outcome": "pass",
+   "observedAt": "2026-12-15T04:30:00Z",
+   "producer": "engineer",
+   "details": {
+    "system": "GitHub milestone tool-metadata tickets #124-#128 (parent #159)",
+    "observedOutcome": "R12 substitution wording applied in docs; tracker lane at delivery"
+   }
+  }
+ ]
+}

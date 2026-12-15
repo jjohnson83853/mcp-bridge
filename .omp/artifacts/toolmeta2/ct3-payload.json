@@ -1,0 +1,12 @@
+{
+ "i": "Critiquing tool-metadata closure spec r3",
+ "context": "Repo: /home/opencode/projects/default/mcp-bridge at HEAD 5c685b2. Read-only review; no edits/builds/tests.\nCandidate r3: .omp/artifacts/toolmeta2/spec-r3.md sha256 df275c95e297a7220aa1a9bf5b61d3c40b944abd06bffbbc62ca9838f2261774, candidateId tool-metadata-closure-r3, revision r3, author planner. Prior findings to verify closed: TM2-5/C3 (T1 oracle F+P section-local/site-split assertions), TM2-6 (search_tools+regardless-of-expose scope in R4/R12/design), TM2-7 (AC4 citations TestServeHybridProgressiveRevealDiscovery + TestReadOnlyHintCrossSurfaceEquality; narrowed gap), TM2-8/C1 (T3 coverage-gap RED = T2 inventory; GREEN on unchanged code; behavioral failure BLOCKED; T2 recertification), C2 (rollback baseline-preserving hunk reversal, no whole-file checkout). Scope unchanged.\n\n```review-read-set\n{\"paths\": [\"README.md\", \"CHANGELOG.md\", \".scratch/tool-metadata/spec.md\"]}\n```\n",
+ "tasks": [
+  {
+   "name": "CriticToolMetadataClosureR3",
+   "agent": "critic",
+   "task": "Repo: /home/opencode/projects/default/mcp-bridge at HEAD 5c685b2. Read-only review; no edits/builds/tests.\nCandidate r3: .omp/artifacts/toolmeta2/spec-r3.md sha256 df275c95e297a7220aa1a9bf5b61d3c40b944abd06bffbbc62ca9838f2261774, candidateId tool-metadata-closure-r3, revision r3, author planner. Prior findings to verify closed: TM2-5/C3 (T1 oracle F+P section-local/site-split assertions), TM2-6 (search_tools+regardless-of-expose scope in R4/R12/design), TM2-7 (AC4 citations TestServeHybridProgressiveRevealDiscovery + TestReadOnlyHintCrossSurfaceEquality; narrowed gap), TM2-8/C1 (T3 coverage-gap RED = T2 inventory; GREEN on unchanged code; behavioral failure BLOCKED; T2 recertification), C2 (rollback baseline-preserving hunk reversal, no whole-file checkout). Scope unchanged.\nGate AC1-AC13 PASS/FAIL per AC; ledger/write-set/rollback/observability. Output ### Verdict PASS/FAIL(or REVISE with justification), Spec ID tool-metadata-closure, Revision r3, Findings by ID, per-AC table.",
+   "solutionSpace": "one review: r3 repairs vs HEAD evidence"
+  }
+ ]
+}

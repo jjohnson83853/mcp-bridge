@@ -1,0 +1,92 @@
+{
+ "binding": {
+  "candidateId": "tool-metadata-closure-r5",
+  "reviewerId": "code-reviewer",
+  "authorIds": [
+   "planner"
+  ],
+  "inputs": [
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/spec-r5.md",
+    "sha256": "2ecd9299f448f6dbaf536245e11b3fbe8e845beebb3b26b91b4d5ae75dbbafa4"
+   },
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/ticket-digest.md",
+    "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+   },
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/refiner-assessment.md",
+    "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+   },
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.scratch/tool-metadata/spec.md",
+    "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+   },
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/review-ct4-output.md",
+    "sha256": "cc5820214a7a49462f624495bc3351a05e7282d04214f995e9582c8c847994cd"
+   }
+  ],
+  "dispatches": [
+   {
+    "name": "ReviewToolMetadataClosureR5",
+    "agent": "code-reviewer",
+    "reviewerId": "code-reviewer",
+    "targetCandidateId": "tool-metadata-closure-r5",
+    "targetRevision": "r5",
+    "taskSha256": "02a0c8603cf5683fe19dfe4ae4f8f84e7d1a2b6592ea275fdc808f1c1b1090f3",
+    "instructionsSha256": "b14f35859ffdac9609b7c1ad6b957c32f391437a56627501e44562d14d823c97",
+    "readSet": {
+     "paths": [
+      ".scratch/tool-metadata/spec.md",
+      "CHANGELOG.md",
+      "README.md"
+     ]
+    }
+   },
+   {
+    "name": "CriticToolMetadataClosureR5",
+    "agent": "critic",
+    "reviewerId": "critic",
+    "targetCandidateId": "tool-metadata-closure-r5",
+    "targetRevision": "r5",
+    "taskSha256": "a3d774d47b7648083f2f1f01b13e57e39d495e55a850c69b2906a7c190e9077a",
+    "instructionsSha256": "b14f35859ffdac9609b7c1ad6b957c32f391437a56627501e44562d14d823c97",
+    "readSet": {
+     "paths": [
+      ".scratch/tool-metadata/spec.md",
+      "CHANGELOG.md",
+      "README.md"
+     ]
+    }
+   }
+  ],
+  "verdict": "APPROVE",
+  "findings": [
+   {
+    "id": "TM2-12",
+    "class": "documentation-accuracy",
+    "severity": "LOW",
+    "confidence": "HIGH",
+    "anchor": ".omp/artifacts/toolmeta2/spec-r5.md:273",
+    "summary": "Extra blank line in evidence region vs r4 (whitespace-only delta).",
+    "fix": "Remove duplicate blank line; optional, not blocking."
+   }
+  ],
+  "format": "installed",
+  "source": {
+   "path": ".omp/artifacts/toolmeta2/review-cr5-packet.json",
+   "sha256": "8bf5f5cf0d9133c866be37290a0b32993d329a133f2e148d624a3f7cb9b79877"
+  },
+  "recordedAt": "2026-12-15T05:05:00Z"
+ },
+ "runBinding": {
+  "agent": "code-reviewer",
+  "candidateId": "tool-metadata-closure-r5",
+  "revision": "r5",
+  "reviewerId": "code-reviewer",
+  "fingerprint": "c71af12c5ca282625facc35e7519e6f0b0e92b3c4387705415a304bf23996f53",
+  "invocationId": "879df204-7532-433e-9b62-9d576495450d"
+ },
+ "status": "succeeded"
+}

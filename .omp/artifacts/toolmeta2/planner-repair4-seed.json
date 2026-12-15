@@ -1,0 +1,12 @@
+{
+ "intent": "Repairing tool-metadata closure spec r4",
+ "instructions": "Repair tool-metadata closure spec r3 (.omp/artifacts/toolmeta2/spec-r3.md sha256 df275c95e297a7220aa1a9bf5b61d3c40b944abd06bffbbc62ca9838f2261774) addressing:\n- C4 (Critic MAJOR): recertification 'amend the evidence artifact' (:191,:199,:211) contradicts :55 never-overwrite and workflow-policy W14 (never append/overwrite artifacts). Amend: every T2 run incl recertification writes a FRESH digest/timestamp-named artifact (W14 naming from first run); preserve prior artifacts unchanged; successor references prior paths + resolved inventory + new results. Align :55/:191/:199/:211/release wording.\n- TM2-9 (CR LOW): search_tools read_only anchor tools.go:1245 wrong (listCatalog); correct anchor is snapshot() tools.go:739 consumed by searchTools; cite :1245 only for list_catalog. Fix all occurrences (:44,:262,:311,:328 region).\n- TM2-10 (CR LOW): design fix 4 wording vs T1 \u2014 state F9/F11 absence file-scoped, P7/P8 presence section-local; align critic-handoff wording.\nVerify against HEAD 5c685b2 + development-workflow W14. Output COMPLETE revised spec as r4, all specdd sections preserved, no other scope change.",
+ "tasks": [
+  {
+   "name": "RepairToolMetadataClosureR4",
+   "agent": "planner",
+   "task": "Repair tool-metadata closure spec r3 (.omp/artifacts/toolmeta2/spec-r3.md sha256 df275c95e297a7220aa1a9bf5b61d3c40b944abd06bffbbc62ca9838f2261774) addressing:\n- C4 (Critic MAJOR): recertification 'amend the evidence artifact' (:191,:199,:211) contradicts :55 never-overwrite and workflow-policy W14 (never append/overwrite artifacts). Amend: every T2 run incl recertification writes a FRESH digest/timestamp-named artifact (W14 naming from first run); preserve prior artifacts unchanged; successor references prior paths + resolved inventory + new results. Align :55/:191/:199/:211/release wording.\n- TM2-9 (CR LOW): search_tools read_only anchor tools.go:1245 wrong (listCatalog); correct anchor is snapshot() tools.go:739 consumed by searchTools; cite :1245 only for list_catalog. Fix all occurrences (:44,:262,:311,:328 region).\n- TM2-10 (CR LOW): design fix 4 wording vs T1 \u2014 state F9/F11 absence file-scoped, P7/P8 presence section-local; align critic-handoff wording.\nVerify against HEAD 5c685b2 + development-workflow W14. Output COMPLETE revised spec as r4, all specdd sections preserved, no other scope change.",
+   "solutionSpace": "one repair shape per finding given"
+  }
+ ]
+}

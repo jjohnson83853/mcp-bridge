@@ -1,0 +1,121 @@
+{
+ "role": "critic",
+ "reviewerId": "critic",
+ "candidateId": "tool-metadata-closure-r2",
+ "revision": "r2",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "REVISE",
+ "findings": [
+  {
+   "id": "TM2-C1",
+   "class": "spec-contract",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:189-192",
+   "summary": "T3 coverage-gap trigger incompatible with fail-on-shipped-behavior RED rule (behavioral failure must BLOCK, production edits forbidden).",
+   "fix": "Coverage-gap RED = T2 failed assertion inventory; added test GREEN on unchanged shipped code; return T3 success to T2 recertification."
+  },
+  {
+   "id": "TM2-C2",
+   "class": "spec-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:170",
+   "summary": "Rollback prescribes git checkout -- README.md CHANGELOG.md, discarding pre-existing user edits.",
+   "fix": "Preserve initial baselines; reverse only task-owned hunks; never restore whole files without task-ownership evidence."
+  },
+  {
+   "id": "TM2-C3",
+   "class": "spec-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:159-168",
+   "summary": "T1 oracle: no positive assertion of replacement eligibility rule; P5 file-wide satisfies both README sites from one paragraph.",
+   "fix": "Section-local positive assertions for replacement target rule; separate intro/later-paragraph checks."
+  },
+  {
+   "id": "TM2-6",
+   "class": "documentation-accuracy",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:9,17,35",
+   "summary": "R4/R12 126.4 omit search_tools + regardless-of-expose qualifier.",
+   "fix": "Align wording across R4/R12/design table."
+  },
+  {
+   "id": "TM2-7",
+   "class": "acceptance-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:218",
+   "summary": "AC4 gap claim wrong: TestServeHybridProgressiveRevealDiscovery + TestReadOnlyHintCrossSurfaceEquality already assert unexposed describe/search equality.",
+   "fix": "Cite them; narrow gap to HTTP-wire search_tools read_only never-exposed unpinned, confirm at T2."
+  }
+ ],
+ "format": "installed",
+ "source": {
+  "path": ".omp/artifacts/toolmeta2/review-ct2-packet.json",
+  "sha256": "4bb11284781f3518c7019176a6b4dd942ada8530e766e5c0082fb1aad380d90d"
+ },
+ "recordedAt": "2026-12-15T03:55:00Z",
+ "output": "### Verdict\nREVISE\nSpec ID: tool-metadata-closure\nRevision: r2\nFindings by ID: C1, C2, C3\n\nAnchors below refer to `.omp/artifacts/toolmeta2/spec-r2.md` unless another path is named. PASS/FAIL assesses **specification adequacy**, not executed acceptance; no builds/tests/mutations performed.\n\n| Gate | Assessment | Anchor / reason |\n|---|---|---|\n| AC1 | PASS | :215; six classifications independently checked in `internal/service/tools.go:335\u2013435` |\n| AC2 | FAIL | :216; restart gap depends on unexecutable T3 |\n| AC3 | PASS | :217; fidelity/precedence assertions required |\n| AC4 | FAIL | :218; T3 defect; existing wire-describe coverage also omitted |\n| AC5 | PASS | :219; source/layer/removal requirements retained |\n| AC6 | PASS | :220; publication/refresh requirements retained |\n| AC7 | FAIL | :221; restart certification lacks a coherent gap-repair route |\n| AC8 | PASS | :222; atomic rejection/redacted reporting retained |\n| AC9 | FAIL | T1 oracle incomplete\u2014C3 |\n| AC10 | PASS | :224; strict compatibility preserved |\n| AC11 | FAIL | :225; restart evidence depends on C1 resolution |\n| AC12 | FAIL | :226; race/fresh SOURCE-LINE\u226590% retained, but T3 cannot complete |\n| AC13 | PASS | :227; policy boundary and explicit Gemini limitation retained |\n| R12 | PASS | Substitution table preserves bounded reconciliation |\n| R13 | FAIL | Per-site closure oracle incomplete\u2014C3 |\n| R14 | FAIL | Consolidated certification depends on C1 resolution |\n| R15 | PASS | Conditional tests/no production rewrite/#167 exclusion preserved |\n\n**C1 \u2014 MAJOR, high confidence; TM2-8 confirmed.**  \nAt :189\u2013192, coverage absence triggers T3, yet \u201cthe new/strengthened test must fail on current shipped behavior\u201d; that same failure must BLOCK because production edits are forbidden. Correct-but-untested behavior cannot satisfy both clauses. The parenthetical mapping-RED exception does not resolve the contradictory mandatory sentence. **Amend:** define coverage-gap RED solely as T2\u2019s failed assertion inventory; require the added test GREEN on unchanged shipped code. A behavioral failure remains BLOCKED. Explicitly return successful T3 work to T2 recertification.\n\n**C2 \u2014 MAJOR, high confidence; new rollback defect.**  \nT1/:170 and Release prescribe `git checkout -- README.md CHANGELOG.md`. With pre-existing user edits, this discards unrelated work. **Amend:** preserve initial ownership/baselines and reverse only task-owned hunks; never restore whole files without evidence that all changes are task-owned. Earlier miss reason unknown.\n\n**C3 \u2014 MAJOR, high confidence; TM2-1 remains partially open, TM2-5 confirmed.**  \n:159\u2013168 checks absence of \u201cEntries must name tools\u201d but never positively checks the replacement eligibility rule. Deleting the CHANGELOG exceptions rule passes; file-wide P5 can also satisfy both README sites from one paragraph. **Amend:** add section-local positive assertions for the replacement target rule and separate exceptions-introduction/later-paragraph checks.\n\n**Verified closures/limits:** TM2-2 and TM2-4 closed in the proposed design. TM2-3 is partial: citations improve, but `cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go:185\u2013254` already asserts unexposed-session describe behavior; narrow the presumed gap accordingly. Observability\u2019s no-runtime-change exception is proportionate and tied to AC8/12/13. No dependency additions. Runtime certification remains outstanding; this verdict grants no execution permission.",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/spec-r2.md",
+   "sha256": "388b904721fe73dfb5ff55c8c8d0394497fb2278edd6eb24af196f89506f2c0d"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/ticket-digest.md",
+   "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/refiner-assessment.md",
+   "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.scratch/tool-metadata/spec.md",
+   "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/review-cr1-output.md",
+   "sha256": "f1c81ab06404152c1e120f19f833a33db578b4b5fea3bdda164f294e7e508da7"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewToolMetadataClosureR2",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "tool-metadata-closure-r2",
+   "targetRevision": "r2",
+   "taskSha256": "5a956e1f48a2728834879cb256ba553d7982989902a16b669588b85df1dcbf2c",
+   "instructionsSha256": "0c131c1f836da5d732383b8c284d6c35626e2ee900eafff68def05d8f30ca4c4",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  },
+  {
+   "name": "CriticToolMetadataClosureR2",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "tool-metadata-closure-r2",
+   "targetRevision": "r2",
+   "taskSha256": "23050fa6a373322ad0ee100d36bc14fe89f3d5c139897bed6edc881e4d4e9e40",
+   "instructionsSha256": "0c131c1f836da5d732383b8c284d6c35626e2ee900eafff68def05d8f30ca4c4",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  }
+ ],
+ "invocationId": "97e6156c-c85e-43b7-9bbd-90c8c9c00ae8"
+}

@@ -1,0 +1,16 @@
+{
+ "taskId": "T3",
+ "paths": [
+  "cmd/mcp-bridge/serve_hybrid_metadata_source_test.go",
+  "cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go",
+  "cmd/mcp-bridge/serve_hybrid_metadata_defaults_test.go",
+  "internal/service/read_only_discovery_test.go",
+  "internal/storage/snapshot_v1_compat_test.go"
+ ],
+ "blockerIds": [],
+ "sourceId": "owner-authorization-toolmeta2-r5",
+ "explicit": true,
+ "timedOut": false,
+ "automatic": false,
+ "supersededSourceIds": []
+}

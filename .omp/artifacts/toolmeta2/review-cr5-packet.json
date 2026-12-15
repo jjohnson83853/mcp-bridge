@@ -1,0 +1,85 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "tool-metadata-closure-r5",
+ "revision": "r5",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "TM2-12",
+   "class": "documentation-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r5.md:273",
+   "summary": "Extra blank line in evidence region vs r4 (whitespace-only delta).",
+   "fix": "Remove duplicate blank line; optional, not blocking."
+  }
+ ],
+ "format": "installed",
+ "source": {
+  "path": ".omp/artifacts/toolmeta2/review-cr5-packet.json",
+  "sha256": "8568ed1daa7662a93a246513d0f99a34e59be3db9f1b9a109eefcf04dfa9e16c"
+ },
+ "recordedAt": "2026-12-15T05:05:00Z",
+ "output": "## Code Review Summary\n**Mode/Pass:** Specification, repair delta verification r4\u2192r5; candidate `tool-metadata-closure-r5`, author planner, HEAD `5c685b2` (read-only).\n**Files Reviewed:** `.omp/artifacts/toolmeta2/spec-r5.md` (full), `.omp/artifacts/toolmeta2/spec-r4.md` (comparison), `candidate-request-r5.json`, `state-r4-archive.json`, `bootstrap-seed.json`, `build-seed-r5.mjs`, `review-cr4-output.md`.\n**Total Issues:** 1 (LOW)\n\n### By Severity\n- CRITICAL: 0\n- HIGH: 0\n- MEDIUM: 0\n- LOW: 1\n\n### Issues\n[LOW][whitespace-delta] Extra blank line in r5 evidence region\nFile: `.omp/artifacts/toolmeta2/spec-r5.md:273`\nID: TM2-12 (new)\nConfidence: HIGH\nIssue: The claimed delta is ownerTaskIds plus revision labels, but r5 also adds an extra blank line between the T3 AUTO-DECISION line (r5:271) and the `UNKNOWN` paragraph (r5:274). r4 has a single blank line (r4:272) before its corresponding paragraph at r4:273. This shifts subsequent lines by one and has no semantic effect, but the delta is not strictly exact.\nFix: Remove the duplicate blank line at r5:273 so the evidence-region spacing matches r4; optional editorial cleanup, not blocking.\n\n### Closed prior\n- r4 approval basis preserved: design and envelope section hashes match r4 exactly (`909b94cc\u2026`, `a3f24303\u2026`); requirements differ only at the header revision label (r5:4; raw R12\u2013R15 lines verified identical); tasks differ only at AC3/AC6 `ownerTaskIds`.\n- AC3 (`spec-r5.md:87`) and AC6 (`:90`) retain requirementIds, `method: \"test\"`, and `requiredEvidenceKinds: [\"test\"]`; only `ownerTaskIds` adds `\"T3\"` (`[\"T2\",\"T3\"]`).\n- T3 ownership now consistent: T3 ledger `acceptanceIds` (`:120`) includes AC3/AC6, acceptance-section owners include T3, and T3 narrative acceptance list (`:201`: AC2, AC3, AC4, AC6, AC7, AC11, AC12) matches all T3-owned ACs.\n- Revision labels updated at `:4` and `:218`; historical r4/repair references intentionally unchanged. No other semantic change found.\n- Prior CR4 LOW advisory TM2-11 (T2 ledger `effects.paths` fixed filename at `:111`) remains unchanged and outside this delta; retained without reopening.\n\n### Verification Limits\nRead-only review; no shell/hash/diff tool available, so the supplied r5 SHA256 was not independently recomputed. Delta verification used bounded raw/range reads of both specs, long-line inventory comparison, and supplied r4/r5 section-binding hashes. README/CHANGELOG and parent spec were not re-read because the r5 delta does not touch them; runtime/evidence execution remains T2 work.\n\n### Recommendation\nAPPROVE",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/spec-r5.md",
+   "sha256": "2ecd9299f448f6dbaf536245e11b3fbe8e845beebb3b26b91b4d5ae75dbbafa4"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/ticket-digest.md",
+   "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/refiner-assessment.md",
+   "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.scratch/tool-metadata/spec.md",
+   "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/review-ct4-output.md",
+   "sha256": "cc5820214a7a49462f624495bc3351a05e7282d04214f995e9582c8c847994cd"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewToolMetadataClosureR5",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "tool-metadata-closure-r5",
+   "targetRevision": "r5",
+   "taskSha256": "02a0c8603cf5683fe19dfe4ae4f8f84e7d1a2b6592ea275fdc808f1c1b1090f3",
+   "instructionsSha256": "b14f35859ffdac9609b7c1ad6b957c32f391437a56627501e44562d14d823c97",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  },
+  {
+   "name": "CriticToolMetadataClosureR5",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "tool-metadata-closure-r5",
+   "targetRevision": "r5",
+   "taskSha256": "a3d774d47b7648083f2f1f01b13e57e39d495e55a850c69b2906a7c190e9077a",
+   "instructionsSha256": "b14f35859ffdac9609b7c1ad6b957c32f391437a56627501e44562d14d823c97",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  }
+ ],
+ "invocationId": "879df204-7532-433e-9b62-9d576495450d"
+}

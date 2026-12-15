@@ -1,0 +1,50 @@
+{
+ "candidateId": "tool-metadata-closure-r3",
+ "revision": "r3",
+ "feature": "tool-metadata-closure",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": ".omp/artifacts/toolmeta2/spec-r3.md",
+   "sha256": "df275c95e297a7220aa1a9bf5b61d3c40b944abd06bffbbc62ca9838f2261774"
+  },
+  {
+   "path": ".omp/artifacts/toolmeta2/ticket-digest.md",
+   "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+  },
+  {
+   "path": ".omp/artifacts/toolmeta2/refiner-assessment.md",
+   "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+  },
+  {
+   "path": ".scratch/tool-metadata/spec.md",
+   "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+  },
+  {
+   "path": ".omp/artifacts/toolmeta2/review-cr2-output.md",
+   "sha256": "a7206450476ee48e5ca1c83f124452523c2813d390aedc49d982fd10f2af3bcd"
+  },
+  {
+   "path": ".omp/artifacts/toolmeta2/review-ct2-output.md",
+   "sha256": "b939b615dbae4e8f9eb60017939dc1529b8e9301a19b10823b7803d8b0e70dd7"
+  }
+ ],
+ "reviewers": [
+  {
+   "name": "ReviewToolMetadataClosureR3",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "native": true,
+   "payloadPath": ".omp/artifacts/toolmeta2/cr3-payload.json"
+  },
+  {
+   "name": "CriticToolMetadataClosureR3",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "native": true,
+   "payloadPath": ".omp/artifacts/toolmeta2/ct3-payload.json"
+  }
+ ]
+}

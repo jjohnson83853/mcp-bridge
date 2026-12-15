@@ -1,19 +1,49 @@
 {
-  "task_id": "T1",
-  "status": "COMPLETED",
-  "acceptance": ["AC2", "AC6"],
-  "spec": ".omp/artifacts/prompt-cross-index-r2-spec-r2.md",
-  "spec_sha256": "bfd0049b72c48e5deb1bd0e5ad26965b57e6313bd6275472a79eb10eeec30be9",
-  "commands": [
-    {"command": "go test ./internal/storage/ -count=1", "phase": "RED", "exit_code": 1, "note": "build failed: undefined PromptIdentity/IndexPrompts, unknown EmbeddingContentHash/Embeddings fields"},
-    {"command": "gofmt -w internal/storage/snapshot.go internal/storage/index.go internal/storage/store_test.go internal/storage/prompts_edge_test.go && go test ./internal/storage/ -count=1", "phase": "GREEN", "exit_code": 0, "note": "ok github.com/jjohnson83853/mcp-bridge/internal/storage"}
-  ],
-  "files": [
-    "internal/storage/snapshot.go",
-    "internal/storage/index.go",
-    "internal/storage/store_test.go",
-    "internal/storage/prompts_edge_test.go",
-    ".omp/artifacts/receipt_T1.json"
-  ],
-  "summary": "Prompt.EmbeddingContentHash omitempty, PromptSnapshot.Embeddings omitempty reusing Embedding, PromptIdentity JSON-array [prompt,serverID,rawName] beside unchanged ToolIdentity, Validate utf8/hex/unique-identity/identity-hash agreement + mirrored embedding well-formedness, IndexPrompts per-server replace with hash-retain drop and canonical (server,raw)/identity ordering. Oracles: TestPromptSnapshotEmbeddingRoundTrip, changed/removed drop, disjointness incl separator names, invalid-UTF8 Validate/IndexPrompts rejection."
+ "task_id": "T1",
+ "status": "COMPLETED",
+ "artifact_receipt": ".omp/artifacts/receipt_T1.json",
+ "telemetry_ref": null,
+ "summary": "Docs reconciliation per spec r4 design fixes 1-6: README/CHANGELOG contradiction sites fixed; per-site F1-F11/P1-P8 RED->GREEN oracle all PASS; git diff --check exit 0; baseline captured pre-edit (both files clean); no code edits.",
+ "error_code": null,
+ "mode": "IMPLEMENTATION",
+ "edits": [
+  "README.md:523-527 defaults opening",
+  "README.md:571-584 later defaults paragraph+risk sentence",
+  "README.md:588-592 exceptions intro (P5a)",
+  "README.md:607-613 exceptions later paragraph (P5b)",
+  "CHANGELOG.md:74-81 exceptions entry target rule",
+  "CHANGELOG.md:89-95 defaults entry",
+  "CHANGELOG.md:130-140 built-in entry six-tool scope"
+ ],
+ "commands": [
+  {
+   "command": "sha256sum README.md CHANGELOG.md (baseline)",
+   "exit_code": 0,
+   "result": "README b520af75..., CHANGELOG 2742f71b...; both clean vs HEAD"
+  },
+  {
+   "command": "per-site F1-F11 absence wrappers + P1-P8 presence checks pre-edit (RED)",
+   "exit_code": 0,
+   "result": "all F present, all P absent as expected (EV-T1-red-grep)"
+  },
+  {
+   "command": "per-site oracle re-run post-edit (GREEN)",
+   "exit_code": 0,
+   "result": "F1-F11 absent, P1-P8 present incl P5a/P5b/P7/P8 slices"
+  },
+  {
+   "command": "git diff --check",
+   "exit_code": 0,
+   "result": "clean; diff stat CHANGELOG 34, README 38 lines"
+  },
+  {
+   "command": "git diff --stat (EV-T1-docs-diff)",
+   "exit_code": 0,
+   "result": "2 files, 47 insertions, 25 deletions"
+  }
+ ],
+ "witnesses": [
+  ".omp/artifacts/toolmeta2/engineer-receipt-T1.json",
+  "EV-T1-baseline in receipt commands"
+ ]
 }

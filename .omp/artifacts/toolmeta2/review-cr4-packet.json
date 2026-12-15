@@ -1,0 +1,85 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "tool-metadata-closure-r4",
+ "revision": "r4",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "TM2-11",
+   "class": "spec-contract",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r4.md:111",
+   "summary": "Ledger T2 effects.paths names fixed base file, not W14 fresh-name pattern; envelope does not authorize that literal path.",
+   "fix": "Change T2 effect path to naming pattern/glob .omp/artifacts/tool-metadata-closure-ac1-13-evidence-*.md."
+  }
+ ],
+ "format": "installed",
+ "source": {
+  "path": ".omp/artifacts/toolmeta2/review-cr4-packet.json",
+  "sha256": "28eadaecdc17fc8b7ad0f28a1e7e86e32a0fb1eee95be504353261faeebdc860"
+ },
+ "recordedAt": "2026-12-15T04:20:00Z",
+ "output": "## Code Review Summary\n\n**Mode/Pass:** Specification, repair round (r3\u2192r4 delta verification plus C4/TM2-9/TM2-10 closure check) \u2014 candidate `tool-metadata-closure-r4`, `.omp/artifacts/toolmeta2/spec-r4.md`, HEAD `5c685b2`.\n**Files Reviewed:** 4 bound inputs (`spec-r4.md` full, `CHANGELOG.md:72-85`, `internal/service/tools.go:715-745,1084-1101,1158-1250`, `workflow-policy/development-workflow.md:29-45`); unchanged spec sections rely on prior CR3/CT3 coverage of the same bound inputs.\n**Total Issues:** 1 (LOW)\n\n### By Severity\n- CRITICAL: 0\n- HIGH: 0\n- MEDIUM: 0\n- LOW: 1\n\n### Issues\n[LOW] Ledger T2 `effects.paths` still names the fixed base file, not the W14 fresh-name pattern\nFile: `.omp/artifacts/toolmeta2/spec-r4.md:111`\nID: TM2-11 (new, residual from C4 repair)\nConfidence: HIGH\nIssue: The task projection authorizes T2 to write `\".omp/artifacts/tool-metadata-closure-ac1-13-evidence.md\"`, while R14, design, T2 write set, envelope (`:211`), and release table require `<base>-<sha256-prefix>-<UTC-compact-timestamp>.md` on every run. The design explicitly states the base is \u201ca naming base, not a fixed path\u201d. Normative clauses are correct, so the invariant stands, but the machine projection names a path the envelope does not authorize.\nFix: Change the T2 effect path to the naming pattern (or base-prefix glob, e.g. `.omp/artifacts/tool-metadata-closure-ac1-13-evidence-*.md`) so effects conform to R14/envelope.\n\n### Closed prior findings\n- **C4 \u2014 CLOSED (HIGH):** Independently verified. R14 (`:19`), design (`:55`), W09E (`:64`), T2 write set (`:189`), T2 recertification duty (`:191`), T3 routing (`:199`), envelope (`:211,213`), release rows (`:299,301`), critic #8 (`:320`) and closure table (`:335`) all require a fresh W14 digest/timestamp-named artifact per T2 run including recertification, prior artifacts byte-preserved, successor referencing prior paths + resolved inventory + new results. Text sweep found no surviving non-negated instruction to amend/append/overwrite an evidence artifact \u2014 remaining \u201camend\u201d hits are negations, prohibited-list entries, T3 amendment, or rejected alternatives (`:22,64,70,118,196,200,201,213,299,301`). Matches W14 verbatim (`development-workflow.md:37`).\n- **TM2-9 \u2014 CLOSED (LOW):** Design anchor (`:44`) cites `snapshot()` at `tools.go:739` (`ReadOnly: effectiveReadOnlyHint(assembly, &binding)`, confirmed at HEAD) consumed by `searchTools`, with `:1245` restricted to `list_catalog` inside `listCatalog` (`:1158`, confirmed). Evidence (`:264`), critic #1 (`:313`), and TM2-6 row (`:331`) match; no `search_tools`-at-`:1245` citation remains.\n- **TM2-10 \u2014 CLOSED (LOW):** Design fix 4 (`:49`), W09E (`:68`), T1 oracle (`:151,160-162,163,171-172`), AC5 (`:228`), and critic row (`:330`) consistently state F9/F11 absence is file-scoped and P7/P8 presence is section-local; no conflicting \u201cagainst the section slice\u201d wording for F9/F11 survives. CHANGELOG lines 77\u201378 confirm the split-tail fixture F11 targets.\n- Retained from CR3 without reopening: TM2-5/C3, TM2-6, TM2-7, TM2-8/C1, C1, C2; no r4 change touches these clauses.\n\n### Verification Limits\nRead-only inspection only; no tests, builds, coverage, or oracle commands executed. The supplied candidate SHA256 was not independently recomputed (no hashing/shell tool in this read-only profile). Parent `.scratch/tool-metadata/spec.md` and full README were not re-read in this repair pass; their prior-round coverage remains bound to the unchanged requirements, and no r4 edit touched them. Runtime evidence and artifact creation remain T2 work.\n\n### Recommendation\nAPPROVE",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/spec-r4.md",
+   "sha256": "d6d8a373809bbab2fd39f2e579f6cd4bbd1e24316c8a17cf30bf36958f2c23fe"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/ticket-digest.md",
+   "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/refiner-assessment.md",
+   "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.scratch/tool-metadata/spec.md",
+   "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/review-ct3-output.md",
+   "sha256": "8f7974e4c276efe6e70d3663a38b2cc9f4080bc1b5bf93f29d3928eb1a627343"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewToolMetadataClosureR4",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "tool-metadata-closure-r4",
+   "targetRevision": "r4",
+   "taskSha256": "929db14c0e6e141c6f281a1489b2e8c239d6f2f4d71c0fe2168634d9d923e7bb",
+   "instructionsSha256": "fcdffb6e8be567a482aeeb2e79d85e4febd058dda5f143a30b382added7ff9eb",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  },
+  {
+   "name": "CriticToolMetadataClosureR4",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "tool-metadata-closure-r4",
+   "targetRevision": "r4",
+   "taskSha256": "f188f9e589920eee1b43dc0c4324914cb464211f5730857c66980e9fe4f135a7",
+   "instructionsSha256": "fcdffb6e8be567a482aeeb2e79d85e4febd058dda5f143a30b382added7ff9eb",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  }
+ ],
+ "invocationId": "a06e5f91-c57d-431a-9678-5d4e81333076"
+}

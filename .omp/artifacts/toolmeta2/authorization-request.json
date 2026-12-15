@@ -1,0 +1,15 @@
+{
+ "artifact": {
+  "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/owner-authorization.txt",
+  "sha256": "09b69f37381d4eb5830811656d286b626a0061737d1c8619bb6523142885fb20"
+ },
+ "branchId": "tool-metadata-closure-r1",
+ "locator": ".omp/artifacts/toolmeta2/owner-authorization.txt",
+ "recordedAt": "2026-12-15T03:10:00Z",
+ "sourceId": "owner-authorization-toolmeta2",
+ "taskIds": [
+  "T1",
+  "T2",
+  "T3"
+ ]
+}

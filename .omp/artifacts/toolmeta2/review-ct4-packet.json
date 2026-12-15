@@ -1,0 +1,85 @@
+{
+ "role": "critic",
+ "reviewerId": "critic",
+ "candidateId": "tool-metadata-closure-r4",
+ "revision": "r4",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "PASS",
+ "findings": [
+  {
+   "id": "TM2-11",
+   "class": "spec-contract",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r4.md:111",
+   "summary": "Ledger T2 effects path fixed base vs W14 pattern (advisory).",
+   "fix": "Use pattern/glob path."
+  }
+ ],
+ "format": "installed",
+ "source": {
+  "path": ".omp/artifacts/toolmeta2/review-ct4-packet.json",
+  "sha256": "089753a577c646bdb0665a4445466fa9462d11896bf4a6d6fb6a8a2e34296845"
+ },
+ "recordedAt": "2026-12-15T04:25:00Z",
+ "output": "### Verdict\nPASS\nSpec ID: tool-metadata-closure\nRevision: r4\nFindings by ID: TM2-11 (MINOR, advisory)\n\n**Gates assess specification adequacy\u2014not executed acceptance.**\n\n| AC | Gate | Basis |\n|---|---|---|\n| AC1 | PASS | Built-in classifications; zero-operation wire checks |\n| AC2 | PASS | Per-field preservation; restart-gap inventory and recertification |\n| AC3 | PASS | Normalization, presence, inheritance and explicit-false assertions |\n| AC4 | PASS | Unpinned scope; narrowed HTTP-wire gap and conditional coverage |\n| AC5 | PASS | Provenance, removal and section-local eligibility checks |\n| AC6 | PASS | Metadata-only refresh/reload publication |\n| AC7 | PASS | Lifecycle/restart assertions; no unasserted closure |\n| AC8 | PASS | Atomic failure, isolation and redacted reporting |\n| AC9 | PASS | Advisory boundary and per-site documentation oracle |\n| AC10 | PASS | Strict compatibility; protected production contracts |\n| AC11 | PASS | Controlled HTTP seam; no mutable upstream probes |\n| AC12 | PASS | Fresh profile, race and SOURCE-LINE gate; immutable run evidence |\n| AC13 | PASS | Policy limits, justified telemetry exception, exact Gemini limitation |\n\n**Closures independently verified**\n- **C4:** r4 requirements, design, T2/T3, envelope and recovery consistently require fresh W14-named artifacts, unchanged prior records, and successor references to prior paths, resolved inventory and new results (`spec-r4.md:19,55,189\u2013213,299\u2013301`). Matches installed `development-workflow.md` W14.\n- **TM2-9:** search snapshot produces effective hints at `internal/service/tools.go:739`; searcher construction consumes that snapshot (`:700`), and search emission uses `result.ReadOnly` (`:1942`). `:1245` belongs to `listCatalog`, not search.\n- **TM2-10:** F9/F11 absence remains file-scoped; P7/P8 presence remains exceptions-section-local (`spec-r4.md:49,151\u2013172,228,330`). `CHANGELOG.md:77\u201378` confirms the split-tail counterexample.\n\n**TM2-11 \u2014 MINOR; high confidence.**  \n`spec-r4.md:111` retains the fixed evidence filename in T2\u2019s machine projection, unlike its normative fresh-name envelope. This can mislead task tooling, but does not authorize overwriting. Minimal amendment: replace that effect path with `.omp/artifacts/tool-metadata-closure-ac1-13-evidence-*.md`. This retains the existing reviewer ID; it does not reopen C4.\n\n**Coverage/limits:** Assessed R\u2192AC\u2192T, W09E repair consequences, conditional testing, baseline-preserving rollback and section 7\u2019s proportionate exception. Spot-checked README/CHANGELOG contradictions and effective hint/describe paths. No third-party packages introduced. No edits, builds or tests performed; supplied SHA256 was not independently recomputed. Runtime certification remains T2 work. No approvals invalidated; technical PASS grants no execution permission.",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/spec-r4.md",
+   "sha256": "d6d8a373809bbab2fd39f2e579f6cd4bbd1e24316c8a17cf30bf36958f2c23fe"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/ticket-digest.md",
+   "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/refiner-assessment.md",
+   "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.scratch/tool-metadata/spec.md",
+   "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/review-ct3-output.md",
+   "sha256": "8f7974e4c276efe6e70d3663a38b2cc9f4080bc1b5bf93f29d3928eb1a627343"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewToolMetadataClosureR4",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "tool-metadata-closure-r4",
+   "targetRevision": "r4",
+   "taskSha256": "929db14c0e6e141c6f281a1489b2e8c239d6f2f4d71c0fe2168634d9d923e7bb",
+   "instructionsSha256": "fcdffb6e8be567a482aeeb2e79d85e4febd058dda5f143a30b382added7ff9eb",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  },
+  {
+   "name": "CriticToolMetadataClosureR4",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "tool-metadata-closure-r4",
+   "targetRevision": "r4",
+   "taskSha256": "f188f9e589920eee1b43dc0c4324914cb464211f5730857c66980e9fe4f135a7",
+   "instructionsSha256": "fcdffb6e8be567a482aeeb2e79d85e4febd058dda5f143a30b382added7ff9eb",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  }
+ ],
+ "invocationId": "9e4e1210-9b90-4cea-a839-e2be54af070d"
+}

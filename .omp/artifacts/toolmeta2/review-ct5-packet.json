@@ -1,0 +1,85 @@
+{
+ "role": "critic",
+ "reviewerId": "critic",
+ "candidateId": "tool-metadata-closure-r5",
+ "revision": "r5",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "PASS",
+ "findings": [
+  {
+   "id": "TM2-12",
+   "class": "documentation-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r5.md:273",
+   "summary": "Whitespace-only extra blank line (advisory).",
+   "fix": "Remove; optional."
+  }
+ ],
+ "format": "installed",
+ "source": {
+  "path": ".omp/artifacts/toolmeta2/review-ct5-packet.json",
+  "sha256": "c5a1da80c921dc01991fb3b9f94f7928154c80815869ea376a2bf81b3f0d5c80"
+ },
+ "recordedAt": "2026-12-15T05:10:00Z",
+ "output": "### Verdict\nPASS\nSpec ID: tool-metadata-closure\nRevision: r5\nFindings by ID: TM2-12 (MINOR, advisory; independently verified)\n\n**Specification adequacy only\u2014not executed acceptance.**\n\n| AC | Gate | Assessment |\n|---|---|---|\n| AC1 | PASS | Classification and zero-operation requirements unchanged |\n| AC2 | PASS | Preservation/restart requirements unchanged |\n| AC3 | PASS | T3 ownership repaired; test method/evidence unchanged |\n| AC4 | PASS | Unpinned scope and wire-gap obligations unchanged |\n| AC5 | PASS | Provenance/removal requirements unchanged |\n| AC6 | PASS | T3 ownership repaired; test method/evidence unchanged |\n| AC7 | PASS | Lifecycle/restart requirements unchanged |\n| AC8 | PASS | Atomic rejection/redaction requirements unchanged |\n| AC9 | PASS | Advisory boundary/documentation oracle unchanged |\n| AC10 | PASS | Compatibility constraints unchanged |\n| AC11 | PASS | HTTP-seam evidence requirements unchanged |\n| AC12 | PASS | Coverage, race and recertification gates unchanged |\n| AC13 | PASS | Policy/telemetry/Gemini requirements unchanged |\n\n**Verified repair:** `.omp/artifacts/toolmeta2/spec-r5.md:87,90` adds T3 to AC3/AC6 owners. Both retain their requirement mappings, `method:\"test\"` and `requiredEvidenceKinds:[\"test\"]`. Ownership now matches T3\u2019s ledger and narrative acceptance lists (`:120,201`). T3\u2019s trigger, prohibited production changes, first-run GREEN requirement and mandatory T2 recertification remain unchanged (`:191\u2013201`).\n\n**Delta qualification \u2014 TM2-12:** The claimed literal delta is not exact: r5 also adds one blank line at `spec-r5.md:273`, compared with r4\u2019s evidence-region spacing. Consequence: line-number shift only; no acceptance or execution change. Confidence: high. Optional amendment: remove the duplicate blank line. Retains the existing reviewer finding ID.\n\nNo other semantic change identified in compared contracts. AC1\u2013AC13 acceptance text matches r4 (`spec-r4.md` / `spec-r5.md:224\u2013236`). Supplied section bindings also match for design and envelope (`state-r4-archive.json:9\u201325`; `bootstrap-seed.json:10\u201326`).\n\n**Coverage/limits:** Independently checked ownership, adjacent conditional-task safeguards, W09E invariants, immutable recertification evidence, rollback and section 7\u2019s justified telemetry exception. Reused `review-ct4-output.md` and current `review-cr5-output.md`; their verdicts were not treated as closure proof. No third-party package introduced by this specification repair.\n\nNo executable local diff/hash capability was available; comparison used raw/range reads and supplied bindings, not independently recomputed hashes. No edits, builds or tests performed. Uncommitted T1/T3 implementation is not certified here. No new blocking finding or further invalidated task identified; r4 observations do not authorize r5 execution. Technical PASS preserves all user checkpoints.",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/spec-r5.md",
+   "sha256": "2ecd9299f448f6dbaf536245e11b3fbe8e845beebb3b26b91b4d5ae75dbbafa4"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/ticket-digest.md",
+   "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/refiner-assessment.md",
+   "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.scratch/tool-metadata/spec.md",
+   "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/review-ct4-output.md",
+   "sha256": "cc5820214a7a49462f624495bc3351a05e7282d04214f995e9582c8c847994cd"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewToolMetadataClosureR5",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "tool-metadata-closure-r5",
+   "targetRevision": "r5",
+   "taskSha256": "02a0c8603cf5683fe19dfe4ae4f8f84e7d1a2b6592ea275fdc808f1c1b1090f3",
+   "instructionsSha256": "b14f35859ffdac9609b7c1ad6b957c32f391437a56627501e44562d14d823c97",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  },
+  {
+   "name": "CriticToolMetadataClosureR5",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "tool-metadata-closure-r5",
+   "targetRevision": "r5",
+   "taskSha256": "a3d774d47b7648083f2f1f01b13e57e39d495e55a850c69b2906a7c190e9077a",
+   "instructionsSha256": "b14f35859ffdac9609b7c1ad6b957c32f391437a56627501e44562d14d823c97",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  }
+ ],
+ "invocationId": "ba338038-4562-4e6c-84c4-66132a9362a1"
+}

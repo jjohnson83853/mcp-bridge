@@ -1,0 +1,12 @@
+{
+ "intent": "Verifying tool-metadata closure implementation",
+ "instructions": "Read-only independent implementation verification for tool-metadata-closure r5 (spec .omp/artifacts/toolmeta2/spec-r5.md sha256 2ecd9299f448f6dbaf536245e11b3fbe8e845beebb3b26b91b4d5ae75dbbafa4). No edits/builds/tests runs beyond reading; you may run read-only git diff/log.\nVerify assembled candidate vs spec: (1) T1 docs diff README.md/CHANGELOG.md vs EV-T1-baseline (anchors in .omp/artifacts/receipt_T1.json + .omp/artifacts/toolmeta2/engineer-receipt-T1.json) \u2014 six design fixes present, no code files changed by T1; (2) T3 tests only additions in cmd/mcp-bridge/serve_hybrid_metadata_source_test.go + serve_hybrid_progressive_reveal_test.go, no production edits (git diff --stat); (3) evidence artifacts chain: attempt-1 BLOCKED preserved, recert-1, successor .omp/artifacts/tool-metadata-closure-ac1-13-evidence-e56ffb9372a1-20261215T015328Z.md claims AC1-13 PASS + covcheck 90.4% + rollback rehearsal \u2014 spot-check claims against test names/assertions cited; (4) receipts_T1/T2/T3 canonical valid.\nOutput: verdict PASS/FAIL with findings by severity + file:line anchors; list any discrepancy. No approval authority beyond evidence.",
+ "tasks": [
+  {
+   "name": "VerifyToolMetadataImpl",
+   "agent": "verifier",
+   "task": "Read-only independent implementation verification for tool-metadata-closure r5 (spec .omp/artifacts/toolmeta2/spec-r5.md sha256 2ecd9299f448f6dbaf536245e11b3fbe8e845beebb3b26b91b4d5ae75dbbafa4). No edits/builds/tests runs beyond reading; you may run read-only git diff/log.\nVerify assembled candidate vs spec: (1) T1 docs diff README.md/CHANGELOG.md vs EV-T1-baseline (anchors in .omp/artifacts/receipt_T1.json + .omp/artifacts/toolmeta2/engineer-receipt-T1.json) \u2014 six design fixes present, no code files changed by T1; (2) T3 tests only additions in cmd/mcp-bridge/serve_hybrid_metadata_source_test.go + serve_hybrid_progressive_reveal_test.go, no production edits (git diff --stat); (3) evidence artifacts chain: attempt-1 BLOCKED preserved, recert-1, successor .omp/artifacts/tool-metadata-closure-ac1-13-evidence-e56ffb9372a1-20261215T015328Z.md claims AC1-13 PASS + covcheck 90.4% + rollback rehearsal \u2014 spot-check claims against test names/assertions cited; (4) receipts_T1/T2/T3 canonical valid.\nOutput: verdict PASS/FAIL with findings by severity + file:line anchors; list any discrepancy. No approval authority beyond evidence.",
+   "solutionSpace": "one verification pass"
+  }
+ ]
+}

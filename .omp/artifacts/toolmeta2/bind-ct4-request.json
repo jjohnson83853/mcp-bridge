@@ -1,0 +1,82 @@
+{
+ "binding": {
+  "role": "critic",
+  "candidateId": "tool-metadata-closure-r4",
+  "reviewerId": "critic",
+  "authorIds": [
+   "planner"
+  ],
+  "inputs": [
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/spec-r4.md",
+    "sha256": "d6d8a373809bbab2fd39f2e579f6cd4bbd1e24316c8a17cf30bf36958f2c23fe"
+   },
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/ticket-digest.md",
+    "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+   },
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/refiner-assessment.md",
+    "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+   },
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.scratch/tool-metadata/spec.md",
+    "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+   },
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/review-ct3-output.md",
+    "sha256": "8f7974e4c276efe6e70d3663a38b2cc9f4080bc1b5bf93f29d3928eb1a627343"
+   }
+  ],
+  "dispatches": [
+   {
+    "name": "ReviewToolMetadataClosureR4",
+    "agent": "code-reviewer",
+    "reviewerId": "code-reviewer",
+    "targetCandidateId": "tool-metadata-closure-r4",
+    "targetRevision": "r4",
+    "taskSha256": "929db14c0e6e141c6f281a1489b2e8c239d6f2f4d71c0fe2168634d9d923e7bb",
+    "instructionsSha256": "fcdffb6e8be567a482aeeb2e79d85e4febd058dda5f143a30b382added7ff9eb",
+    "readSet": {
+     "paths": [
+      ".scratch/tool-metadata/spec.md",
+      "CHANGELOG.md",
+      "README.md"
+     ]
+    }
+   },
+   {
+    "name": "CriticToolMetadataClosureR4",
+    "agent": "critic",
+    "reviewerId": "critic",
+    "targetCandidateId": "tool-metadata-closure-r4",
+    "targetRevision": "r4",
+    "taskSha256": "f188f9e589920eee1b43dc0c4324914cb464211f5730857c66980e9fe4f135a7",
+    "instructionsSha256": "fcdffb6e8be567a482aeeb2e79d85e4febd058dda5f143a30b382added7ff9eb",
+    "readSet": {
+     "paths": [
+      ".scratch/tool-metadata/spec.md",
+      "CHANGELOG.md",
+      "README.md"
+     ]
+    }
+   }
+  ],
+  "verdict": "PASS",
+  "format": "installed",
+  "source": {
+   "path": ".omp/artifacts/toolmeta2/review-ct4-packet.json",
+   "sha256": "8938213ff1a648de3e6ee0b1ee079b9ec171ccc130d80982dfad606289b201d4"
+  },
+  "recordedAt": "2026-12-15T04:25:00Z"
+ },
+ "runBinding": {
+  "agent": "critic",
+  "candidateId": "tool-metadata-closure-r4",
+  "revision": "r4",
+  "reviewerId": "critic",
+  "fingerprint": "143ca07e447417efd27ee5eade218ce5f8a611a847b091f13a8dd0d9b3679cab",
+  "invocationId": "9e4e1210-9b90-4cea-a839-e2be54af070d"
+ },
+ "status": "succeeded"
+}

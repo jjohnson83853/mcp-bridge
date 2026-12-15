@@ -1,0 +1,1 @@
+Owner authorization (chat 2026-12-15): "lets do item 1" — tool-metadata bundle closure slice GH #124-128 per refiner assessment + planner spec r1 (.omp/artifacts/toolmeta2/spec-r1.md). Scope: docs reconciliation + AC1-13 evidence battery; conditional tests only on demonstrated gaps; no production rewrite; #167 excluded.

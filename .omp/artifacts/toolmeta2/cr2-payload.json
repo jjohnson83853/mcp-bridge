@@ -1,0 +1,12 @@
+{
+ "i": "Reviewing tool-metadata closure spec r2",
+ "context": "Repo: /home/opencode/projects/default/mcp-bridge at HEAD 5c685b2. Read-only review; no edits/builds/tests.\nCandidate r2: .omp/artifacts/toolmeta2/spec-r2.md sha256 388b904721fe73dfb5ff55c8c8d0394497fb2278edd6eb24af196f89506f2c0d, candidateId tool-metadata-closure, revision r2, author planner. Prior round: CR1 REQUEST CHANGES seq244 (findings TM2-1..4 in .omp/artifacts/toolmeta2/record-cr1-round-request.json); verify each is closed in r2 (per-site T1 oracle incl CHANGELOG:78/README:574 + six-builtins CHANGELOG entry; README later-paragraph scope fixes; AC2/AC4 citations corrected to actually-asserting tests or T3 demonstrated-gap routing). Scope unchanged: docs reconciliation + AC1-13 battery (race, SOURCE-LINE>=90%); conditional tests only; no production rewrite; #167 excluded.\n\n```review-read-set\n{\"paths\": [\"README.md\", \"CHANGELOG.md\", \".scratch/tool-metadata/spec.md\"]}\n```\n",
+ "tasks": [
+  {
+   "name": "ReviewToolMetadataClosureR2",
+   "agent": "code-reviewer",
+   "task": "Repo: /home/opencode/projects/default/mcp-bridge at HEAD 5c685b2. Read-only review; no edits/builds/tests.\nCandidate r2: .omp/artifacts/toolmeta2/spec-r2.md sha256 388b904721fe73dfb5ff55c8c8d0394497fb2278edd6eb24af196f89506f2c0d, candidateId tool-metadata-closure, revision r2, author planner. Prior round: CR1 REQUEST CHANGES seq244 (findings TM2-1..4 in .omp/artifacts/toolmeta2/record-cr1-round-request.json); verify each is closed in r2 (per-site T1 oracle incl CHANGELOG:78/README:574 + six-builtins CHANGELOG entry; README later-paragraph scope fixes; AC2/AC4 citations corrected to actually-asserting tests or T3 demonstrated-gap routing). Scope unchanged: docs reconciliation + AC1-13 battery (race, SOURCE-LINE>=90%); conditional tests only; no production rewrite; #167 excluded.\nOutput ## Code Review Summary / Files Reviewed / Total Issues / Issues ([SEVERITY] id: summary. File: path:line. Confidence. Fix.) / Closed prior findings / Verification Limits / Recommendation APPROVE or REQUEST CHANGES.",
+   "solutionSpace": "one review: r2 repairs vs HEAD evidence"
+  }
+ ]
+}

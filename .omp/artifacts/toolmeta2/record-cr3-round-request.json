@@ -1,0 +1,29 @@
+{
+ "candidateId": "tool-metadata-closure-r3",
+ "revision": "r3",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "TM2-9",
+   "class": "documentation-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r3.md:44",
+   "summary": "search_tools read_only anchor wrong: tools.go:1245 is listCatalog; snapshot() at :739 is source.",
+   "fix": "Replace anchor with tools.go:739; cite :1245 only for list_catalog."
+  },
+  {
+   "id": "TM2-10",
+   "class": "documentation-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r3.md:49",
+   "summary": "Design fix 4 says F9/F11 exceptions-slice-scoped while T1 defines F1-F11 file-scoped absence.",
+   "fix": "State F9/F11 file-scoped absence, P7/P8 section-local presence; align handoff wording."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/toolmeta2/review-cr3-packet.json",
+ "dispatchName": "ReviewToolMetadataClosureR3",
+ "recordedAt": "2026-12-15T04:05:00Z"
+}

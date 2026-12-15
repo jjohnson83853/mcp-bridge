@@ -1,0 +1,12 @@
+{
+ "i": "Reviewing tool-metadata closure spec r4",
+ "context": "Repo: /home/opencode/projects/default/mcp-bridge at HEAD 5c685b2. Read-only review; no edits/builds/tests.\nCandidate r4: .omp/artifacts/toolmeta2/spec-r4.md sha256 d6d8a373809bbab2fd39f2e579f6cd4bbd1e24316c8a17cf30bf36958f2c23fe, candidateId tool-metadata-closure-r4, revision r4, author planner. Verify closed: C4 (fresh W14-named evidence artifact per T2 run incl recertification; prior artifacts preserved; successor references resolved inventory \u2014 no amend/overwrite anywhere), TM2-9 (search_tools anchor tools.go:739 snapshot(); :1245 only list_catalog), TM2-10 (F9/F11 file-scoped absence vs P7/P8 section-local presence wording aligned). Prior rounds CR3 APPROVE seq246 (2 LOW), CT3 REVISE C4 only.\n\n```review-read-set\n{\"paths\": [\"README.md\", \"CHANGELOG.md\", \".scratch/tool-metadata/spec.md\"]}\n```\n",
+ "tasks": [
+  {
+   "name": "ReviewToolMetadataClosureR4",
+   "agent": "code-reviewer",
+   "task": "Repo: /home/opencode/projects/default/mcp-bridge at HEAD 5c685b2. Read-only review; no edits/builds/tests.\nCandidate r4: .omp/artifacts/toolmeta2/spec-r4.md sha256 d6d8a373809bbab2fd39f2e579f6cd4bbd1e24316c8a17cf30bf36958f2c23fe, candidateId tool-metadata-closure-r4, revision r4, author planner. Verify closed: C4 (fresh W14-named evidence artifact per T2 run incl recertification; prior artifacts preserved; successor references resolved inventory \u2014 no amend/overwrite anywhere), TM2-9 (search_tools anchor tools.go:739 snapshot(); :1245 only list_catalog), TM2-10 (F9/F11 file-scoped absence vs P7/P8 section-local presence wording aligned). Prior rounds CR3 APPROVE seq246 (2 LOW), CT3 REVISE C4 only.\nOutput ## Code Review Summary / Files Reviewed / Total Issues / Issues / Closed prior findings / Verification Limits / Recommendation APPROVE or REQUEST CHANGES.",
+   "solutionSpace": "one review: r4 repairs vs HEAD/W14"
+  }
+ ]
+}

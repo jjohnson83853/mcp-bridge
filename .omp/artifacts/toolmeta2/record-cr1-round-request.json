@@ -1,0 +1,47 @@
+{
+ "candidateId": "tool-metadata-closure",
+ "revision": "r1",
+ "reviewerId": "code-reviewer",
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "TM2-1",
+   "class": "spec-contract",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r1.md:147",
+   "summary": "T1 RED/GREEN grep oracle returns 4 lines not five; misses CHANGELOG.md:78 and README.md:574 sites; plain grep exit 1 on no-match conflicts with exit-0 rule.",
+   "fix": "Extend/replace pattern with per-site assertions for all five edits plus risk sentence; specify no-match expected handling."
+  },
+  {
+   "id": "TM2-2",
+   "class": "documentation-accuracy",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r1.md:45; README.md:568-602",
+   "summary": "Fix 2 leaves later README paragraph stating exposure-only scope contradicting shipped describe/search application of defaults/exceptions to unpinned tools.",
+   "fix": "Update later README paragraphs incl exceptions paragraph + sweep/oracle to state describe/search scope."
+  },
+  {
+   "id": "TM2-3",
+   "class": "acceptance-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r1.md:197,199",
+   "summary": "AC2/AC4 cite tests not asserting claimed obligations (no restart test exists; TestProgressiveMetadataEligibility only checks config retention).",
+   "fix": "Cite actual asserting tests (TestProgressiveMetadataParity, progressive wire test, pin-view tests) or route uncovered ACs to T3 demonstrated-gap tasks."
+  },
+  {
+   "id": "TM2-4",
+   "class": "documentation-accuracy",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r1.md:44; CHANGELOG.md:125-132",
+   "summary": "CHANGELOG built-in entry says three bridge-owned tools; shipped renderBuiltinDescriptors defines six annotated built-ins.",
+   "fix": "Update entry scope to all six built-ins or enumerate omitted; cover in doc sweep."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/toolmeta2/review-cr1-packet.json",
+ "dispatchName": "ReviewToolMetadataClosureR1",
+ "recordedAt": "2026-12-15T03:30:00Z"
+}

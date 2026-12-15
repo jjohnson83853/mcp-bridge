@@ -512,3 +512,293 @@ func (transport progressiveRevealTransport) RoundTrip(request *http.Request) (*h
 	clone.Header.Set("Origin", "https://allowed.example")
 	return transport.base.RoundTrip(clone)
 }
+
+// fakeUpstreamReadWriteDeleteTools serves alpha with the pinned read tool
+// plus two unpinned tools (write, delete) whose descriptions all carry
+// "file", so one search returns every target.
+func fakeUpstreamReadWriteDeleteTools(t *testing.T) *httptest.Server {
+	t.Helper()
+	server := mcp.NewServer(&mcp.Implementation{Name: "alpha", Version: "1"}, nil)
+	for _, tool := range []struct{ name, description, schema string }{
+		{"read", "Read a file from disk", readToolSchema},
+		{"write", "Write data to a file on disk", writeToolSchema},
+		{"delete", "Delete a file from disk", `{"properties":{"path":{"type":"string"}},"required":["path"],"type":"object"}`},
+	} {
+		server.AddTool(&mcp.Tool{
+			Name:        tool.name,
+			Description: tool.description,
+			InputSchema: json.RawMessage(tool.schema),
+		}, func(_ context.Context, _ *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			return &mcp.CallToolResult{
+				Content: []mcp.Content{&mcp.TextContent{Text: "ok"}},
+			}, nil
+		})
+	}
+	httpServer := httptest.NewServer(mcp.NewStreamableHTTPHandler(
+		func(*http.Request) *mcp.Server { return server },
+		&mcp.StreamableHTTPOptions{Stateless: true},
+	))
+	t.Cleanup(httpServer.Close)
+	return httpServer
+}
+
+// startHybridBridgeWithProgressiveMetadataDefaultsAndExact pins only
+// alpha/read and configures alpha tool_metadata with a server default
+// readOnlyHint:true plus an exact-tool exception readOnlyHint:false for
+// write. Neither write nor delete is pinned or ever exposed by the test
+// that uses this harness.
+func startHybridBridgeWithProgressiveMetadataDefaultsAndExact(
+	t *testing.T,
+	upstream *httptest.Server,
+) (context.Context, string) {
+	t.Helper()
+	t.Setenv("SERVE_CLIENT_TOKEN", serveClientToken)
+	t.Setenv("SERVE_EMBEDDING_KEY", serveEmbeddingKey)
+
+	stdout := &syncWriter{}
+	embeddings := fakeEmbeddings(t)
+	httpAddress, operationsAddress := freeAddress(t), freeAddress(t)
+	for attempts := 0; operationsAddress == httpAddress && attempts < 8; attempts++ {
+		operationsAddress = freeAddress(t)
+	}
+	if operationsAddress == httpAddress {
+		t.Fatal("could not choose distinct public and operations addresses")
+	}
+
+	directory := t.TempDir()
+	configPath := filepath.Join(directory, "bridge.yaml")
+	writeBridgeConfig(
+		t,
+		configPath,
+		httpAddress,
+		operationsAddress,
+		filepath.Join(directory, "state"),
+		embeddings.URL,
+		[]bridgeServerSpec{{id: "alpha", endpoint: upstream.URL}},
+	)
+	config, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatalf("read fixture config: %v", err)
+	}
+	configText := strings.Replace(string(config), "allowed_origins: []", `allowed_origins: ["https://allowed.example"]`, 1)
+	configText = strings.Replace(configText, "pins: []", "pins:\n  - {server: alpha, tool: read}\n", 1)
+	serverEndpoint := "    endpoint: \"" + upstream.URL + "\"\n"
+	configText = strings.Replace(configText, serverEndpoint, serverEndpoint+`    tool_metadata:
+      defaults:
+        annotations:
+          readOnlyHint: true
+      tools:
+        write:
+          annotations:
+            readOnlyHint: false
+`, 1)
+	if err := os.WriteFile(configPath, []byte(configText), 0o600); err != nil {
+		t.Fatalf("configure progressive metadata defaults/exact fixture: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	stderr := &syncWriter{}
+	done := make(chan error, 1)
+	go func() {
+		done <- serveWithToolPageSize(ctx, configPath, stdout, stderr, 0)
+	}()
+	stopped := false
+	t.Cleanup(func() {
+		if stopped {
+			return
+		}
+		cancel()
+		select {
+		case err := <-done:
+			stopped = true
+			if err != nil {
+				t.Fatalf("run error: %v (stderr=%s)", err, stderr.String())
+			}
+		case <-time.After(30 * time.Second):
+			t.Fatal("the process did not shut down after cancellation")
+		}
+	})
+	waitFor(t, "readiness of the configured server", func() bool {
+		status, body, ok := probeBody(t, "http://"+operationsAddress+"/readyz")
+		return ok && status == http.StatusOK && strings.Contains(body, `"status":"ready"`) && strings.Contains(body, "alpha")
+	})
+	return ctx, "http://" + httpAddress
+}
+
+// TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned closes
+// INV-AC4-HTTPWIRE-SEARCH-READONLY-NEVEREXPOSED-UNPINNED: on the real HTTP
+// JSON-RPC seam, search_tools must report the hand-written effective
+// read_only tri-state for never-exposed unpinned targets — alpha__delete
+// under the server default (true) and alpha__write under its exact-tool
+// exception overriding that default (false) — describe_tool must agree on
+// the same tri-states, and tools/list must omit both targets (they are
+// never expose_tools'd).
+func TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned(t *testing.T) {
+	upstream := fakeUpstreamReadWriteDeleteTools(t)
+	ctx, httpURL := startHybridBridgeWithProgressiveMetadataDefaultsAndExact(t, upstream)
+	client := &http.Client{Timeout: 5 * time.Second}
+
+	type envelope struct {
+		Result *struct {
+			IsError bool `json:"isError"`
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+			Tools []struct {
+				Name string `json:"name"`
+			} `json:"tools"`
+		} `json:"result"`
+		Error *struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	decode := func(raw []byte) envelope {
+		t.Helper()
+		payload := raw
+		if index := bytes.Index(payload, []byte("data: ")); index >= 0 {
+			payload = payload[index+len("data: "):]
+			if end := bytes.IndexByte(payload, '\n'); end >= 0 {
+				payload = payload[:end]
+			}
+		}
+		var decoded envelope
+		if err := json.Unmarshal(payload, &decoded); err != nil {
+			t.Fatalf("response is not a JSON-RPC envelope: %v (body=%s)", err, raw)
+		}
+		return decoded
+	}
+	call := func(session, request string) (int, envelope) {
+		t.Helper()
+		response, body := mcpSend(t, ctx, client, httpURL, session, request)
+		return response.StatusCode, decode(body)
+	}
+	callOK := func(session, request string) envelope {
+		t.Helper()
+		status, decoded := call(session, request)
+		if status != http.StatusOK || decoded.Error != nil || decoded.Result == nil || decoded.Result.IsError {
+			t.Fatalf("request failed: status=%d envelope=%+v (request=%s)", status, decoded, request)
+		}
+		return decoded
+	}
+	listedNames := func(session string) map[string]bool {
+		t.Helper()
+		decoded := callOK(session, `{"jsonrpc":"2.0","id":90,"method":"tools/list","params":{}}`)
+		names := make(map[string]bool, len(decoded.Result.Tools))
+		for _, tool := range decoded.Result.Tools {
+			names[tool.Name] = true
+		}
+		return names
+	}
+
+	response, body := mcpSend(t, ctx, client, httpURL, "", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"progressive-search-readonly-client","version":"1"}}}`)
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("initialize status = %d; want 200 (body=%s)", response.StatusCode, body)
+	}
+	session := response.Header.Get("Mcp-Session-Id")
+	if session == "" {
+		t.Fatal("initialize omitted Mcp-Session-Id")
+	}
+	response, body = mcpSend(t, ctx, client, httpURL, session, `{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	if response.StatusCode != http.StatusAccepted {
+		t.Fatalf("initialized notification status = %d; want 202 (body=%s)", response.StatusCode, body)
+	}
+
+	// Hand-written expectations: delete takes the server-default
+	// readOnlyHint:true; write's exact-tool exception (false) wins over
+	// that default. Neither upstream tool carries source annotations.
+	targets := []struct {
+		public    string
+		wantRO    bool
+		layerPath string
+	}{
+		{public: "alpha__write", wantRO: false, layerPath: "annotations.readOnlyHint"},
+		{public: "alpha__delete", wantRO: true, layerPath: "annotations.readOnlyHint"},
+	}
+
+	searchResult := callOK(session, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search_tools","arguments":{"query":"file"}}}`)
+	if len(searchResult.Result.Content) == 0 {
+		t.Fatal("search_tools returned no response content")
+	}
+	var found struct {
+		CatalogRevision string `json:"catalog_revision"`
+		Results         []struct {
+			ToolName string `json:"tool_name"`
+			ReadOnly *bool  `json:"read_only"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal([]byte(searchResult.Result.Content[0].Text), &found); err != nil {
+		t.Fatalf("decode search_tools content: %v (text=%q)", err, searchResult.Result.Content[0].Text)
+	}
+	if len(found.CatalogRevision) != 64 {
+		t.Fatalf("search_tools omitted a 64-char catalog_revision: %s", searchResult.Result.Content[0].Text)
+	}
+	searchReadOnly := make(map[string]*bool, len(found.Results))
+	for _, result := range found.Results {
+		searchReadOnly[result.ToolName] = result.ReadOnly
+	}
+	for _, target := range targets {
+		got, present := searchReadOnly[target.public]
+		if !present {
+			t.Fatalf("HTTP search_tools omitted never-exposed unpinned %q: %s", target.public, searchResult.Result.Content[0].Text)
+		}
+		if got == nil || *got != target.wantRO {
+			t.Fatalf("HTTP search_tools read_only for %q = %v; want hand-written effective %t (search=%s)", target.public, got, target.wantRO, searchResult.Result.Content[0].Text)
+		}
+	}
+
+	// Never-exposed: tools/list omits both targets (the pin is present).
+	names := listedNames(session)
+	if !names["alpha__read"] {
+		t.Fatalf("tools/list omitted the pinned alpha__read tool: %v", names)
+	}
+	for _, target := range targets {
+		if names[target.public] {
+			t.Fatalf("tools/list exposed never-exposed unpinned %q without expose_tools", target.public)
+		}
+	}
+
+	// Describe agrees with search on the same tri-states, still without
+	// exposing either target.
+	for _, target := range targets {
+		described := callOK(session, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"describe_tool","arguments":{"tool_name":"`+target.public+`","catalog_revision":"`+found.CatalogRevision+`"}}} `)
+		if len(described.Result.Content) == 0 {
+			t.Fatalf("describe_tool %q returned no response content", target.public)
+		}
+		var payload struct {
+			Pinned   bool `json:"pinned"`
+			Metadata *struct {
+				Annotations struct {
+					ReadOnly *bool `json:"readOnlyHint"`
+				} `json:"annotations"`
+			} `json:"metadata"`
+			MetadataOverrideFields []struct {
+				Path  string `json:"path"`
+				Layer string `json:"layer"`
+			} `json:"metadata_override_fields"`
+		}
+		if err := json.Unmarshal([]byte(described.Result.Content[0].Text), &payload); err != nil {
+			t.Fatalf("decode describe_tool %q content: %v (text=%q)", target.public, err, described.Result.Content[0].Text)
+		}
+		if payload.Pinned {
+			t.Fatalf("describe_tool %q pinned = true; want the unpinned target", target.public)
+		}
+		if payload.Metadata == nil || payload.Metadata.Annotations.ReadOnly == nil || *payload.Metadata.Annotations.ReadOnly != target.wantRO {
+			t.Fatalf("describe_tool %q effective readOnlyHint disagrees with HTTP search read_only %t: %s", target.public, target.wantRO, described.Result.Content[0].Text)
+		}
+		layerFound := false
+		for _, field := range payload.MetadataOverrideFields {
+			if field.Path == target.layerPath {
+				layerFound = true
+			}
+		}
+		if !layerFound {
+			t.Fatalf("describe_tool %q metadata_override_fields omitted %q: %s", target.public, target.layerPath, described.Result.Content[0].Text)
+		}
+	}
+	names = listedNames(session)
+	for _, target := range targets {
+		if names[target.public] {
+			t.Fatalf("describe_tool automatically exposed %q", target.public)
+		}
+	}
+}

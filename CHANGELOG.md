@@ -74,10 +74,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Exact-tool metadata exceptions (`tool_metadata.tools`).** A server's
   `tool_metadata` mapping may carry a `tools` mapping of exact raw tool names
   to patches, layered above that server's defaults with precedence upstream
-  source → server defaults → exact-tool exception. Entries must name tools
-  pinned on the same server (no wildcard/cross-server selectors); unknown
-  targets, invalid names, unsupported members and duplicate entries reject
-  the whole candidate atomically through the typed, redacted diagnostics.
+  source → server defaults → exact-tool exception. Each target must be an
+  accepted candidate tool or configured pin on that same server (no
+  wildcard/cross-server selectors); unknown or cross-server targets,
+  invalid names, unsupported members and duplicate entries reject the
+  whole candidate atomically through the typed, redacted diagnostics.
   Exceptions join the public configuration fingerprint (never the credential
   identity), publish through the existing reload path, report
   `layer: "tool"` provenance in `describe_tool`'s
@@ -88,7 +89,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Server-scoped metadata defaults (`tool_metadata.defaults`).** Any
   configured server may declare a `defaults` patch (`description`, `title`,
   `icons`, `annotations`, `_meta`) that is applied — after the upstream's
-  SDK-normalized source values — to that server's configured pins only.
+  SDK-normalized source values — to that server's pinned tools and
+  eligible unpinned tools in `describe_tool` and `search_tools` regardless
+  of `expose_tools` declaration, and in the projected descriptor on
+  explicit exposure.
   Object members merge recursively, arrays and scalars replace outright, and
   explicit `false`/empty/`null` members are retained as values. Invalid or
   unknown members reject the whole candidate atomically through the typed,
@@ -123,12 +127,20 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and restore a validated pre-upgrade schema-1 snapshot with its matching
   config before starting an old binary.
 
-- **Built-in tool annotations.** The three bridge-owned tools now declare
-  standard MCP tool annotations on the wire: `search_tools` and `describe_tool`
-  are read-only, idempotent, open-world discovery (no destructive hint);
-  `call_tool` remains potentially mutating, potentially destructive,
-  non-idempotent, and open-world. Annotations are advisory client hints — not
-  authorization, not a prompt-suppression guarantee, and never a trust bypass.
+- **Built-in tool annotations.** The six bridge-owned tools now declare
+  standard MCP tool annotations on the wire (`search_tools`, `describe_tool`,
+  `call_tool`, `retrieve_result`, `expose_tools`, `list_catalog`):
+  `search_tools` and `describe_tool` are read-only, idempotent, and
+  closed-world with explicit `destructiveHint:false` and
+  `openWorldHint:false`; `call_tool` remains potentially mutating,
+  potentially destructive, non-idempotent, and open-world;
+  `retrieve_result` is read-only and idempotent with
+  `destructiveHint:false` and `openWorldHint:false`; `expose_tools` is not
+  read-only, is idempotent, and declares `destructiveHint:false` and
+  `openWorldHint:false`; `list_catalog` is read-only and idempotent with
+  `destructiveHint:false` and `openWorldHint:false`. Annotations are advisory
+  client hints — not authorization, not a prompt-suppression guarantee, and
+  never a trust bypass.
   No name, schema, auth, dispatch, or initialize behavior changed.
 
 - **Runtime provenance and safe route context (`oauth_diag_v1`).** The

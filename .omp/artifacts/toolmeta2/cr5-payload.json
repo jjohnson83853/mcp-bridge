@@ -1,0 +1,12 @@
+{
+ "i": "Reviewing tool-metadata closure spec r5",
+ "context": "Repo: /home/opencode/projects/default/mcp-bridge at HEAD 5c685b2 + uncommitted T1/T3 work. Read-only review; no edits/builds/tests.\nCandidate r5: .omp/artifacts/toolmeta2/spec-r5.md sha256 2ecd9299f448f6dbaf536245e11b3fbe8e845beebb3b26b91b4d5ae75dbbafa4, candidateId tool-metadata-closure-r5, revision r5, author planner. Delta vs approved+critic-PASS r4: ONLY acceptance ownerTaskIds AC3/AC6 add \"T3\" (repairing spec-internal inconsistency: T3 task acceptanceIds include AC3/AC6 but owners omitted T3, making T3 completion unrecordable) + revision labels. Verify: (1) delta is exactly that (diff r4/r5), (2) no other semantic change, (3) AC3/AC6 test method/kinds unchanged, T3 owns now consistent across tasks/acceptance sections. Prior: CR4 APPROVE seq247, CT4 PASS.\n\n```review-read-set\n{\"paths\": [\"README.md\", \"CHANGELOG.md\", \".scratch/tool-metadata/spec.md\"]}\n```\n",
+ "tasks": [
+  {
+   "name": "ReviewToolMetadataClosureR5",
+   "agent": "code-reviewer",
+   "task": "Repo: /home/opencode/projects/default/mcp-bridge at HEAD 5c685b2 + uncommitted T1/T3 work. Read-only review; no edits/builds/tests.\nCandidate r5: .omp/artifacts/toolmeta2/spec-r5.md sha256 2ecd9299f448f6dbaf536245e11b3fbe8e845beebb3b26b91b4d5ae75dbbafa4, candidateId tool-metadata-closure-r5, revision r5, author planner. Delta vs approved+critic-PASS r4: ONLY acceptance ownerTaskIds AC3/AC6 add \"T3\" (repairing spec-internal inconsistency: T3 task acceptanceIds include AC3/AC6 but owners omitted T3, making T3 completion unrecordable) + revision labels. Verify: (1) delta is exactly that (diff r4/r5), (2) no other semantic change, (3) AC3/AC6 test method/kinds unchanged, T3 owns now consistent across tasks/acceptance sections. Prior: CR4 APPROVE seq247, CT4 PASS.\nOutput ## Code Review Summary / Files Reviewed / Total Issues / Issues / Closed prior / Verification Limits / Recommendation APPROVE or REQUEST CHANGES.",
+   "solutionSpace": "one review: r5 delta correctness"
+  }
+ ]
+}

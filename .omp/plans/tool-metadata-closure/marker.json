@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "feature": "tool-metadata-closure",
+  "revision": "r5",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "authorizationId": "owner-authorization:0771aa1a474c85f81baca59aa54452a1",
+  "envelopeId": "env-tool-metadata-closure-r5",
+  "packetDigest": "feb3dcb1c8177b3923179ae4b54aeee618ee052b4120bd1414332ddde733444f",
+  "selectedBranchId": "tool-metadata-closure-r5"
+}

@@ -1,0 +1,47 @@
+{
+ "candidateId": "tool-metadata-closure-r2",
+ "revision": "r2",
+ "reviewerId": "code-reviewer",
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "TM2-5",
+   "class": "spec-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:159-167",
+   "summary": "T1 oracle lacks GREEN presence assertion for design fix 4; F9 catches only part; CHANGELOG:78 'pinned on the same server' uncovered; P5 phrases not bound to distinct README sites.",
+   "fix": "Add F for 'pinned on the same server', P assertions for exceptions replacement rule, split P5 into intro/later-paragraph checks."
+  },
+  {
+   "id": "TM2-6",
+   "class": "documentation-accuracy",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:9,17,35",
+   "summary": "R4/R12 126.4 omit search_tools and regardless-of-expose qualifier, contradicting R13(b)/design fixes/shipped behavior.",
+   "fix": "Align to describe_tool+search_tools regardless of expose_tools, and projected descriptor on explicit exposure."
+  },
+  {
+   "id": "TM2-7",
+   "class": "acceptance-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:218",
+   "summary": "AC4 'no asserting test at HEAD' wrong for wire describe_tool never-exposed unpinned: TestServeHybridProgressiveRevealDiscovery + TestReadOnlyHintCrossSurfaceEquality assert it.",
+   "fix": "Cite those tests; narrow gap to HTTP-wire search_tools read_only on never-exposed unpinned (confirm at T2)."
+  },
+  {
+   "id": "TM2-8",
+   "class": "spec-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r2.md:189-192",
+   "summary": "T3 trigger (missing-test gap) incompatible with RED rule (new test must fail on shipped behavior) for presumptive gaps where behavior is correct but untested.",
+   "fix": "For coverage-gap routing, RED-equivalent is demonstrated absence (grep/test inventory) + new test passing post-addition; keep fail-first RED only for demonstrated behavior gaps."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/toolmeta2/review-cr2-packet.json",
+ "dispatchName": "ReviewToolMetadataClosureR2",
+ "recordedAt": "2026-12-15T03:50:00Z"
+}

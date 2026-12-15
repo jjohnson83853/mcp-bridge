@@ -1,0 +1,108 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "tool-metadata-closure",
+ "revision": "r1",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "TM2-1",
+   "class": "spec-contract",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r1.md:147",
+   "summary": "T1 RED/GREEN grep oracle returns 4 lines not five; misses CHANGELOG.md:78 and README.md:574 sites; plain grep exit 1 on no-match conflicts with exit-0 rule.",
+   "fix": "Extend/replace pattern with per-site assertions for all five edits plus risk sentence; specify no-match expected handling."
+  },
+  {
+   "id": "TM2-2",
+   "class": "documentation-accuracy",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r1.md:45; README.md:568-602",
+   "summary": "Fix 2 leaves later README paragraph stating exposure-only scope contradicting shipped describe/search application of defaults/exceptions to unpinned tools.",
+   "fix": "Update later README paragraphs incl exceptions paragraph + sweep/oracle to state describe/search scope."
+  },
+  {
+   "id": "TM2-3",
+   "class": "acceptance-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r1.md:197,199",
+   "summary": "AC2/AC4 cite tests not asserting claimed obligations (no restart test exists; TestProgressiveMetadataEligibility only checks config retention).",
+   "fix": "Cite actual asserting tests (TestProgressiveMetadataParity, progressive wire test, pin-view tests) or route uncovered ACs to T3 demonstrated-gap tasks."
+  },
+  {
+   "id": "TM2-4",
+   "class": "documentation-accuracy",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/toolmeta2/spec-r1.md:44; CHANGELOG.md:125-132",
+   "summary": "CHANGELOG built-in entry says three bridge-owned tools; shipped renderBuiltinDescriptors defines six annotated built-ins.",
+   "fix": "Update entry scope to all six built-ins or enumerate omitted; cover in doc sweep."
+  }
+ ],
+ "format": "installed",
+ "source": {
+  "path": ".omp/artifacts/toolmeta2/review-cr1-packet.json",
+  "sha256": "9ed8c47567bcbff8d3e72dcf45af8f3335b800400d490ce0a7c0b46a112bcb4a"
+ },
+ "recordedAt": "2026-12-15T03:30:00Z",
+ "output": "## Code Review Summary\n**Mode/Pass:** Specification review, closure candidate r1.\n**Files Reviewed:** `.omp/artifacts/toolmeta2/spec-r1.md`, `ticket-digest.md`, `refiner-assessment.md`, `.scratch/tool-metadata/spec.md`, `README.md`, `CHANGELOG.md`; verified against `internal/service/{tools.go,tool_metadata.go,projection.go}`, `internal/config/{tool_metadata.go,tool_metadata_test.go}`, metadata/progressive/storage tests under `cmd/mcp-bridge`, `internal/service`, and `internal/storage`.\n**Total Issues:** 4\n### Issues\n- [HIGH] t1-grep-oracle-false: T1's RED/GREEN oracle does not match the five required edits. File: `.omp/artifacts/toolmeta2/spec-r1.md:147`. Confidence: HIGH. Fix: The stated grep returns 4 lines, not five: README.md:524, 583 and CHANGELOG.md:91, 128. It misses CHANGELOG.md:78 (\"pinned on the same server\") and README.md:574 (\"every pinned tool\"), so the post-edit cleanliness check can pass while two required contradictions remain. Also plain `grep` exits 1 when no matches remain, conflicting with T1's \"every required check exit 0\" rule (spec-r1.md:151). Extend/replace the pattern with per-site assertions for all five edits plus the risk sentence, and specify the expected no-match check/exit handling.\n- [MEDIUM] readme-later-scope-paragraph-stale: Fix 2 corrects the README defaults opening but leaves the later paragraph stating exposure-only scope, which contradicts the new opening and shipped behavior. File: `.omp/artifacts/toolmeta2/spec-r1.md:45` and `README.md:568-602`. Confidence: HIGH. Fix: Shipped code applies derived defaults/exceptions to unpinned tools in `describe_tool` regardless of exposure (`internal/service/tools.go:1087-1101`), in search/list `read_only` (`tool_metadata.go:182-188`), and in session projection after exposure (`projection.go:326-345`); progressive wire tests also assert describe before expose. Update the later README paragraphs (including the exceptions paragraph) and the consistency sweep/oracle to state describe/search plus explicit exposure consistently, not \"when declared through `expose_tools`\" only.\n- [MEDIUM] acceptance-citations-overclaim: Acceptance criteria cite tests that do not assert the claimed obligations. File: `.omp/artifacts/toolmeta2/spec-r1.md:197,199`. Confidence: HIGH. Fix: AC2 claims persistence/restart/describe/pin preservation from `TestServeHybridMetadataSourceRoundTrip`, `TestSnapshotV2MetadataIntegrity`, and snapshot-v1 tests, but none exercises a bridge restart and no `TestServeHybridMetadataRestart` exists at HEAD; AC4 cites `TestProgressiveMetadataEligibility`, which only verifies `config.Parse` retains an unpinned selector (`internal/config/tool_metadata_test.go:481-503`), not default scope/isolation. Cite actual asserting tests (e.g. `TestProgressiveMetadataParity`, progressive reveal wire test, `TestMetadataPinViewAbsentForOtherServer`) or mark the demonstrated gap for T2/T3 rather than pre-claiming coverage.\n- [MEDIUM] changelog-builtin-count-stale: Fix 1 edits the CHANGELOG built-in annotation entry but leaves the false \"three bridge-owned tools\" statement. File: `.omp/artifacts/toolmeta2/spec-r1.md:44` and `CHANGELOG.md:125-132`. Confidence: HIGH. Fix: Shipped `renderBuiltinDescriptors` defines six annotated built-ins (`internal/service/tools.go:335-436`), matching the README six-row table; the entry omits `retrieve_result`, `expose_tools`, and `list_catalog`. Update the entry's scope to all six built-ins (or explicitly enumerate omitted tools) and cover it in the doc sweep.\n### Closed prior findings\nnone\n## Verification Limits\nRead-only static review only; no builds, tests, race/coverage runs, Git history inspection, or runtime execution were performed. Test existence and assertion scope were checked from current source at the working tree; runtime battery and SOURCE-LINE coverage remain unverified and belong to T2.\n## Recommendation\nREQUEST CHANGES",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/spec-r1.md",
+   "sha256": "a05f4c1affa3bcb951ec149c4fce437a5674cca456223e0853c43c89d082c07b"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/ticket-digest.md",
+   "sha256": "2c5216a3039b9240d0ec6c86347b706788584cd34d570d0712ffab3e42b63a9f"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/toolmeta2/refiner-assessment.md",
+   "sha256": "0ba058ade59fb8b2f8380d19e02001a7243cb260013fbc189023c7abe8d34c34"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.scratch/tool-metadata/spec.md",
+   "sha256": "0b5de06bb69d118be47fb6b6a6ea47cd6369e30d1082d0ac439e9f6186f2e2d7"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewToolMetadataClosureR1",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "tool-metadata-closure",
+   "targetRevision": "r1",
+   "taskSha256": "9979dcf6e6ce8bee402196d69be6c53b1083a8a98a282867b179b50784ee5b39",
+   "instructionsSha256": "0de3d0c0a579f02a00c9ea520b32e91ea468c4426c6e066ffb4403d8f1ecd300",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  },
+  {
+   "name": "CriticToolMetadataClosureR1",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "tool-metadata-closure",
+   "targetRevision": "r1",
+   "taskSha256": "660d50ad4a45689685b9ad4eb1ba98939ab70ae5118d9755f38848fd94241b5c",
+   "instructionsSha256": "0de3d0c0a579f02a00c9ea520b32e91ea468c4426c6e066ffb4403d8f1ecd300",
+   "readSet": {
+    "paths": [
+     ".scratch/tool-metadata/spec.md",
+     "CHANGELOG.md",
+     "README.md"
+    ]
+   }
+  }
+ ],
+ "invocationId": "fd7b9ac1-bf41-4f5a-a7c3-7d35ef4ecd1d"
+}
