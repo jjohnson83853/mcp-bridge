@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
 	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 	"github.com/jjohnson83853/mcp-bridge/internal/search"
+	"github.com/jjohnson83853/mcp-bridge/internal/storage"
 )
 
 type authzResolverStub struct {
@@ -429,6 +431,241 @@ func TestAuthorizationSearchBackfillsAuthorizedPage(t *testing.T) {
 	}
 	if got := h.authzLines() - before; got != 0 {
 		t.Fatalf("search hiding emitted %d authorization records, want 0", got)
+	}
+}
+
+// promptCapableTestUpstream adds the prompts/get seam to the progressive
+// upstream double so prompt search eligibility can pass part (3).
+type promptCapableTestUpstream struct{ *progressiveTestUpstream }
+
+func (promptCapableTestUpstream) GetPrompt(_ context.Context, _, _ string, _ map[string]string) (*mcp.GetPromptResult, error) {
+	return &mcp.GetPromptResult{}, nil
+}
+
+func promptAuthzPrompts() []storage.Prompt {
+	return []storage.Prompt{
+		{ServerID: "alpha", RawName: "greetalpha", PublicName: core.PromptPublicName("alpha", "greetalpha"), Description: "uniquealpha greeting"},
+		{ServerID: "beta", RawName: "greetbeta", PublicName: core.PromptPublicName("beta", "greetbeta"), Description: "uniquebeta greeting"},
+	}
+}
+
+type promptAuthzOptions struct {
+	policy          auth.Policy
+	principal       *auth.Principal
+	capable         bool
+	promptsDisabled bool
+	startup         bool
+}
+
+// newPromptAuthzHarness builds a two-server (alpha, beta) generation with
+// one prompt and one tool per server for prompt-search eligibility oracles.
+func newPromptAuthzHarness(t *testing.T, opts promptAuthzOptions) *authzHarness {
+	t.Helper()
+	prompts := promptAuthzPrompts()
+	disabled := ""
+	if opts.promptsDisabled {
+		disabled = "\n    prompts_disabled: true"
+	}
+	cfg, err := config.Parse([]byte("schema_version: 1\nservers:\n  - id: alpha\n    endpoint: https://alpha.invalid/mcp"+disabled+"\n  - id: beta\n    endpoint: https://beta.invalid/mcp\npins: []\n"), "prompt-authz.yaml")
+	if err != nil {
+		t.Fatalf("parse prompt authz config: %v", err)
+	}
+	plain := &progressiveTestUpstream{}
+	var client core.Upstream = plain
+	if opts.capable {
+		client = promptCapableTestUpstream{plain}
+	}
+	deps := ReloadDeps{
+		Discover: func(config.Server) ([]core.ToolDefinition, error) {
+			return []core.ToolDefinition{{RawName: "read", Description: "sharedtoken tool", InputSchema: json.RawMessage(`{"type":"object"}`)}}, nil
+		},
+		DiscoverPrompts: func(server config.Server) ([]storage.Prompt, error) {
+			var rows []storage.Prompt
+			for _, prompt := range prompts {
+				if prompt.ServerID == server.ID {
+					rows = append(rows, prompt)
+				}
+			}
+			return rows, nil
+		},
+		LoadPrompts: func() (*storage.PromptSnapshot, error) {
+			return &storage.PromptSnapshot{SchemaVersion: storage.PromptSchemaVersion, Prompts: prompts}, nil
+		},
+		NewClient: func(config.Server) (core.Upstream, error) { return client, nil },
+		Now: func() time.Time {
+			return time.Date(2026, 10, 29, 0, 0, 0, 0, time.UTC)
+		},
+		ModelIdentityDigest: strings.Repeat("a", 64),
+	}
+	runtime := NewRuntime()
+	var assembly *Assembly
+	if opts.startup {
+		assembly, err = runtime.AdmitStartup(cfg, deps, nil)
+	} else {
+		assembly, err = runtime.Reload(cfg, deps)
+	}
+	if err != nil {
+		t.Fatalf("admit prompt authz generation: %v", err)
+	}
+	server := NewMCPServer()
+	out := &bytes.Buffer{}
+	errOut := &bytes.Buffer{}
+	logger := observe.NewLogger(out, errOut)
+	metrics := observe.NewMetrics(nil)
+	resolver := &authzResolverStub{principal: opts.principal}
+	surface, err := NewToolSurface(runtime, ToolSurfaceConfig{
+		Model:    search.ModelIdentity{Provider: "test", Model: "authz-prompt", Dimensions: 1, FormatVersion: "v1"},
+		Logger:   logger,
+		Metrics:  metrics,
+		Policy:   opts.policy,
+		Resolver: resolver,
+	})
+	if err != nil {
+		t.Fatalf("NewToolSurface: %v", err)
+	}
+	if err := surface.Register(server); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if err := surface.Published(assembly); err != nil {
+		t.Fatalf("Published: %v", err)
+	}
+	token := "client-token"
+	inbound := NewInboundHandler(
+		NewStreamableHandler(server),
+		[][32]byte{sha256.Sum256([]byte(token))},
+		InboundOptions{ToolSurface: surface},
+	)
+	httpServer := httptest.NewServer(inbound)
+	t.Cleanup(httpServer.Close)
+	clientSession := connectProgressiveDiscoveryClient(t, httpServer, token)
+	return &authzHarness{
+		surface: surface, client: clientSession, upstream: plain, assembly: assembly,
+		resolver: resolver, metrics: metrics, out: out, errOut: errOut,
+	}
+}
+
+func promptAuthzSearch(t *testing.T, h *authzHarness, query string) (map[string]any, []map[string]any) {
+	t.Helper()
+	args, _ := json.Marshal(map[string]any{"query": query})
+	res, err := h.client.CallTool(context.Background(), &mcp.CallToolParams{Name: catalog.ToolSearchTools, Arguments: json.RawMessage(args)})
+	if err != nil {
+		t.Fatalf("search_tools: %v", err)
+	}
+	if res == nil || res.IsError {
+		t.Fatalf("search_tools error: %#v", structuredResult(res))
+	}
+	sc, ok := res.StructuredContent.(map[string]any)
+	if !ok {
+		raw, _ := json.Marshal(res.StructuredContent)
+		if err := json.Unmarshal(raw, &sc); err != nil {
+			t.Fatalf("decode search structured content: %v", err)
+		}
+	}
+	return sc, authzDecodeRows(t, sc["results"])
+}
+
+func promptAuthzServerVisible(t *testing.T, sc map[string]any, serverID string) bool {
+	t.Helper()
+	for _, row := range authzDecodeRows(t, sc["servers"]) {
+		if row["server"] == serverID {
+			return true
+		}
+	}
+	return false
+}
+
+func promptAuthzPolicy() auth.Policy {
+	return auth.Policy{
+		Enabled:     true,
+		SystemScope: "mcp-system",
+		Scopes: map[string]auth.Grant{
+			"prompt:alpha": {Servers: []string{"alpha"}},
+			"tool:read":    {Tools: []auth.ToolGrant{{Server: "alpha", Tool: "read"}}},
+			"none":         {},
+		},
+	}
+}
+
+// AC4: with policy enabled, a server grant admits that server's prompt
+// (and only that server's row); no grant admits none; a per-tool grant
+// alone never admits a prompt. Hidden prompts emit no denial record.
+func TestPromptSearchUsesServerAuthorization(t *testing.T) {
+	h := newPromptAuthzHarness(t, promptAuthzOptions{
+		policy:    promptAuthzPolicy(),
+		principal: &auth.Principal{Kind: auth.PrincipalOAuth, Subject: "user-1", Scopes: []string{"prompt:alpha"}},
+		capable:   true,
+	})
+	alphaPrompt := core.PromptPublicName("alpha", "greetalpha")
+	betaPrompt := core.PromptPublicName("beta", "greetbeta")
+	before := h.authzLines()
+
+	sc, rows := promptAuthzSearch(t, h, "uniquealpha")
+	if len(rows) != 1 || rows[0]["tool_name"] != alphaPrompt || rows[0]["kind"] != "prompt" || rows[0]["server"] != "alpha" {
+		t.Fatalf("server-grant results = %#v; want only the alpha prompt", rows)
+	}
+	if !promptAuthzServerVisible(t, sc, "alpha") || promptAuthzServerVisible(t, sc, "beta") {
+		t.Fatalf("servers = %#v; want alpha visible and beta intersected out", sc["servers"])
+	}
+	if got := h.authzLines() - before; got != 0 {
+		t.Fatalf("prompt search hiding emitted %d authorization records, want 0", got)
+	}
+
+	// No grant at all: neither prompt nor either server row is visible.
+	h.resolver.set(&auth.Principal{Kind: auth.PrincipalOAuth, Subject: "user-1", Scopes: []string{"none"}})
+	sc, rows = promptAuthzSearch(t, h, "uniquealpha")
+	for _, r := range rows {
+		if r["tool_name"] == alphaPrompt || r["tool_name"] == betaPrompt {
+			t.Fatalf("ungranted search leaked a prompt: %#v", rows)
+		}
+	}
+	if promptAuthzServerVisible(t, sc, "alpha") || promptAuthzServerVisible(t, sc, "beta") {
+		t.Fatalf("servers = %#v; want both intersected out without a grant", sc["servers"])
+	}
+
+	// A per-tool grant admits the tool but never the prompt (server rule).
+	h.resolver.set(&auth.Principal{Kind: auth.PrincipalOAuth, Subject: "user-1", Scopes: []string{"tool:read"}})
+	_, rows = promptAuthzSearch(t, h, "sharedtoken")
+	for _, r := range rows {
+		if r["kind"] == "prompt" {
+			t.Fatalf("per-tool grant leaked a prompt: %#v", rows)
+		}
+	}
+	if got := h.authzLines() - before; got != 0 {
+		t.Fatalf("prompt search hiding emitted %d authorization records total, want 0", got)
+	}
+}
+
+// AC4: unready (cold startup), prompts-disabled, and
+// not-prompt-capable-client prompts are excluded under both policy states.
+func TestPromptSearchExcludesUnreadyAndDisabledServers(t *testing.T) {
+	grant := &auth.Principal{Kind: auth.PrincipalOAuth, Subject: "user-1", Scopes: []string{"prompt:alpha"}}
+	enabled := promptAuthzPolicy()
+	cases := []struct {
+		name string
+		opts promptAuthzOptions
+	}{
+		{name: "cold startup policy disabled", opts: promptAuthzOptions{startup: true, capable: true}},
+		{name: "cold startup policy enabled", opts: promptAuthzOptions{startup: true, capable: true, policy: enabled, principal: grant}},
+		{name: "prompts disabled policy disabled", opts: promptAuthzOptions{promptsDisabled: true, capable: true}},
+		{name: "prompts disabled policy enabled", opts: promptAuthzOptions{promptsDisabled: true, capable: true, policy: enabled, principal: grant}},
+		{name: "client lacks prompt seam policy disabled", opts: promptAuthzOptions{capable: false}},
+		{name: "client lacks prompt seam policy enabled", opts: promptAuthzOptions{capable: false, policy: enabled, principal: grant}},
+	}
+	alphaPrompt := core.PromptPublicName("alpha", "greetalpha")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newPromptAuthzHarness(t, tc.opts)
+			before := h.authzLines()
+			_, rows := promptAuthzSearch(t, h, "uniquealpha")
+			for _, r := range rows {
+				if r["tool_name"] == alphaPrompt || r["kind"] == "prompt" {
+					t.Fatalf("results = %#v; want the alpha prompt excluded", rows)
+				}
+			}
+			if got := h.authzLines() - before; got != 0 {
+				t.Fatalf("hidden prompt emitted %d authorization records, want 0", got)
+			}
+		})
 	}
 }
 

@@ -1,0 +1,488 @@
+{
+ "state": {
+  "schemaVersion": 2,
+  "feature": "prompt-cross-index",
+  "revision": "r1",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "spec": {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery19/spec-r1.md",
+   "sha256": "965d7efb606369dde7aac0e86da3ab7df16d95fbca89f5df296f198d39decd5a",
+   "sectionBindings": {
+    "requirements": {
+     "revision": "r1",
+     "sha256": "6db64b039820c4d987e74f9714b4c88911c03eed4ac8b148931b0df17cea5055"
+    },
+    "design": {
+     "revision": "r1",
+     "sha256": "9de5ab634156f70b37a00e591b1e3471db1141838c6876585a90eb624a9ae96a"
+    },
+    "tasks": {
+     "revision": "r1",
+     "sha256": "a9f4aea9c4a15e36de2221a2a9c6da21f82e8dfa073743c533be7dbacd446181"
+    },
+    "envelope": {
+     "revision": "r1",
+     "sha256": "ff7f591d20587c45e722664b85d9c92dbe2f7910f35866012d560340da3f6c57"
+    }
+   }
+  },
+  "packet": {
+   "digest": "ffa553413fd5a2e72d8657676267bc6a5d3f8cc5b7c5da171d39fa4ccceee241",
+   "branches": [
+    {
+     "id": "prompt-cross-index-r1",
+     "answerIds": [],
+     "taskIds": [
+      "CR1",
+      "CT1",
+      "T1",
+      "T2",
+      "T3",
+      "T4"
+     ],
+     "envelopeId": "env-prompt-cross-index-r1",
+     "sectionBindings": {
+      "requirements": {
+       "revision": "r1",
+       "sha256": "6db64b039820c4d987e74f9714b4c88911c03eed4ac8b148931b0df17cea5055"
+      },
+      "design": {
+       "revision": "r1",
+       "sha256": "9de5ab634156f70b37a00e591b1e3471db1141838c6876585a90eb624a9ae96a"
+      },
+      "tasks": {
+       "revision": "r1",
+       "sha256": "a9f4aea9c4a15e36de2221a2a9c6da21f82e8dfa073743c533be7dbacd446181"
+      },
+      "envelope": {
+       "revision": "r1",
+       "sha256": "ff7f591d20587c45e722664b85d9c92dbe2f7910f35866012d560340da3f6c57"
+      }
+     }
+    }
+   ],
+   "selectedBranchId": "prompt-cross-index-r1"
+  },
+  "envelope": {
+   "id": "env-prompt-cross-index-r1",
+   "root": "/home/opencode/projects/default/mcp-bridge",
+   "allowedTaskIds": [
+    "CR1",
+    "CT1",
+    "T1",
+    "T2",
+    "T3",
+    "T4"
+   ],
+   "readPaths": [
+    ".omp/artifacts/discovery19",
+    ".omp/artifacts/discovery16",
+    "internal/search",
+    "internal/config",
+    "internal/service",
+    "internal/storage",
+    "internal/core",
+    "internal/catalog",
+    "internal/upstream",
+    "cmd/mcp-bridge"
+   ],
+   "writePaths": [
+    "internal/storage/snapshot.go",
+    "internal/storage/index.go",
+    "internal/storage/store_test.go",
+    "internal/storage/prompts_edge_test.go",
+    ".omp/artifacts/receipt_T1.json",
+    "internal/service/index.go",
+    "internal/service/embedding.go",
+    "internal/service/embedding_test.go",
+    "cmd/mcp-bridge/wiring.go",
+    ".omp/artifacts/receipt_T2.json",
+    "internal/service/reload.go",
+    "internal/service/prompts_edge_test.go",
+    "internal/service/reload_test.go",
+    ".omp/artifacts/receipt_T3.json",
+    "internal/search/search.go",
+    "internal/search/search_test.go",
+    "internal/service/tools.go",
+    "internal/service/tools_test.go",
+    "internal/service/authorization_test.go",
+    ".omp/artifacts/receipt_T4.json"
+   ],
+   "allowedEffects": [
+    "read",
+    "write",
+    "test"
+   ],
+   "forbiddenEffects": [
+    "network",
+    "publish",
+    "deploy",
+    "schedule",
+    "credentials",
+    "infrastructure"
+   ],
+   "decisionPolicy": {
+    "technicalDecisionIds": [],
+    "ownerCategories": [
+     "scope-change",
+     "acceptance-change"
+    ]
+   },
+   "retryPolicy": {
+    "maxAttempts": 1,
+    "resetOn": [
+     "owner-signal",
+     "material-evidence"
+    ]
+   }
+  },
+  "tasks": [
+   {
+    "id": "CR1",
+    "stage": "research",
+    "status": "pending",
+    "blockedBy": [],
+    "requires": [],
+    "effects": {
+     "kind": "read",
+     "paths": [
+      "cmd/mcp-bridge/wiring.go",
+      "internal/catalog/schema.go",
+      "internal/core/prompt_name.go",
+      "internal/search/bm25.go",
+      "internal/search/search.go",
+      "internal/search/search_test.go",
+      "internal/service/authorization_test.go",
+      "internal/service/embedding.go",
+      "internal/service/embedding_test.go",
+      "internal/service/index.go",
+      "internal/service/prompts.go",
+      "internal/service/prompts_edge_test.go",
+      "internal/service/prompts_native_test.go",
+      "internal/service/reload.go",
+      "internal/service/reload_test.go",
+      "internal/service/tools.go",
+      "internal/service/tools_test.go",
+      "internal/storage/index.go",
+      "internal/storage/prompts_edge_test.go",
+      "internal/storage/reconcile.go",
+      "internal/storage/snapshot.go",
+      "internal/storage/store.go",
+      "internal/storage/store_test.go",
+      "internal/upstream/dedicated.go"
+     ]
+    },
+    "acceptanceIds": [],
+    "evidenceIds": [],
+    "agentRoles": [
+     "code-reviewer"
+    ]
+   },
+   {
+    "id": "CT1",
+    "stage": "research",
+    "status": "pending",
+    "blockedBy": [],
+    "requires": [],
+    "effects": {
+     "kind": "read",
+     "paths": [
+      "cmd/mcp-bridge/wiring.go",
+      "internal/catalog/schema.go",
+      "internal/core/prompt_name.go",
+      "internal/search/bm25.go",
+      "internal/search/search.go",
+      "internal/search/search_test.go",
+      "internal/service/authorization_test.go",
+      "internal/service/embedding.go",
+      "internal/service/embedding_test.go",
+      "internal/service/index.go",
+      "internal/service/prompts.go",
+      "internal/service/prompts_edge_test.go",
+      "internal/service/prompts_native_test.go",
+      "internal/service/reload.go",
+      "internal/service/reload_test.go",
+      "internal/service/tools.go",
+      "internal/service/tools_test.go",
+      "internal/storage/index.go",
+      "internal/storage/prompts_edge_test.go",
+      "internal/storage/reconcile.go",
+      "internal/storage/snapshot.go",
+      "internal/storage/store.go",
+      "internal/storage/store_test.go",
+      "internal/upstream/dedicated.go"
+     ]
+    },
+    "acceptanceIds": [],
+    "evidenceIds": [],
+    "agentRoles": [
+     "critic"
+    ]
+   },
+   {
+    "id": "T1",
+    "stage": "implementation",
+    "status": "pending",
+    "blockedBy": [
+     "CR1",
+     "CT1"
+    ],
+    "requires": [],
+    "effects": {
+     "kind": "write",
+     "paths": [
+      "internal/storage/snapshot.go",
+      "internal/storage/index.go",
+      "internal/storage/store_test.go",
+      "internal/storage/prompts_edge_test.go",
+      ".omp/artifacts/receipt_T1.json"
+     ]
+    },
+    "acceptanceIds": [
+     "AC2",
+     "AC6"
+    ],
+    "evidenceIds": [],
+    "agentRoles": [
+     "engineer"
+    ]
+   },
+   {
+    "id": "T2",
+    "stage": "implementation",
+    "status": "pending",
+    "blockedBy": [
+     "T1"
+    ],
+    "requires": [],
+    "effects": {
+     "kind": "write",
+     "paths": [
+      "internal/service/index.go",
+      "internal/service/embedding.go",
+      "internal/service/embedding_test.go",
+      "cmd/mcp-bridge/wiring.go",
+      ".omp/artifacts/receipt_T2.json"
+     ]
+    },
+    "acceptanceIds": [
+     "AC1",
+     "AC2",
+     "AC6"
+    ],
+    "evidenceIds": [],
+    "agentRoles": [
+     "engineer"
+    ]
+   },
+   {
+    "id": "T3",
+    "stage": "implementation",
+    "status": "pending",
+    "blockedBy": [
+     "T2"
+    ],
+    "requires": [],
+    "effects": {
+     "kind": "write",
+     "paths": [
+      "internal/service/reload.go",
+      "internal/service/prompts_edge_test.go",
+      "internal/service/reload_test.go",
+      ".omp/artifacts/receipt_T3.json"
+     ]
+    },
+    "acceptanceIds": [
+     "AC2",
+     "AC3",
+     "AC6"
+    ],
+    "evidenceIds": [],
+    "agentRoles": [
+     "engineer"
+    ]
+   },
+   {
+    "id": "T4",
+    "stage": "implementation",
+    "status": "pending",
+    "blockedBy": [
+     "T3"
+    ],
+    "requires": [],
+    "effects": {
+     "kind": "write",
+     "paths": [
+      "internal/search/search.go",
+      "internal/search/search_test.go",
+      "internal/service/tools.go",
+      "internal/service/tools_test.go",
+      "internal/service/authorization_test.go",
+      ".omp/artifacts/receipt_T4.json"
+     ]
+    },
+    "acceptanceIds": [
+     "AC1",
+     "AC4",
+     "AC5",
+     "AC6"
+    ],
+    "evidenceIds": [],
+    "agentRoles": [
+     "engineer"
+    ]
+   }
+  ],
+  "gate": {
+   "markerPath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/prompt-cross-index/marker.json",
+   "activationEvidenceIds": []
+  },
+  "acceptance": [
+   {
+    "id": "AC1",
+    "requirementIds": [
+     "R1"
+    ],
+    "ownerTaskIds": [
+     "T2",
+     "T4"
+    ],
+    "method": "test",
+    "requiredEvidenceKinds": [
+     "test"
+    ]
+   },
+   {
+    "id": "AC2",
+    "requirementIds": [
+     "R2"
+    ],
+    "ownerTaskIds": [
+     "T1",
+     "T2",
+     "T3"
+    ],
+    "method": "test",
+    "requiredEvidenceKinds": [
+     "test"
+    ]
+   },
+   {
+    "id": "AC3",
+    "requirementIds": [
+     "R3"
+    ],
+    "ownerTaskIds": [
+     "T3"
+    ],
+    "method": "test",
+    "requiredEvidenceKinds": [
+     "test"
+    ]
+   },
+   {
+    "id": "AC4",
+    "requirementIds": [
+     "R4"
+    ],
+    "ownerTaskIds": [
+     "T4"
+    ],
+    "method": "test",
+    "requiredEvidenceKinds": [
+     "test"
+    ]
+   },
+   {
+    "id": "AC5",
+    "requirementIds": [
+     "R5"
+    ],
+    "ownerTaskIds": [
+     "T4"
+    ],
+    "method": "test",
+    "requiredEvidenceKinds": [
+     "test"
+    ]
+   },
+   {
+    "id": "AC6",
+    "requirementIds": [
+     "R6"
+    ],
+    "ownerTaskIds": [
+     "T1",
+     "T2",
+     "T3",
+     "T4"
+    ],
+    "method": "test",
+    "requiredEvidenceKinds": [
+     "test"
+    ]
+   }
+  ],
+  "actors": {
+   "plannerId": "planner",
+   "implementerIds": [
+    "engineer"
+   ]
+  },
+  "authorization": null,
+  "blockers": [],
+  "capabilities": [],
+  "decisions": [],
+  "evidence": [],
+  "reviews": null,
+  "sources": [
+   {
+    "id": "src-ticket-14-staged",
+    "kind": "repository",
+    "artifact": {
+     "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery14/tickets/01-indexed-text-v2.md",
+     "sha256": "6af9cd0a8be3dbb40990e3987b499845a70ea16c829a995d6c6f8cf7e5c7ba29"
+    },
+    "locator": ".omp/artifacts/discovery14/tickets/01-indexed-text-v2.md",
+    "recordedAt": "2026-12-14T20:00:00Z"
+   },
+   {
+    "id": "src-refiner-14",
+    "kind": "repository",
+    "artifact": {
+     "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery14/refiner-assessment.md",
+     "sha256": "54aab54bf4d04eadd2db66be56462ddb7a63683ec03754a351cd68ca8e1008f4"
+    },
+    "locator": ".omp/artifacts/discovery14/refiner-assessment.md",
+    "recordedAt": "2026-12-14T20:00:00Z"
+   }
+  ],
+  "requirements": [
+   {
+    "id": "R1"
+   },
+   {
+    "id": "R2"
+   },
+   {
+    "id": "R3"
+   },
+   {
+    "id": "R4"
+   },
+   {
+    "id": "R5"
+   },
+   {
+    "id": "R6"
+   },
+   {
+    "id": "R7"
+   },
+   {
+    "id": "R8"
+   }
+  ],
+  "suspension": null
+ }
+}

@@ -1,0 +1,65 @@
+{
+ "candidateId": "prompt-cross-index",
+ "revision": "r1",
+ "reviewerId": "code-reviewer",
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "PC-1",
+   "class": "spec-contract",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery19/spec-r1.md:38",
+   "summary": "Model-identity change has no indexing-time drop or oracle; T3 seeds retained prompt embeddings filtered only by promptsForServers, startup carries loaded vectors unchanged, contradicting Reconcile-precedent claim; Reconcile never called on prompts; AC2 oracles omit model-change.",
+   "fix": "Specify explicit digest filtering of retained prompt embeddings before IndexPrompts and on startup; remove false Reconcile citation; add model-change drop/re-embed oracle to T3/T2 and AC2."
+  },
+  {
+   "id": "PC-2",
+   "class": "recovery-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery19/spec-r1.md:177; internal/storage/store.go:131-136,110-113",
+   "summary": "Old binary rejects new prompt-snapshot fields and SavePrompts refuses overwrite of corrupt file; refresh can never rewrite; recovery not automatic.",
+   "fix": "Correct Release/Recovery: manual deletion of prompts.json required before refresh, or compatibility path in write set."
+  },
+  {
+   "id": "PC-3",
+   "class": "eligibility-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery19/spec-r1.md:49; internal/service/prompts.go:104-133; internal/storage/snapshot.go:146-148",
+   "summary": "Four-part predicate never validates prompt argument schema; PromptSurface.Published rejects unmarshalable Arguments while snapshot Validate accepts any JSON; such prompts searchable but not get/list-able.",
+   "fix": "Share publication validity check with eligibility/indexing (add prompts.go to write set or mirror exact rules); oracle that unpublishable argument schemas not returned."
+  },
+  {
+   "id": "PC-4",
+   "class": "test-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery19/spec-r1.md:44; internal/service/reload_test.go:735-770",
+   "summary": "No oracle for ordinary-branch persist-error embedding revert; existing test asserts only rows, not named for extension.",
+   "fix": "Add explicit T3 oracle extending TestPersistPromptsFailureEmitsWarningAndRestoresPreviousPrompts to assert PromptEmbeddings() revert."
+  },
+  {
+   "id": "PC-5",
+   "class": "documentation",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery19/spec-r1.md:58",
+   "summary": "Tie-break example claim p_ prompts follow semantic server__raw tools not true for all names; byte order relative.",
+   "fix": "Remove blanket claim; keep key, describe byte-wise ordering relative to each tool name."
+  },
+  {
+   "id": "PC-6",
+   "class": "documentation",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "internal/storage/snapshot.go:139-151",
+   "summary": "PromptIdentity JSON encoding maps invalid UTF-8 to U+FFFD; injectivity over pairs holds only for valid UTF-8.",
+   "fix": "Validate utf8.ValidString(RawName) in storage validation or document domain restriction."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/discovery19/review-cr1-packet.json",
+ "dispatchName": "ReviewPromptsR1",
+ "recordedAt": "2026-12-15T00:20:00Z"
+}

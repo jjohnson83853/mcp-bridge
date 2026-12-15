@@ -324,8 +324,12 @@ func embedder(provider search.Provider, model search.ModelIdentity, settings con
 		}
 		rows := make([]storage.Embedding, 0, len(documents))
 		for i, document := range documents {
+			identity := storage.ToolIdentity(document.ServerID, document.RawName)
+			if document.Kind == search.KindPrompt {
+				identity = storage.PromptIdentity(document.ServerID, document.RawName)
+			}
 			rows = append(rows, storage.Embedding{
-				ToolIdentity:        storage.ToolIdentity(document.ServerID, document.RawName),
+				ToolIdentity:        identity,
 				ContentHash:         search.ContentHash(document.RawName, document.Description, document.InputSchema, indexedTextMaxChars),
 				ModelIdentityDigest: model.Digest(),
 				Dimensions:          settings.Dimensions,

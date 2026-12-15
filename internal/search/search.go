@@ -613,12 +613,14 @@ type Option func(*Searcher)
 type SearchOption func(*searchCallOptions)
 
 type searchCallOptions struct {
-	allow func(serverID, rawName string) bool
+	allow func(serverID, rawName, kind string) bool
 }
 
 // WithEligibleFilter restricts eligibility to documents the predicate
-// allows. A nil predicate is ignored.
-func WithEligibleFilter(allow func(serverID, rawName string) bool) SearchOption {
+// allows. The predicate receives the document's effective kind (tool for
+// an empty Kind, otherwise its stamped kind), so kind-specific
+// get-ability rules can apply. A nil predicate is ignored.
+func WithEligibleFilter(allow func(serverID, rawName, kind string) bool) SearchOption {
 	return func(o *searchCallOptions) {
 		if allow != nil {
 			o.allow = allow
@@ -701,8 +703,12 @@ func NewSearcher(snapshot Snapshot, provider Provider, cfg Config, opts ...Optio
 	return searcher, nil
 }
 
-// Search answers one query. It is deterministic: ties break on the stable
-// public name and unmatched documents are omitted.
+// Search answers one query. It is deterministic: at the lexical, vector,
+// and fusion levels alike, entries order by score descending, then by
+// each entry's own public/wire name ascending byte-wise, with no kind
+// precedence (a p_ prompt name therefore precedes a t_ tool name, while
+// against a semantic server__raw tool name the byte order of the two
+// names decides). Unmatched documents are omitted.
 func (s *Searcher) Search(ctx context.Context, request Request, opts ...SearchOption) (Response, error) {
 	if err := s.admit(&request); err != nil {
 		return Response{}, err
@@ -845,7 +851,7 @@ func (s *Searcher) admit(request *Request) error {
 // match neither true nor false). read_only_only:true additionally requires
 // a non-nil true ReadOnly; false/nil imposes no restriction. Backend rows
 // are the servers selected by Servers (when given) minus ExcludeServers.
-func (s *Searcher) eligible(request Request, allow func(serverID, rawName string) bool) ([]Document, []Backend, []int) {
+func (s *Searcher) eligible(request Request, allow func(serverID, rawName, kind string) bool) ([]Document, []Backend, []int) {
 	globalToEligible := make([]int, len(s.snapshot.Documents))
 	for i := range globalToEligible {
 		globalToEligible[i] = -1
@@ -889,7 +895,7 @@ func (s *Searcher) eligible(request Request, allow func(serverID, rawName string
 		if kinds != nil && !kinds[effectiveKind(document.Kind)] {
 			continue
 		}
-		if allow != nil && !allow(document.ServerID, document.RawName) {
+		if allow != nil && !allow(document.ServerID, document.RawName, effectiveKind(document.Kind)) {
 			continue
 		}
 		documents = append(documents, document)
@@ -986,7 +992,9 @@ type match struct {
 
 // fuse applies reciprocal-rank fusion: every list contributes
 // weight/(constant+rank) for the documents it ranks, and documents absent from
-// every list are omitted.
+// every list are omitted. Equal fused scores order by score descending,
+// then each entry's own public/wire name ascending byte-wise, the same
+// single key the lexical and vector rankings use, with no kind precedence.
 func fuse(documents []Document, lists [][]int, weights []float64, constant float64) []match {
 	scores := make([]float64, len(documents))
 	for listIndex, list := range lists {

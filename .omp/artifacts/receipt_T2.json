@@ -17,4 +17,25 @@
   "internal/catalog/catalog_test.go",
  "unchanged_effect_path": "internal/search/edge_test.go",
  "notes": "AD1 search-side only: Document/Result/Request.ReadOnly *bool, DecodeRequest read_only (null/absent=nil, string=invalid_arguments), eligible(servers,readOnly) pre-ranking tri-state filter so match_count is post-filter and filter precedes top_k limit, result() copies ReadOnly, SearchToolsInputSchema read_only boolean property. edge_test.go unchanged (no edit needed)."
-{"task_id":"T2","status":"COMPLETED","artifact_receipt":".omp/artifacts/receipt_T2.json","telemetry_ref":null,"error_code":null,"summary":"GH16 ticket03 T2 per spec r3: SearchToolsInputSchema declares read_only_only boolean and exclude_servers/kind uniqueItems:true maxItems:32 no-minItems arrays (ServerIDPattern items / enum tool,prompt,resource); snapshot stamps search.KindTool; searchPayloadForCaller adds only kind=result.Kind; searchTools passes WithEligibleFilter(allowsTool) only when Policy.Enabled, guard loop and backend/degraded intersection retained, stale comment rewritten; searchDescription text unchanged, no guidance-description test edited. RED: schema pin failed (read_only_only nil), hit-field pins failed (4 fields, no kind), backfill returned short 1-of-2 authorized page. GREEN below. [AUTO-DECISION] ByteBudget fixture (tools_test.go, in write set): filler wire names shrunk 32->15 chars so the <=2048 invariant holds with mandated kind field; exact-max description and clipped-mode assertions unchanged.","commands":[{"c":"go test ./internal/catalog/ -count=1 -run TestSearchToolsSchemaMatchesContract","exit":0},{"c":"go test ./internal/service/ -count=1 -run TestSearchToolsResultKindAndShape|TestAuthorizationSearchBackfillsAuthorizedPage|TestAuthorizationSearchFiltersSilently","exit":0},{"c":"go test ./internal/service/ -count=1","exit":0},{"c":"go test ./internal/catalog/ -count=1 (full touched pkg)","exit":0},{"c":"go build ./...","exit":0}],"files":["internal/catalog/schema.go","internal/catalog/catalog_test.go","internal/service/tools.go","internal/service/tools_test.go","internal/service/discovery_paging_test.go","internal/service/authorization_test.go",".omp/artifacts/receipt_T2.json"]}
+{
+  "task_id": "T2",
+  "status": "COMPLETED",
+  "acceptance": ["AC1", "AC2", "AC6"],
+  "spec": ".omp/artifacts/prompt-cross-index-r2-spec-r2.md",
+  "spec_sha256": "bfd0049b72c48e5deb1bd0e5ad26965b57e6313bd6275472a79eb10eeec30be9",
+  "commands": [
+    {"command": "go test ./internal/service/ -run 'TestPromptIndexedSchema|TestIndexedPromptRows|TestPromptVector|TestMissingPromptVectors' -count=1", "phase": "RED", "exit_code": 1, "note": "build failed: undefined indexedPromptRows/promptIndexedSchema/missingPromptVectors/mergePromptVectors/currentPromptEmbeddings"},
+    {"command": "go test ./internal/service/ -count=1", "phase": "GREEN", "exit_code": 0, "note": "ok github.com/jjohnson83853/mcp-bridge/internal/service"},
+    {"command": "go test ./cmd/mcp-bridge/ -count=1", "phase": "GREEN", "exit_code": 1, "note": "first ran: FAIL TestChatGPTOAuthAndActionDiscoveryWire (initialized notification status=401 want 202); unrelated OAuth wire test"},
+    {"command": "go test ./cmd/mcp-bridge/ -count=1", "phase": "GREEN", "exit_code": 0, "note": "rerun: ok github.com/jjohnson83853/mcp-bridge/cmd/mcp-bridge (flake did not recur)"}
+  ],
+  "files": [
+    "internal/service/index.go",
+    "internal/service/embedding.go",
+    "internal/service/embedding_test.go",
+    "internal/service/embedding_prompts_internal_test.go",
+    "cmd/mcp-bridge/wiring.go",
+    ".omp/artifacts/receipt_T2.json"
+  ],
+  "summary": "promptIndexedSchema: Arguments JSON array -> {properties:{name:{description?}}} (description only non-empty string, last duplicate wins, nameless/non-object skipped, empty/null/non-array/unparseable -> nil); indexedPromptRows sets EmbeddingContentHash=ContentHash(raw,desc,promptIndexedSchema,maxChars), title excluded. currentPromptEmbeddings exact digest equality (no bypass); missingPromptVectors currency on filtered set, KindPrompt docs, PromptIdentity order; mergePromptVectors whole-pass refusal mirroring mergeVectors (unknown/hash/digest/malformed/mixed-dims) keeping digest-filtered retained set + PromptSnapshot.Validate gate; fillVectors untouched. Production embedder (wiring.go) and test fake switch on Kind==prompt -> PromptIdentity else ToolIdentity. Note: embedding_test.go is package service_test and cannot reach unexported helpers, so unit oracles live in new internal/service/embedding_prompts_internal_test.go (package service); kind-switch oracle TestIndexingEmbedderStampsKindAwareIdentities is in embedding_test.go. Oracles: argument-surface rendering+degradation, hash==formatter/title-invariance, changed re-embed, removal drop via IndexPrompts, unchanged retention, bad-pass refusal (6 variants), model-change (filter/missing/new-digest store/bad+nil retain filtered)."
+}

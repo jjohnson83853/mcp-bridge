@@ -1,0 +1,144 @@
+{
+ "binding": {
+  "candidateId": "prompt-cross-index-r2",
+  "reviewerId": "code-reviewer",
+  "authorIds": [
+   "planner"
+  ],
+  "inputs": [
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/prompt-cross-index-r2-spec-r2.md",
+    "sha256": "bfd0049b72c48e5deb1bd0e5ad26965b57e6313bd6275472a79eb10eeec30be9"
+   },
+   {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery19/review-scope-r2.json",
+    "sha256": "54b8d51fcf480ae4d395420d18dcaf9efefdbdecca5d4412f7e7668ce1c5dc43"
+   }
+  ],
+  "dispatches": [
+   {
+    "name": "ReviewPromptsR2",
+    "agent": "code-reviewer",
+    "reviewerId": "code-reviewer",
+    "targetCandidateId": "prompt-cross-index-r2",
+    "targetRevision": "r2",
+    "taskSha256": "8e9a1da276101fb6e8748a3a109207fe46d0fc4e44b7645fe8d2edbe3bfe4915",
+    "instructionsSha256": "cf909a9e755b86e0b69f968645e297d60e723f9cf15b40bd96a96880663926fc",
+    "readSet": {
+     "paths": [
+      "internal/service/prompts.go"
+     ]
+    }
+   },
+   {
+    "name": "CriticPromptsR2",
+    "agent": "critic",
+    "reviewerId": "critic",
+    "targetCandidateId": "prompt-cross-index-r2",
+    "targetRevision": "r2",
+    "taskSha256": "be16b3e1100f3e09539b3d5441cdc8dd8e01dc1c327fcbbbe2de7b12a93e9738",
+    "instructionsSha256": "b9bde5dbfa8a6fd1413e8ca0b9ebb26702e166e31239147529c3e9efe5905e49",
+    "readSet": {
+     "paths": [
+      "internal/service/prompts.go"
+     ]
+    }
+   }
+  ],
+  "verdict": "APPROVE",
+  "findings": [
+   {
+    "id": "CR2-1",
+    "class": "documentation-accuracy",
+    "severity": "LOW",
+    "confidence": "HIGH",
+    "anchor": ".omp/artifacts/prompt-cross-index-r2-spec-r2.md:38",
+    "summary": "Startup wording overstates stale-vector removal: ordinary startup never PersistPrompts, stale records remain in prompts.json until refresh persists.",
+    "fix": "Say assembly and any snapshot persisted by this build."
+   },
+   {
+    "id": "CR2-2",
+    "class": "spec-contract",
+    "severity": "LOW",
+    "confidence": "HIGH",
+    "anchor": ".omp/artifacts/prompt-cross-index-r2-spec-r2.md:28; internal/search/search.go:436-441",
+    "summary": "Prompt schema root wrapper not explicitly pinned; FormatIndexedText requires root key properties.",
+    "fix": "Pin exact root {properties:{name:{description}}} with no top-level type/required."
+   },
+   {
+    "id": "CR2-3",
+    "class": "documentation-accuracy",
+    "severity": "LOW",
+    "confidence": "HIGH",
+    "anchor": ".omp/artifacts/prompt-cross-index-r2-spec-r2.md:10,59,109; internal/service/tools.go:688",
+    "summary": "Tie-break wording assumes semantic tool names in ordering key; production documents store t_ PublicName, so p_ always before t_; semantic examples synthetic only.",
+    "fix": "Define key strictly as stored Document.PublicName; label semantic examples synthetic."
+   }
+  ],
+  "format": "installed",
+  "source": {
+   "path": ".omp/artifacts/discovery19/review-cr2-packet.json",
+   "sha256": "4dc206cc1e34568b5ea762a5e01cf22b8cce9a464c755c7884c38ee0e0d45877"
+  },
+  "recordedAt": "2026-12-15T01:00:00Z",
+  "scope": "default",
+  "selection": "changed-sections",
+  "reviewedSections": [
+   {
+    "id": "requirements",
+    "sha256": "e5ee4959dae5a23e5773d017ecdf571d139e861642ffaf672ebcb1914f252d2d"
+   },
+   {
+    "id": "design",
+    "sha256": "2495ac6356074f600665f3ff7d4501261b9f4ab6037c3969750daae56d1cc6aa"
+   },
+   {
+    "id": "tasks",
+    "sha256": "6912ed01efc0dcba411c03d6230a4882646961737a7b51c240dd06ab8f853817"
+   },
+   {
+    "id": "envelope",
+    "sha256": "025d0f92a70d7154b68f36177bbd4f936ac76d7b305d3c20592937568683c2a8"
+   },
+   {
+    "id": "status",
+    "sha256": "feeabe38920564bff49c83224b80a7c422dc2e58523a8a40388de05986b86896"
+   },
+   {
+    "id": "acceptance",
+    "sha256": "6b345ed32180e6008e0f68461c908f82561c34717a647187013146fa90bc9795"
+   },
+   {
+    "id": "evidence",
+    "sha256": "bb71e86ffea6444d88ba4119e039969c3589e375f62cf885f72a412b13b0504f"
+   },
+   {
+    "id": "release",
+    "sha256": "5392e44626dd2a21057ec5039d6ccca1ac7fc84b6e58410a9ef2034e3d73245a"
+   },
+   {
+    "id": "critic",
+    "sha256": "5b6efedc49646f1b9e84414e1976427a3b8c78c755b2cf7dfdd752bf6523d4eb"
+   }
+  ],
+  "carriedSections": [
+   {
+    "id": "observability",
+    "sha256": "ae4a1649c5a86605de80f84d5d5bdac6daaaa2defddbb818cd1b0a7aafba2b80"
+   },
+   {
+    "id": "ledger",
+    "sha256": "d663c4255c4983c28e9805585f08c7d1569e4490c59ffc9641c41e49a5a3d6a0"
+   }
+  ]
+ },
+ "runBinding": {
+  "agent": "code-reviewer",
+  "candidateId": "prompt-cross-index-r2",
+  "revision": "r2",
+  "reviewerId": "code-reviewer",
+  "fingerprint": "94b7260ab69b15685a4cfce97be38cf76b08b8892492cd908fd49778cfb40d6f",
+  "invocationId": "be054ff7-2315-43d1-9649-0b20128027d0"
+ },
+ "status": "succeeded"
+}

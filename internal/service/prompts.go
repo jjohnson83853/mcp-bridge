@@ -81,6 +81,20 @@ func (p *PromptSurface) Register(server *mcp.Server) {
 	p.server = server
 }
 
+// promptArgumentsPublishable is the single publication-validity rule for
+// stored prompt Arguments: empty Arguments are publishable, otherwise the
+// JSON must decode as a prompt-argument array. Published applies it at
+// both of its gates (the invalid-schema report+skip and the registration
+// gate), and search snapshot/eligibility reuse it so a searchable prompt
+// is always a publishable, get-able prompt.
+func promptArgumentsPublishable(arguments json.RawMessage) bool {
+	if len(arguments) == 0 {
+		return true
+	}
+	var args []*mcp.PromptArgument
+	return json.Unmarshal(arguments, &args) == nil
+}
+
 // Published reconciles the inbound SDK prompt registry with one immutable publication.
 func (p *PromptSurface) Published(assembly *Assembly) {
 	if assembly == nil {
@@ -103,12 +117,9 @@ func (p *PromptSurface) Published(assembly *Assembly) {
 	}
 	valid := make(map[string]storage.Prompt, len(next))
 	for name, definition := range next {
-		if len(definition.Arguments) > 0 {
-			var args []*mcp.PromptArgument
-			if err := json.Unmarshal(definition.Arguments, &args); err != nil {
-				p.report("invalid stored argument schema")
-				continue
-			}
+		if !promptArgumentsPublishable(definition.Arguments) {
+			p.report("invalid stored argument schema")
+			continue
 		}
 		valid[name] = definition
 	}
@@ -128,8 +139,13 @@ func (p *PromptSurface) Published(assembly *Assembly) {
 	}
 	for name, definition := range next {
 		prompt := &mcp.Prompt{Name: name, Title: definition.Title, Description: promptDescription(definition)}
-		if len(definition.Arguments) > 0 && json.Unmarshal(definition.Arguments, &prompt.Arguments) != nil {
+		if !promptArgumentsPublishable(definition.Arguments) {
 			continue
+		}
+		if len(definition.Arguments) > 0 {
+			if err := json.Unmarshal(definition.Arguments, &prompt.Arguments); err != nil {
+				continue
+			}
 		}
 		captured := definition
 		p.server.AddPrompt(prompt, func(ctx context.Context, request *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {

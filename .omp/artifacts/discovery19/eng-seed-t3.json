@@ -1,0 +1,35 @@
+{
+ "intent": "Implementing prompt cross-index T3 (GH #19)",
+ "instructions": "Implement GH #19 discovery-enrichment ticket 06 T3 per approved spec r2 .omp/artifacts/prompt-cross-index-r2-spec-r2.md sha256 bfd0049b72c48e5deb1bd0e5ad26965b57e6313bd6275472a79eb10eeec30be9. Read spec sections requirements/design/tasks/acceptance fully at that path. Task ledger verbatim: - T3 (implementation, blockedBy: [T2]) Build and assembly prompt lifecycle. Files: internal/service/reload.go (Assembly promptEmbeddings field/accessor; seeding order seed, currentPromptEmbeddings filter both startup and non-startup, promptsForServers filter, IndexPrompts; non-startup completion; both persist branches carry embeddings, ordinary-branch revert sets promptEmbeddings to previous.PromptEmbeddings(); startup embeds nothing and carries only filtered vectors), internal/service/prompts_edge_test.go (restart retention, outage retention rows+hashes, disabled purge incl embeddings, reinstatement purge, model-change: startup stale dropped with no embed call and absent from PromptEmbeddings(), refresh stale dropped and re-embedded under new digest persisted, refresh with failing embedder persists filtered-only set), internal/service/reload_test.go (generation publication carries prompt vectors; EXTEND TestPersistPromptsFailureEmitsWarningAndRestoresPreviousPrompts at :735 to seed previous generation with prompt embeddings, make candidate change them, fail ordinary-branch persist, assert PromptEmbeddings() equals previous embeddings exactly, identities/hashes/digest/vectors). RED: restart loses vectors, outage loses retention, stale digest survives, embeddings not reverted. Validation: go test ./internal/service/ -count=1 exit 0. Failure: discovery error clearing retained rows, or branch in which embeddings revert fails, = stop with exact build mode/branch. Write set ONLY: ['internal/service/reload.go', 'internal/service/prompts_edge_test.go', 'internal/service/reload_test.go']. Receipt: write .omp/artifacts/receipt_T3.json at end (task_id T3, status COMPLETED, commands with exit codes, files list) \u2014 this exact path is in your write set instead of code files. Acceptance IDs for this task: ['AC2', 'AC3', 'AC6']. RED first (failing tests), then GREEN. Run only your task's validation commands (from spec ledger). No commits, no state edits, no research beyond listed files. Blocked reporting: if a required seam is outside write set, stop and report exact missing seam.",
+ "workflowDispatch": {
+  "statePath": "/home/opencode/projects/default/mcp-bridge/.omp/plans/execution-state.json",
+  "schemaVersion": 1,
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "feature": "prompt-cross-index",
+  "revision": "r2",
+  "requests": [
+   {
+    "name": "ImplementPromptsT3",
+    "taskId": "T3",
+    "agent": "engineer",
+    "effects": {
+     "kind": "write",
+     "paths": [
+      "internal/service/reload.go",
+      "internal/service/prompts_edge_test.go",
+      "internal/service/reload_test.go",
+      ".omp/artifacts/receipt_T3.json"
+     ]
+    }
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "name": "ImplementPromptsT3",
+   "agent": "engineer",
+   "task": "Implement GH #19 discovery-enrichment ticket 06 T3 per approved spec r2 .omp/artifacts/prompt-cross-index-r2-spec-r2.md sha256 bfd0049b72c48e5deb1bd0e5ad26965b57e6313bd6275472a79eb10eeec30be9. Read spec sections requirements/design/tasks/acceptance fully at that path. Task ledger verbatim: - T3 (implementation, blockedBy: [T2]) Build and assembly prompt lifecycle. Files: internal/service/reload.go (Assembly promptEmbeddings field/accessor; seeding order seed, currentPromptEmbeddings filter both startup and non-startup, promptsForServers filter, IndexPrompts; non-startup completion; both persist branches carry embeddings, ordinary-branch revert sets promptEmbeddings to previous.PromptEmbeddings(); startup embeds nothing and carries only filtered vectors), internal/service/prompts_edge_test.go (restart retention, outage retention rows+hashes, disabled purge incl embeddings, reinstatement purge, model-change: startup stale dropped with no embed call and absent from PromptEmbeddings(), refresh stale dropped and re-embedded under new digest persisted, refresh with failing embedder persists filtered-only set), internal/service/reload_test.go (generation publication carries prompt vectors; EXTEND TestPersistPromptsFailureEmitsWarningAndRestoresPreviousPrompts at :735 to seed previous generation with prompt embeddings, make candidate change them, fail ordinary-branch persist, assert PromptEmbeddings() equals previous embeddings exactly, identities/hashes/digest/vectors). RED: restart loses vectors, outage loses retention, stale digest survives, embeddings not reverted. Validation: go test ./internal/service/ -count=1 exit 0. Failure: discovery error clearing retained rows, or branch in which embeddings revert fails, = stop with exact build mode/branch. Write set ONLY: ['internal/service/reload.go', 'internal/service/prompts_edge_test.go', 'internal/service/reload_test.go']. Receipt: write .omp/artifacts/receipt_T3.json at end (task_id T3, status COMPLETED, commands with exit codes, files list) \u2014 this exact path is in your write set instead of code files. Acceptance IDs for this task: ['AC2', 'AC3', 'AC6']. RED first (failing tests), then GREEN. Run only your task's validation commands (from spec ledger). No commits, no state edits, no research beyond listed files. Blocked reporting: if a required seam is outside write set, stop and report exact missing seam.",
+   "solutionSpace": "one fix: T3 implementation per pinned spec ledger, exact files given"
+  }
+ ]
+}

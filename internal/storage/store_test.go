@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -514,14 +515,14 @@ func TestPromptSnapshotAndStoreEdgeCases(t *testing.T) {
 	}
 	badServer := &storage.PromptSnapshot{
 		SchemaVersion: storage.PromptSchemaVersion,
-		Prompts: []storage.Prompt{{ServerID: "BadServer", RawName: "r", PublicName: "p"}},
+		Prompts:       []storage.Prompt{{ServerID: "BadServer", RawName: "r", PublicName: "p"}},
 	}
 	if err := badServer.Validate(); err == nil {
 		t.Fatal("expected error validating bad server ID")
 	}
 	badArgs := &storage.PromptSnapshot{
 		SchemaVersion: storage.PromptSchemaVersion,
-		Prompts: []storage.Prompt{{ServerID: "alpha", RawName: "r", PublicName: "p", Arguments: json.RawMessage("invalid-json")}},
+		Prompts:       []storage.Prompt{{ServerID: "alpha", RawName: "r", PublicName: "p", Arguments: json.RawMessage("invalid-json")}},
 	}
 	if err := badArgs.Validate(); err == nil {
 		t.Fatal("expected error validating bad arguments")
@@ -569,6 +570,49 @@ func TestPromptSnapshotAndStoreEdgeCases(t *testing.T) {
 	store2.Close()
 	if err := store2.SavePrompts(valid); err == nil {
 		t.Fatal("expected error saving on closed store")
+	}
+}
+
+func TestPromptSnapshotEmbeddingRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	store, err := storage.Open(dir)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer store.Close()
+	hash := promptHashA
+	snap := &storage.PromptSnapshot{
+		SchemaVersion: storage.PromptSchemaVersion,
+		Prompts:       []storage.Prompt{promptRow("alpha", "raw\x00name", "p_alpha_raw", hash)},
+		Embeddings:    []storage.Embedding{promptEmbedding("alpha", "raw\x00name", hash)},
+	}
+	if err := store.SavePrompts(snap); err != nil {
+		t.Fatalf("SavePrompts: %v", err)
+	}
+	loaded, err := store.LoadPrompts()
+	if err != nil {
+		t.Fatalf("LoadPrompts: %v", err)
+	}
+	if len(loaded.Prompts) != 1 || loaded.Prompts[0].EmbeddingContentHash != hash {
+		t.Fatalf("loaded prompts = %#v, want hash retained", loaded.Prompts)
+	}
+	if len(loaded.Embeddings) != 1 || loaded.Embeddings[0].ToolIdentity != storage.PromptIdentity("alpha", "raw\x00name") || loaded.Embeddings[0].ContentHash != hash {
+		t.Fatalf("loaded embeddings = %#v, want prompt embedding retained", loaded.Embeddings)
+	}
+	if !reflect.DeepEqual(loaded.Embeddings, snap.Embeddings) {
+		t.Fatalf("embeddings mismatch: %#v vs %#v", loaded.Embeddings, snap.Embeddings)
+	}
+	// Empty optional fields omit cleanly and still validate/load.
+	empty := &storage.PromptSnapshot{SchemaVersion: storage.PromptSchemaVersion, Prompts: []storage.Prompt{{ServerID: "alpha", RawName: "r", PublicName: "p_r"}}}
+	if err := store.SavePrompts(empty); err != nil {
+		t.Fatalf("SavePrompts empty: %v", err)
+	}
+	loadedEmpty, err := store.LoadPrompts()
+	if err != nil {
+		t.Fatalf("LoadPrompts empty: %v", err)
+	}
+	if len(loadedEmpty.Embeddings) != 0 || loadedEmpty.Prompts[0].EmbeddingContentHash != "" {
+		t.Fatalf("empty loaded = %#v", loadedEmpty)
 	}
 }
 func TestStoreErrorPathsAndEdgeCases(t *testing.T) {

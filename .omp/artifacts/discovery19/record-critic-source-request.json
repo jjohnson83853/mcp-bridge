@@ -1,0 +1,7 @@
+{
+ "candidateId": "prompt-cross-index-r2",
+ "revision": "r2",
+ "sourcePath": ".omp/artifacts/discovery19/review-ct2-output.md",
+ "expectedRunStoreSha256": "b7dc23456ab3f352c68718acaa638376ba4701391f1e8fcec559087647953364",
+ "recordedAt": "2026-12-15T01:05:00Z"
+}

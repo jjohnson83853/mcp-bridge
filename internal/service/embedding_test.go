@@ -51,8 +51,12 @@ func (e *indexingEmbedder) embed(documents []search.Document) ([]storage.Embeddi
 	}
 	rows := make([]storage.Embedding, 0, len(documents))
 	for _, document := range documents {
+		identity := storage.ToolIdentity(document.ServerID, document.RawName)
+		if document.Kind == search.KindPrompt {
+			identity = storage.PromptIdentity(document.ServerID, document.RawName)
+		}
 		rows = append(rows, storage.Embedding{
-			ToolIdentity:        storage.ToolIdentity(document.ServerID, document.RawName),
+			ToolIdentity:        identity,
 			ContentHash:         search.ContentHash(document.RawName, document.Description, document.InputSchema, e.budget),
 			ModelIdentityDigest: e.digest,
 			Dimensions:          dimensions,
@@ -622,4 +626,32 @@ func TestBudgetChangeReembedsOnlyTruncatedTools(t *testing.T) {
 		t.Fatal("a tool fitting the new budget lost its retained vector")
 	}
 	assertVectorsMatchRows(t, after)
+}
+
+// The fixture embedder stamps the same kind-namespaced identity the
+// production wiring stamps: prompt documents key PromptIdentity records,
+// tool and empty-kind documents key ToolIdentity records, disjoint even for
+// the same server and raw name.
+func TestIndexingEmbedderStampsKindAwareIdentities(t *testing.T) {
+	embed := newIndexingEmbedder(strings.Repeat("c", 64))
+	rows, err := embed.embed([]search.Document{
+		{ServerID: "alpha", RawName: "greet", PublicName: "p_greet", Description: "greet", Kind: search.KindPrompt},
+		{ServerID: "alpha", RawName: "greet", PublicName: "t_greet", Description: "greet"},
+		{ServerID: "alpha", RawName: "greet", PublicName: "t_greet", Description: "greet", Kind: search.KindTool},
+	})
+	if err != nil {
+		t.Fatalf("embed: %v", err)
+	}
+	if len(rows) != 3 {
+		t.Fatalf("embed rows = %d, want 3", len(rows))
+	}
+	if want := storage.PromptIdentity("alpha", "greet"); rows[0].ToolIdentity != want {
+		t.Errorf("prompt row identity = %q, want PromptIdentity %q", rows[0].ToolIdentity, want)
+	}
+	if want := storage.ToolIdentity("alpha", "greet"); rows[1].ToolIdentity != want || rows[2].ToolIdentity != want {
+		t.Errorf("tool/empty-kind row identities = %q/%q, want ToolIdentity %q", rows[1].ToolIdentity, rows[2].ToolIdentity, want)
+	}
+	if rows[0].ToolIdentity == rows[1].ToolIdentity {
+		t.Error("prompt and tool identities collide for the same server and raw name")
+	}
 }

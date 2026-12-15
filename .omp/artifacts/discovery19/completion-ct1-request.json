@@ -1,0 +1,20 @@
+{
+ "baseSha64hex": "ce9a84c3573fbc08225a32335e8f807067b9d818f75e3db81416bea8486f2e8a",
+ "taskId": "CT1",
+ "evidence": [
+  {
+   "id": "ev19-ct2",
+   "kind": "inspection",
+   "artifact": {
+    "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery19/review-ct2-output.md"
+   },
+   "acceptanceIds": [],
+   "outcome": "pass",
+   "observedAt": "2026-12-15T01:10:00Z",
+   "producer": "coordinator",
+   "details": {
+    "verdict": "pass"
+   }
+  }
+ ]
+}

@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jjohnson83853/mcp-bridge/internal/catalog"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
@@ -111,18 +112,20 @@ type Snapshot struct {
 const PromptSchemaVersion = 1
 
 type Prompt struct {
-	ServerID    string          `json:"server_id"`
-	RawName     string          `json:"raw_name"`
-	PublicName  string          `json:"public_name"`
-	Title       string          `json:"title,omitempty"`
-	Description string          `json:"description,omitempty"`
-	Arguments   json.RawMessage `json:"arguments,omitempty"`
+	ServerID             string          `json:"server_id"`
+	RawName              string          `json:"raw_name"`
+	PublicName           string          `json:"public_name"`
+	Title                string          `json:"title,omitempty"`
+	Description          string          `json:"description,omitempty"`
+	Arguments            json.RawMessage `json:"arguments,omitempty"`
+	EmbeddingContentHash string          `json:"embedding_content_hash,omitempty"`
 }
 
 type PromptSnapshot struct {
-	SchemaVersion int      `json:"schema_version"`
-	Prompts       []Prompt `json:"prompts"`
-	Checksum      string   `json:"checksum"`
+	SchemaVersion int         `json:"schema_version"`
+	Prompts       []Prompt    `json:"prompts"`
+	Embeddings    []Embedding `json:"embeddings,omitempty"`
+	Checksum      string      `json:"checksum"`
 }
 
 func (p *PromptSnapshot) ChecksumValue() (string, error) {
@@ -141,16 +144,58 @@ func (p *PromptSnapshot) Validate() error {
 		return fmt.Errorf("storage: unsupported prompt schema version")
 	}
 	seen := make(map[string]bool, len(p.Prompts))
+	hashByIdentity := make(map[string]string, len(p.Prompts))
 	for _, prompt := range p.Prompts {
-		if !serverIDPattern.MatchString(prompt.ServerID) || prompt.RawName == "" || prompt.PublicName == "" {
+		if !serverIDPattern.MatchString(prompt.ServerID) || prompt.RawName == "" || !utf8.ValidString(prompt.RawName) || prompt.PublicName == "" {
 			return fmt.Errorf("storage: invalid prompt identity")
+		}
+		if prompt.EmbeddingContentHash != "" && !hexDigest(prompt.EmbeddingContentHash) {
+			return fmt.Errorf("storage: invalid prompt embedding content hash")
 		}
 		if seen[prompt.PublicName] {
 			return fmt.Errorf("storage: duplicate prompt public name")
 		}
 		seen[prompt.PublicName] = true
+		identity := PromptIdentity(prompt.ServerID, prompt.RawName)
+		if _, dup := hashByIdentity[identity]; dup {
+			return fmt.Errorf("storage: duplicate prompt identity")
+		}
+		hashByIdentity[identity] = prompt.EmbeddingContentHash
 		if len(prompt.Arguments) > 0 && !json.Valid(prompt.Arguments) {
 			return fmt.Errorf("storage: invalid prompt arguments")
+		}
+	}
+	embeddings := make(map[string]bool, len(p.Embeddings))
+	for _, embedding := range p.Embeddings {
+		hash, known := hashByIdentity[embedding.ToolIdentity]
+		if !known {
+			return fmt.Errorf("storage: prompt embedding for unknown prompt identity %q", embedding.ToolIdentity)
+		}
+		if embeddings[embedding.ToolIdentity] {
+			return fmt.Errorf("storage: duplicate prompt embedding for identity %q", embedding.ToolIdentity)
+		}
+		embeddings[embedding.ToolIdentity] = true
+		if hash == "" || embedding.ContentHash != hash {
+			return fmt.Errorf("storage: prompt embedding for %q does not match its prompt content hash", embedding.ToolIdentity)
+		}
+		if embedding.Dimensions <= 0 || len(embedding.Vector) != embedding.Dimensions {
+			return fmt.Errorf("storage: prompt embedding dimensions %d do not match its vector", embedding.Dimensions)
+		}
+		norm := 0.0
+		for _, value := range embedding.Vector {
+			if math.IsNaN(value) || math.IsInf(value, 0) {
+				return fmt.Errorf("storage: prompt embedding vector for %q is not finite", embedding.ToolIdentity)
+			}
+			norm += value * value
+		}
+		if norm == 0 {
+			return fmt.Errorf("storage: prompt embedding vector for %q is zero", embedding.ToolIdentity)
+		}
+		if !hexDigest(embedding.ContentHash) || !hexDigest(embedding.ModelIdentityDigest) {
+			return fmt.Errorf("storage: prompt embedding for %q is missing its content or model identity digest", embedding.ToolIdentity)
+		}
+		if strings.TrimSpace(embedding.FormatVersion) == "" {
+			return fmt.Errorf("storage: prompt embedding for %q is missing its format version", embedding.ToolIdentity)
 		}
 	}
 	return nil
@@ -159,6 +204,18 @@ func (p *PromptSnapshot) Validate() error {
 // ToolIdentity is the server-derived tool identity keying embedding records.
 func ToolIdentity(serverID, rawName string) string {
 	return serverID + "\x00" + rawName
+}
+
+// PromptIdentity is the kind-namespaced prompt identity keying prompt
+// embedding records: the JSON-array encoding of [prompt, serverID, rawName].
+// It is injective over validated (serverID, rawName) pairs and, starting with
+// '[', never equals a ToolIdentity.
+func PromptIdentity(serverID, rawName string) string {
+	encoded, err := json.Marshal([]string{"prompt", serverID, rawName})
+	if err != nil {
+		return ""
+	}
+	return string(encoded)
 }
 
 // Checksum is the canonical checksum of the snapshot excluding the checksum

@@ -1,0 +1,2 @@
+Owner authorization (2026-12-14 chat, verbatim): "start with #14 then pr://19", sequencing answer "do16first".
+Scope: implement GH #19 [discovery-enrichment] 06 — prompt cross-indexing into hybrid search (kind=prompt results), after #16 landed (d0d6c7ca). Full SpecDD cycle: planner spec -> independent CodeReviewer+Critic PASS -> engineer -> verify -> push main.

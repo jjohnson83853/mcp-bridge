@@ -1,41 +1,19 @@
 {
- "task_id": "T3",
- "status": "COMPLETED",
- "artifact_receipt": ".omp/artifacts/receipt_T3.json",
- "telemetry_ref": null,
- "error_code": null,
- "summary": "Spec r6 GH#14 T3: durable/service integration + ReloadDeps single-owner plumbing. indexedToolRows(serverID, defs, maxChars) hashes at caller budget; tools.go snapshot hashes via t.cfg.Search.EffectiveIndexedTextBudget() and sets Document.InputSchema from binding.Def.InputSchema; ReloadDeps.IndexedTextMaxChars declared (reload.go) + passed through at the reload indexedToolRows call; serve.go production ReloadDeps literal extracted to newServeReloadDeps(serveReloadDepsInput) carrying settings config.Command with raw IndexedTextMaxChars: settings.Search.IndexedTextMaxChars, sole production construction via constructor. New oracles: TestV1VectorsInvalidatedOnUpgrade (AC4), TestSchemaOnlyChangeReusesVectorV2 + TestBudgetChangeReembedsOnlyTruncatedTools (AC5 service half incl. budget-change merged-row hash equality at 256), TestServeReloadDepsIndexedTextMaxCharsV2 (AC5 cmd ReloadDeps-population: 256 configured / 0 absent raw), TestToolsListWireByteIdenticalV2 (AC6 golden captured pre-change from fixture tools/list bytes), TestSearchResultBoundedProjectionNotGrownV2 (AC10b bounded literal 'alpha beta gamma delta epsilon ze…' + descriptor field set {name,description,inputSchema}), TestSearchDegradesVisiblyWhenVectorsInvalidAndEmbedFails (AC11: explicit storage.Reconcile to v2 digest asserts zero embeddings precondition, direct injection, non-nil durableProvider, failing embedder refresh, keyword+vectors_absent+BM25 logqltoken hit). Legacy TestReloadReusesVectorsAcrossASchemaOnlyChange updated to v2 contract as TestReloadReembedsOnVisibleSchemaChange (visible property addition now re-embeds only that tool). Test call sites migrated to 4-arg ContentHash in durable_test.go/embedding_test.go and 3-arg indexedToolRows in tool_metadata_test.go. RED first: AC10b/AC11 failed (schema-only token missed, Document.InputSchema absent); budget/ReloadDeps tests failed to compile (undefined ReloadDeps.IndexedTextMaxChars / newServeReloadDeps); then GREEN.",
- "commands": [
-  {"command": "go test ./internal/service/ -count=1 -v -run 'TestV1VectorsInvalidatedOnUpgrade|TestSchemaOnlyChangeReusesVectorV2|TestBudgetChangeReembedsOnlyTruncatedTools|TestToolsListWireByteIdenticalV2|TestSearchResultBoundedProjectionNotGrownV2|TestSearchDegradesVisibly'", "exit_code": 0, "result": "PASS all 6 named oracles (RED before impl: AC10b/AC11 schema-token miss; budget test compile-failed on missing ReloadDeps field)"},
-  {"command": "go test ./cmd/mcp-bridge/ -count=1 -run 'TestServeReloadDepsIndexedTextMaxCharsV2'", "exit_code": 0, "result": "PASS (RED before impl: undefined newServeReloadDeps/serveReloadDepsInput)"},
-  {"command": "go test ./internal/service/ ./cmd/mcp-bridge/ -count=1", "exit_code": 0, "result": "ok internal/service 5.089s; ok cmd/mcp-bridge 10.452s"},
-  {"command": "go build ./...", "exit_code": 0, "result": "exit 0"}
- ],
- "sweep": {
-  "content_hash_callers": "grep -rn 'ContentHash(' internal cmd: no v1 two-argument callers (all 4-arg, tests included)",
-  "interim_default_budget": "grep DefaultIndexedTextMaxChars at internal/service/index.go, internal/service/tools.go, cmd/mcp-bridge/wiring.go, cmd/mcp-bridge/serve.go production sites: NONE",
-  "raw_concat": "grep 'RawName + \"\\n\" +' internal cmd: NONE",
-  "format_version": "internal/search/search.go:25 FormatVersion = \"v2\" (T2)",
-  "reload_deps_construction": "serve.go: service.ReloadDeps literal only inside newServeReloadDeps (line 56); sole production call site line 338 via constructor with real settings config.Command"
- },
- "acs": {
-  "AC4": "TestV1VectorsInvalidatedOnUpgrade: v1 hash (sha256 of v1\\nname\\ndescription) + stale digest rows dropped at admission (0 embeddings attached), both tools listed missing on refresh, re-embedded rows carry v2 ContentHash and literal format_version v2",
-  "AC5": "TestSchemaOnlyChangeReusesVectorV2 (type string->integer + nested property: DefinitionDigest moves, EmbeddingContentHash unchanged, vector kept, 0 embedder passes) + TestBudgetChangeReembedsOnlyTruncatedTools (4096->256: truncated alpha re-embedded, merged row+embedding hash == ContentHash(...,256); beta fits 256 keeps hash+vector) + TestServeReloadDepsIndexedTextMaxCharsV2 (256/0 raw)",
-  "AC6": "TestToolsListWireByteIdenticalV2 golden literal captured pre-change",
-  "AC10": "TestSearchResultBoundedProjectionNotGrownV2 (service half b only): marshaled description == literal bounded 'alpha beta gamma delta epsilon ze…', no logqltoken/enumonlytoken leak, descriptor field set exactly {name,description,inputSchema}",
-  "AC11": "TestSearchDegradesVisiblyWhenVectorsInvalidAndEmbedFails: Reconcile-against-v2-digest precondition 0 embeddings asserted in-test, injected directly, non-nil provider, failing embedder, keyword mode + vectors_absent + BM25 hit + envelope keys"
- },
- "files_edited": [
-  "internal/service/index.go",
-  "internal/service/tools.go",
-  "internal/service/reload.go",
-  "cmd/mcp-bridge/serve.go",
-  "internal/service/tools_test.go",
-  "cmd/mcp-bridge/embedding_env_durable_test.go",
-  "internal/service/durable_test.go",
-  "internal/service/embedding_test.go",
-  "internal/service/tool_metadata_test.go",
-  ".omp/artifacts/receipt_T3.json"
- ],
- "blocked_notes": "No additional text-construction site found outside listed files (sweep grep clean). Legacy v1 schema-only-reuse test in embedding_test.go (listed file) updated to the v2 visible-schema contract rather than deleted silently."
+  "task_id": "T3",
+  "status": "COMPLETED",
+  "acceptance": ["AC2", "AC3", "AC6"],
+  "spec": ".omp/artifacts/prompt-cross-index-r2-spec-r2.md",
+  "spec_sha256": "bfd0049b72c48e5deb1bd0e5ad26965b57e6313bd6275472a79eb10eeec30be9",
+  "commands": [
+    {"command": "go test ./internal/service/ -count=1", "phase": "RED", "exit_code": 1, "note": "build failed: PromptEmbeddings undefined on *Assembly (new lifecycle tests)"},
+    {"command": "go test ./internal/service/ -count=1", "phase": "GREEN", "exit_code": 1, "note": "first GREEN attempt: 3 failures (idx prompts validation: unindexed peer rows; orphan embeddings for removed/reinstated prompts retained by IndexPrompts) then fixed by final-row embedding filter + pre-indexing all servers"},
+    {"command": "go test ./internal/service/ -count=1", "phase": "GREEN", "exit_code": 0, "note": "ok github.com/jjohnson83853/mcp-bridge/internal/service"}
+  ],
+  "files": [
+    "internal/service/reload.go",
+    "internal/service/prompts_edge_test.go",
+    "internal/service/reload_test.go",
+    ".omp/artifacts/receipt_T3.json"
+  ],
+  "summary": "Assembly.promptEmbeddings + deep-copy PromptEmbeddings() beside Prompts(). Build seeding order: seed from previous generation / loaded prompt snapshot, currentPromptEmbeddings digest filter on every mode (startup included), promptsForServers filter dropping embeddings with rows, per-server IndexPrompts (indexedPromptRows) at tool-indexing phase after disabled/reinstatement purges; orphan embeddings for removed/purged prompts filtered to final rows first. Non-startup fillPromptVectors (missingPromptVectors+mergePromptVectors; nil/failing/empty embedder keeps filtered set); startup embeds nothing, carries only filtered vectors. Both persist branches (pending + ordinary) carry Embeddings; ordinary-branch persist failure reverts next.promptEmbeddings to previous.PromptEmbedtings() exactly. Tests: extended TestPromptRefreshLKGAcrossRestartAndOutage (restart + outage retention of rows/hashes/vectors, no startup embed), new TestPromptVectorModelChangeDropsAtStartupAndReembedsOnRefresh (startup stale dropped/no-call/absent, refresh re-embeds new digest persisted, failing-embedder refresh persists filtered-only), TestPromptDisabledServerPurgesEmbeddings, TestPromptReinstatementPurgesEmbeddings, extended TestPersistPromptsFailureEmitsWarningAndRestoresPreviousPrompts (seeded previous embedding, candidate changes it, ordinary persist failure reverts identity/hash/digest/vector exactly)."
 }

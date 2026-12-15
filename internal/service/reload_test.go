@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
 	"github.com/jjohnson83853/mcp-bridge/internal/observe"
+	"github.com/jjohnson83853/mcp-bridge/internal/search"
 	"github.com/jjohnson83853/mcp-bridge/internal/service"
 	"github.com/jjohnson83853/mcp-bridge/internal/storage"
 )
@@ -736,26 +738,52 @@ func TestPersistPromptsFailureEmitsWarningAndRestoresPreviousPrompts(t *testing.
 	reloadEnv(t)
 	h := newReloadHarness(t)
 	candidate := parseReloadConfig(t, reloadAlphaOnly)
-	previous := storage.Prompt{ServerID: "alpha", RawName: "old", PublicName: "p_old", Description: "previous"}
+	digest := strings.Repeat("a", 64)
+	previousHash := search.ContentHash("old", "previous", nil, 0)
+	previous := storage.Prompt{ServerID: "alpha", RawName: "old", PublicName: "p_old", Description: "previous", EmbeddingContentHash: previousHash}
+	previousEmbedding := storage.Embedding{
+		ToolIdentity:        storage.PromptIdentity("alpha", "old"),
+		ContentHash:         previousHash,
+		ModelIdentityDigest: digest,
+		Dimensions:          2,
+		FormatVersion:       search.FormatVersion,
+		Vector:              []float64{3, 4},
+	}
 	deps := h.deps()
 	deps.LoadPrompts = func() (*storage.PromptSnapshot, error) {
-		return &storage.PromptSnapshot{SchemaVersion: storage.PromptSchemaVersion, Prompts: []storage.Prompt{previous}}, nil
+		return &storage.PromptSnapshot{SchemaVersion: storage.PromptSchemaVersion, Prompts: []storage.Prompt{previous}, Embeddings: []storage.Embedding{previousEmbedding}}, nil
 	}
 	deps.PersistPrompts = func(*storage.PromptSnapshot) error {
 		return errors.New("persist failed")
 	}
+	// The candidate changes the prompt set and, through a live embedder
+	// pass, its prompt vectors; the ordinary-branch persist failure below
+	// must revert both rows and embeddings to the previous generation.
+	candidatePrompt := storage.Prompt{ServerID: "alpha", RawName: "new", PublicName: "p_new", Description: "candidate"}
+	deps.DiscoverPrompts = func(config.Server) ([]storage.Prompt, error) { return []storage.Prompt{candidatePrompt}, nil }
+	deps.Embed = newIndexingEmbedder(digest).embedder()
 	var stdout, stderr bytes.Buffer
 	deps.Logger = observe.NewLogger(&stdout, &stderr)
 
-	if _, err := h.runtime.AdmitStartup(candidate, deps, nil); err != nil {
+	startup, err := h.runtime.AdmitStartup(candidate, deps, nil)
+	if err != nil {
 		t.Fatalf("startup admission: %v", err)
+	}
+	if got := startup.PromptEmbeddings(); !reflect.DeepEqual(got, []storage.Embedding{previousEmbedding}) {
+		t.Fatalf("startup prompt embeddings = %#v; want seeded previous embedding %#v", got, previousEmbedding)
 	}
 	reloaded, err := h.runtime.Reload(candidate, deps)
 	if err != nil {
 		t.Fatalf("reload: %v", err)
 	}
-	if prompts := reloaded.Prompts(); len(prompts) != 1 || prompts[0].ServerID != previous.ServerID || prompts[0].RawName != previous.RawName || prompts[0].PublicName != previous.PublicName || prompts[0].Description != previous.Description {
+	if prompts := reloaded.Prompts(); len(prompts) != 1 || prompts[0].ServerID != previous.ServerID || prompts[0].RawName != previous.RawName || prompts[0].PublicName != previous.PublicName || prompts[0].Description != previous.Description || prompts[0].EmbeddingContentHash != previousHash {
 		t.Fatalf("prompts after failed persistence = %#v; want previous prompt %#v", prompts, previous)
+	}
+	if got, want := reloaded.PromptEmbeddings(), startup.PromptEmbeddings(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("prompt embeddings after failed persistence = %#v; want previous generation embeddings exactly %#v (identity, hash, digest, vector)", got, want)
+	}
+	if got := reloaded.PromptEmbeddings(); !reflect.DeepEqual(got, []storage.Embedding{previousEmbedding}) {
+		t.Fatalf("prompt embeddings after failed persistence = %#v; want seeded previous embedding %#v", got, previousEmbedding)
 	}
 	// The prompt warning is warn-level (stderr); the only stdout record the
 	// reload may produce is the info-level catalog_server_admitted for

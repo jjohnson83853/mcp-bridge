@@ -1,0 +1,38 @@
+{
+ "candidateId": "prompt-cross-index",
+ "revision": "r1",
+ "feature": "prompt-cross-index",
+ "authorIds": [
+  "planner"
+ ],
+ "inputs": [
+  {
+   "path": ".omp/artifacts/discovery19/spec-r1.md",
+   "sha256": "965d7efb606369dde7aac0e86da3ab7df16d95fbca89f5df296f198d39decd5a"
+  },
+  {
+   "path": ".omp/artifacts/discovery19/tickets/06-prompt-cross-indexing.md",
+   "sha256": "5a8bbd11fea8325cc301d842ea4cde861bdeab10ed9883326360d8eb9e714846"
+  },
+  {
+   "path": ".omp/artifacts/discovery19/refiner-assessment.md",
+   "sha256": "f7b92f1440d2414ba84323b0c798ee84326407d413de45457e68a48e54dd463b"
+  }
+ ],
+ "reviewers": [
+  {
+   "name": "ReviewPromptsR1",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "native": true,
+   "payloadPath": ".omp/artifacts/discovery19/cr1-payload.json"
+  },
+  {
+   "name": "CriticPromptsR1",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "native": true,
+   "payloadPath": ".omp/artifacts/discovery19/ct1-payload.json"
+  }
+ ]
+}

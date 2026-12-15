@@ -1,0 +1,2 @@
+Owner decision (2026-12-14 chat, verbatim answer): "do16first"
+Context: GH #19 refinement READY (option a, sequenced after #16). Owner directs implementing #16 (search_tools filters and result kind) first; #19 spec+implementation resume after #16 lands. #19 refiner assessment preserved in refiner-prepare output / agent RefineIssue19 transcript.

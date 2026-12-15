@@ -68,3 +68,63 @@ func IndexTools(s *Snapshot, serverID string, rows []Tool) (*Snapshot, error) {
 	}
 	return &next, nil
 }
+
+// IndexPrompts replaces one server's prompt rows and keeps only prompt
+// embedding records whose identity survives with an equal content hash, so a
+// prompt whose embedded text changed and a removed prompt lose their vectors.
+// Rows and vectors of other servers are untouched, and the returned snapshot
+// is canonical (prompts by (server, raw name), embeddings by identity) and
+// validated. The input snapshot is never mutated.
+func IndexPrompts(s *PromptSnapshot, serverID string, rows []Prompt) (*PromptSnapshot, error) {
+	if s == nil {
+		return nil, fmt.Errorf("storage: no prompt snapshot to index for server %q", serverID)
+	}
+	for i, row := range rows {
+		if row.ServerID != serverID {
+			return nil, fmt.Errorf("storage: indexed prompt row %d belongs to server %q, not %q", i, row.ServerID, serverID)
+		}
+	}
+
+	prompts := make([]Prompt, 0, len(s.Prompts)+len(rows))
+	for _, row := range s.Prompts {
+		if row.ServerID != serverID {
+			prompts = append(prompts, row)
+		}
+	}
+	prompts = append(prompts, rows...)
+
+	content := make(map[string]string, len(rows))
+	replaced := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		identity := PromptIdentity(row.ServerID, row.RawName)
+		content[identity] = row.EmbeddingContentHash
+		replaced[identity] = true
+	}
+	for _, row := range s.Prompts {
+		if row.ServerID == serverID {
+			replaced[PromptIdentity(row.ServerID, row.RawName)] = true
+		}
+	}
+	embeddings := make([]Embedding, 0, len(s.Embeddings))
+	for _, row := range s.Embeddings {
+		if replaced[row.ToolIdentity] && row.ContentHash != content[row.ToolIdentity] {
+			continue
+		}
+		embeddings = append(embeddings, row)
+	}
+	sort.Slice(prompts, func(i, j int) bool {
+		if prompts[i].ServerID != prompts[j].ServerID {
+			return prompts[i].ServerID < prompts[j].ServerID
+		}
+		return prompts[i].RawName < prompts[j].RawName
+	})
+	sort.Slice(embeddings, func(i, j int) bool { return embeddings[i].ToolIdentity < embeddings[j].ToolIdentity })
+
+	next := *s
+	next.Prompts = prompts
+	next.Embeddings = embeddings
+	if err := next.Validate(); err != nil {
+		return nil, fmt.Errorf("storage: indexed prompt snapshot for server %q is invalid: %w", serverID, err)
+	}
+	return &next, nil
+}

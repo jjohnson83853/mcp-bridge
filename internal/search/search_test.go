@@ -1290,8 +1290,8 @@ func TestDiscoveryFiltersBeforeTopKFullPage(t *testing.T) {
 
 	// Eligible allow predicate: only s2 docs survive, still a full page;
 	// a nil predicate is ignored.
-	resp, err = s.Search(ctx, search.Request{Query: "apple", TopK: 2}, search.WithEligibleFilter(func(serverID, rawName string) bool {
-		return serverID == "s2"
+	resp, err = s.Search(ctx, search.Request{Query: "apple", TopK: 2}, search.WithEligibleFilter(func(serverID, rawName, kind string) bool {
+		return serverID == "s2" && kind == search.KindTool
 	}))
 	if err != nil {
 		t.Fatalf("allow predicate page: %v", err)
@@ -1305,6 +1305,129 @@ func TestDiscoveryFiltersBeforeTopKFullPage(t *testing.T) {
 	}
 	if resp.MatchCount != 7 {
 		t.Fatalf("nil allow predicate count = %d; want 7 (ignored)", resp.MatchCount)
+	}
+}
+
+// AC5: equal scores order by each entry's own public/wire name ascending
+// byte-wise at lexical, vector, and fusion levels, with no kind precedence:
+// a semantic tool name sorts before a p_ prompt when its bytes do
+// (alpha__) and after it when they do not (zeta__), and repeated queries
+// are byte-identical.
+func TestEqualScorePromptToolTieBreak(t *testing.T) {
+	ctx := context.Background()
+	promptDoc := search.Document{
+		ServerID: "s1", RawName: "greet", PublicName: "p_prompt",
+		Description: "apple", Kind: search.KindPrompt,
+	}
+	toolDoc := func(public string) search.Document {
+		return search.Document{
+			ServerID: "s1", RawName: "x", PublicName: public,
+			Description: "apple", Kind: search.KindTool,
+		}
+	}
+	cases := []struct {
+		name     string
+		toolName string
+		want     []string
+	}{
+		{name: "semantic tool before prompt", toolName: "alpha__x", want: []string{"alpha__x", "p_prompt"}},
+		{name: "semantic tool after prompt", toolName: "zeta__x", want: []string{"p_prompt", "zeta__x"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			snapshot := search.Snapshot{
+				Revision: strings.Repeat("a", 64),
+				Model:    model(),
+				Documents: []search.Document{
+					// Prompt first in the snapshot: document order must not win.
+					promptDoc,
+					toolDoc(tc.toolName),
+				},
+				Backends: []search.Backend{{Server: "s1"}},
+			}
+			// Lexical level: identical text, equal BM25, keyword mode.
+			keyword := newSearcher(t, snapshot, nil, testConfig())
+			resp, err := keyword.Search(ctx, search.Request{Query: "apple", TopK: 2})
+			if err != nil {
+				t.Fatalf("lexical search: %v", err)
+			}
+			if !slices.Equal(resultNames(resp.Results), tc.want) {
+				t.Fatalf("lexical order = %v; want %v", resultNames(resp.Results), tc.want)
+			}
+			// Fusion level: the prompt matches only lexically and the tool
+			// only semantically, so with equal list weights both fuse to
+			// weight/(constant+1) and the name key decides.
+			vec := vector(dimensions, 7)
+			fusedDocs := []search.Document{
+				promptDoc,
+				{ServerID: "s1", RawName: "x", PublicName: tc.toolName, Description: "banana", Kind: search.KindTool, Vector: vec},
+			}
+			fusedSnapshot := snapshot
+			fusedSnapshot.Documents = fusedDocs
+			fused := newSearcher(t, fusedSnapshot, &fixedProvider{vectors: [][]float64{vec}}, testConfig())
+			first, err := fused.Search(ctx, search.Request{Query: "apple", TopK: 2})
+			if err != nil {
+				t.Fatalf("fusion search: %v", err)
+			}
+			if !slices.Equal(resultNames(first.Results), tc.want) {
+				t.Fatalf("fusion order = %v; want %v", resultNames(first.Results), tc.want)
+			}
+			if len(first.Results) != 2 || first.Results[0].Score != first.Results[1].Score {
+				t.Fatalf("fusion scores = %+v; want two equal fused scores", first.Results)
+			}
+			second, err := fused.Search(ctx, search.Request{Query: "apple", TopK: 2})
+			if err != nil {
+				t.Fatalf("repeated fusion search: %v", err)
+			}
+			if !slices.Equal(resultNames(second.Results), resultNames(first.Results)) ||
+				len(second.Results) != len(first.Results) ||
+				second.Results[0].Score != first.Results[0].Score ||
+				second.Results[1].Score != first.Results[1].Score {
+				t.Fatalf("repeated query differs: %+v vs %+v", second.Results, first.Results)
+			}
+			// Vector level: no lexical overlap, identical vectors, equal
+			// cosine; the vector ranking tie-break is the same name key.
+			vectorDocs := []search.Document{
+				{ServerID: "s1", RawName: "greet", PublicName: "p_prompt", Description: "pear", Kind: search.KindPrompt, Vector: vec},
+				{ServerID: "s1", RawName: "x", PublicName: tc.toolName, Description: "plum", Kind: search.KindTool, Vector: vec},
+			}
+			vectorSnapshot := snapshot
+			vectorSnapshot.Documents = vectorDocs
+			vectorSearcher := newSearcher(t, vectorSnapshot, &fixedProvider{vectors: [][]float64{vec}}, testConfig())
+			resp, err = vectorSearcher.Search(ctx, search.Request{Query: "quasar", TopK: 2})
+			if err != nil {
+				t.Fatalf("vector search: %v", err)
+			}
+			if !slices.Equal(resultNames(resp.Results), tc.want) {
+				t.Fatalf("vector order = %v; want %v", resultNames(resp.Results), tc.want)
+			}
+		})
+	}
+}
+
+// AC1 (BM25 level): a term occurring only in a prompt argument description,
+// carried through the synthesized properties schema, matches the prompt.
+func TestPromptArgumentDescriptionBM25(t *testing.T) {
+	snapshot := search.Snapshot{
+		Revision: strings.Repeat("a", 64),
+		Model:    model(),
+		Documents: []search.Document{
+			{ServerID: "s1", RawName: "read", PublicName: "alpha__read", Description: "read rows", Kind: search.KindTool},
+			{
+				ServerID: "s1", RawName: "greet", PublicName: "p_prompt", Description: "friendly opener",
+				InputSchema: json.RawMessage(`{"properties":{"topic":{"description":"zephyrquill subject"}}}`),
+				Kind:        search.KindPrompt,
+			},
+		},
+		Backends: []search.Backend{{Server: "s1"}},
+	}
+	s := newSearcher(t, snapshot, nil, testConfig())
+	resp, err := s.Search(context.Background(), search.Request{Query: "zephyrquill", TopK: 2})
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if !slices.Equal(resultNames(resp.Results), []string{"p_prompt"}) || resp.Results[0].Kind != search.KindPrompt {
+		t.Fatalf("results = %+v; want only the prompt matched by its argument description", resp.Results)
 	}
 }
 

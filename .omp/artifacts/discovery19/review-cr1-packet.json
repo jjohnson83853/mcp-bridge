@@ -1,0 +1,161 @@
+{
+ "role": "code-reviewer",
+ "reviewerId": "code-reviewer",
+ "candidateId": "prompt-cross-index",
+ "revision": "r1",
+ "authorIds": [
+  "planner"
+ ],
+ "verdict": "REQUEST CHANGES",
+ "findings": [
+  {
+   "id": "PC-1",
+   "class": "spec-contract",
+   "severity": "HIGH",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery19/spec-r1.md:38",
+   "summary": "Model-identity change has no indexing-time drop or oracle; T3 seeds retained prompt embeddings filtered only by promptsForServers, startup carries loaded vectors unchanged, contradicting Reconcile-precedent claim; Reconcile never called on prompts; AC2 oracles omit model-change.",
+   "fix": "Specify explicit digest filtering of retained prompt embeddings before IndexPrompts and on startup; remove false Reconcile citation; add model-change drop/re-embed oracle to T3/T2 and AC2."
+  },
+  {
+   "id": "PC-2",
+   "class": "recovery-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery19/spec-r1.md:177; internal/storage/store.go:131-136,110-113",
+   "summary": "Old binary rejects new prompt-snapshot fields and SavePrompts refuses overwrite of corrupt file; refresh can never rewrite; recovery not automatic.",
+   "fix": "Correct Release/Recovery: manual deletion of prompts.json required before refresh, or compatibility path in write set."
+  },
+  {
+   "id": "PC-3",
+   "class": "eligibility-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery19/spec-r1.md:49; internal/service/prompts.go:104-133; internal/storage/snapshot.go:146-148",
+   "summary": "Four-part predicate never validates prompt argument schema; PromptSurface.Published rejects unmarshalable Arguments while snapshot Validate accepts any JSON; such prompts searchable but not get/list-able.",
+   "fix": "Share publication validity check with eligibility/indexing (add prompts.go to write set or mirror exact rules); oracle that unpublishable argument schemas not returned."
+  },
+  {
+   "id": "PC-4",
+   "class": "test-contract",
+   "severity": "MEDIUM",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery19/spec-r1.md:44; internal/service/reload_test.go:735-770",
+   "summary": "No oracle for ordinary-branch persist-error embedding revert; existing test asserts only rows, not named for extension.",
+   "fix": "Add explicit T3 oracle extending TestPersistPromptsFailureEmitsWarningAndRestoresPreviousPrompts to assert PromptEmbeddings() revert."
+  },
+  {
+   "id": "PC-5",
+   "class": "documentation",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/discovery19/spec-r1.md:58",
+   "summary": "Tie-break example claim p_ prompts follow semantic server__raw tools not true for all names; byte order relative.",
+   "fix": "Remove blanket claim; keep key, describe byte-wise ordering relative to each tool name."
+  },
+  {
+   "id": "PC-6",
+   "class": "documentation",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": "internal/storage/snapshot.go:139-151",
+   "summary": "PromptIdentity JSON encoding maps invalid UTF-8 to U+FFFD; injectivity over pairs holds only for valid UTF-8.",
+   "fix": "Validate utf8.ValidString(RawName) in storage validation or document domain restriction."
+  }
+ ],
+ "format": "specification",
+ "source": ".omp/artifacts/discovery19/review-cr1-output.md",
+ "recordedAt": "2026-12-15T00:20:00Z",
+ "output": "## Code Review Summary\n\n**Mode/Pass:** Specification review, initial pass. Candidate `.omp/artifacts/discovery19/spec-r1.md` sha256 `965d7efb...ecd5a` (r1); ticket sha256 `5a8bbd11...e714846`; refiner sha256 `f7b92f14...463b`. HEAD d0d6c7ca.\n**Files Reviewed:** 3 candidate artifacts + 15 HEAD source anchors.\n**Total Issues:** 5 (HIGH 1, MEDIUM 3, LOW 1)\n\n### Issues\n\n[HIGH][spec-contract] Model-identity change has no indexing-time drop or oracle\nFile: `.omp/artifacts/discovery19/spec-r1.md:38` (also `:44`, `:70`, `:122`)\nID: PC-1 | Confidence: HIGH\nIssue: T3 seeds retained prompt embeddings and filters only by `promptsForServers`; T3 says startup carries loaded vectors unchanged, contradicting `:38` \"drops retained prompt embeddings at indexing time (Reconcile precedent)\". `Reconcile` (`internal/storage/reconcile.go:142-150`) operates on the tool snapshot and is never called on prompts. With embedder unavailable/failing or on startup, old-model prompt embeddings persist in the prompt snapshot; AC2's named oracles omit model-change coverage.\nFix: Specify explicit digest filtering of retained prompt embeddings before `IndexPrompts` (and on startup), remove the false `Reconcile` citation, and add a model-change drop/re-embed oracle to T3/T2 and AC2.\n\n[MEDIUM][recovery-contract] Rollback recovery is not automatic\nFile: `.omp/artifacts/discovery19/spec-r1.md:177` (also `:188`)\nID: PC-2 | Confidence: HIGH\nIssue: Old binary rejects new prompt-snapshot fields via `DisallowUnknownFields` (`internal/storage/store.go:131-136`), but its `SavePrompts` refuses to overwrite any file whose `LoadPrompts` is corrupt (`store.go:110-113`; pinned `store_test.go:653-654`, `store_edge_test.go:120-121`). Refresh can never rewrite the file; prompts stay absent until manual deletion.\nFix: Correct Release/Recovery to state manual deletion of `prompts.json` is required before refresh, or add a compatibility path (outside current write set) if automatic recovery is required.\n\n[MEDIUM][eligibility-contract] Predicate admits prompts `prompts/get` cannot serve\nFile: `.omp/artifacts/discovery19/spec-r1.md:49` (also `:26`, `:9`, `:123`)\nID: PC-3 | Confidence: HIGH\nIssue: The four-part predicate never validates prompt argument schema. `PromptSurface.Published` rejects prompts whose stored `Arguments` cannot unmarshal into `[]*mcp.PromptArgument` (`internal/service/prompts.go:104-112,129-133`), while `PromptSnapshot.Validate` accepts any valid JSON (`internal/storage/snapshot.go:146-148`) and spec `:26` keeps such rows indexed/searchable. Counterexample: `Arguments: {}` or `[{\"name\":5}]` is returned by search but unavailable via `prompts/get`/`prompts/list`.\nFix: Share the publication validity check with eligibility/indexing (add `prompts.go` to write set or mirror exact rules), and add an oracle proving unpublishable argument schemas are not returned.\n\n[MEDIUM][test-contract] No oracle for ordinary-branch persist-error embedding revert\nFile: `.omp/artifacts/discovery19/spec-r1.md:44` (also `:70`, `:122`, `:197`)\nID: PC-4 | Confidence: HIGH\nIssue: T3 requires the ordinary-branch revert to restore previous embeddings, but AC3 names only `TestPromptRefreshFailureRetainsLastKnownPrompts`; the existing `TestPersistPromptsFailureEmitsWarningAndRestoresPreviousPrompts` (`internal/service/reload_test.go:735-770`) asserts only prompt rows and is not named for extension; critic watchpoint `:197` names it as uncovered.\nFix: Add an explicit T3 oracle extending that test to assert `PromptEmbeddings()` also reverts to previous-generation vectors.\n\n[LOW][documentation] Tie-break example is factually wrong\nFile: `.omp/artifacts/discovery19/spec-r1.md:58` (also `:154`)\nID: PC-5 | Confidence: HIGH\nIssue: \"`p_\u2026` prompts ... follow semantic `server__raw` tools\" is not true for all names; byte order places `p_...` after `alpha__...` and before `zeta__...` (and relative to `p...` depends on the next byte). The key itself (score desc, public-name asc) is correct and matches `internal/search/bm25.go:78`, `internal/search/search.go:990`.\nFix: Remove the blanket claim; keep the key and describe ordering as byte-wise relative to each tool name.\n\n### Open Questions\n[LOW] `PromptIdentity` JSON encoding maps invalid UTF-8 to U+FFFD; storage validation does not require `utf8.ValidString(RawName)` (`internal/storage/snapshot.go:139-151`), so \"injective over pairs\" holds only for valid UTF-8. Cross-kind collision is still impossible (first byte `[` vs `^[a-z]` server ID); suggest validating UTF-8 or documenting the domain.\n\n### Positive Observations\n- Cross-kind identity disjointness is sound; prompt snapshot fields are optional so old checksums/files decode unchanged.\n- Four-part eligibility, cold-startup/outage retention, six-field prompt rendering, tool five-field preservation, and kind-aware eligibility call-site count (3) match HEAD shapes.\n- Pinned fake/signature test edits are accurately identified.\n\n### Verification Limits\nRead-only source inspection; no builds/tests or runtime execution (planner also ran none). Existing pins outside named files and full-suite behavior were not executed.\n\n### Recommendation\nREQUEST CHANGES",
+ "inputs": [
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery19/spec-r1.md",
+   "sha256": "965d7efb606369dde7aac0e86da3ab7df16d95fbca89f5df296f198d39decd5a"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery19/tickets/06-prompt-cross-indexing.md",
+   "sha256": "5a8bbd11fea8325cc301d842ea4cde861bdeab10ed9883326360d8eb9e714846"
+  },
+  {
+   "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery19/refiner-assessment.md",
+   "sha256": "f7b92f1440d2414ba84323b0c798ee84326407d413de45457e68a48e54dd463b"
+  }
+ ],
+ "dispatches": [
+  {
+   "name": "ReviewPromptsR1",
+   "agent": "code-reviewer",
+   "reviewerId": "code-reviewer",
+   "targetCandidateId": "prompt-cross-index",
+   "targetRevision": "r1",
+   "taskSha256": "cb6e9eb441bf255888fc40703d9e34c64af629b76dd290d43957caac8f5c3817",
+   "instructionsSha256": "3116c6edf9addeb18945ec261cc5f81afc6e8e71fb029d3b047c1558aad34994",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/wiring.go",
+     "internal/catalog/schema.go",
+     "internal/core/prompt_name.go",
+     "internal/search/bm25.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/authorization_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/prompts.go",
+     "internal/service/prompts_edge_test.go",
+     "internal/service/prompts_native_test.go",
+     "internal/service/reload.go",
+     "internal/service/reload_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/index.go",
+     "internal/storage/prompts_edge_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go",
+     "internal/storage/store.go",
+     "internal/storage/store_test.go",
+     "internal/upstream/dedicated.go"
+    ]
+   }
+  },
+  {
+   "name": "CriticPromptsR1",
+   "agent": "critic",
+   "reviewerId": "critic",
+   "targetCandidateId": "prompt-cross-index",
+   "targetRevision": "r1",
+   "taskSha256": "74c3fa2007d4bfe1cd93cabc798b5916ebbd1898a941c0f273e1c687eea152ab",
+   "instructionsSha256": "d4784c7912f34064debcbac72282e5e54f00f0c9df730c4f6151bd88fd45695d",
+   "readSet": {
+    "paths": [
+     "cmd/mcp-bridge/wiring.go",
+     "internal/catalog/schema.go",
+     "internal/core/prompt_name.go",
+     "internal/search/bm25.go",
+     "internal/search/search.go",
+     "internal/search/search_test.go",
+     "internal/service/authorization_test.go",
+     "internal/service/embedding.go",
+     "internal/service/embedding_test.go",
+     "internal/service/index.go",
+     "internal/service/prompts.go",
+     "internal/service/prompts_edge_test.go",
+     "internal/service/prompts_native_test.go",
+     "internal/service/reload.go",
+     "internal/service/reload_test.go",
+     "internal/service/tools.go",
+     "internal/service/tools_test.go",
+     "internal/storage/index.go",
+     "internal/storage/prompts_edge_test.go",
+     "internal/storage/reconcile.go",
+     "internal/storage/snapshot.go",
+     "internal/storage/store.go",
+     "internal/storage/store_test.go",
+     "internal/upstream/dedicated.go"
+    ]
+   }
+  }
+ ],
+ "invocationId": "72068c8e-6c6c-48af-bd1c-d4f3822c1b5b"
+}

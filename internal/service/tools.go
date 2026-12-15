@@ -156,6 +156,54 @@ func (t *ToolSurface) allowsServer(p *auth.Principal, serverID string) bool {
 	return t.cfg.Policy.AllowsServer(p, serverID)
 }
 
+// searchEligible builds the always-installed search eligibility predicate
+// over one captured generation. A prompt is returned only when it is
+// get-able: (1) present in the assembly prompt set, (2) its server is
+// present and available this generation, (3) the server client implements
+// the prompt fetcher prompts/get asserts, (4) its stored Arguments are
+// publishable, and (5) when policy is enabled, the principal is allowed
+// that server (the prompts/get server-level rule, never the per-tool
+// rule). Disabled and unready servers therefore exclude prompts even
+// when policy is disabled. For tools the predicate is exactly HEAD: the
+// per-tool rule when policy is enabled, unrestricted when it is not.
+func (t *ToolSurface) searchEligible(p *auth.Principal, assembly *Assembly) func(serverID, rawName, kind string) bool {
+	type promptKey struct{ serverID, rawName string }
+	prompts := make(map[promptKey]storage.Prompt, len(assembly.Prompts()))
+	for _, prompt := range assembly.Prompts() {
+		prompts[promptKey{prompt.ServerID, prompt.RawName}] = prompt
+	}
+	return func(serverID, rawName, kind string) bool {
+		if kind == search.KindPrompt {
+			prompt, ok := prompts[promptKey{serverID, rawName}]
+			if !ok {
+				return false
+			}
+			server, ok := assembly.Server(serverID)
+			if !ok {
+				return false
+			}
+			health, ok := assembly.Health(serverID)
+			if !ok || health.Availability != AvailabilityAvailable {
+				return false
+			}
+			if _, ok := server.Client.(promptFetcher); !ok {
+				return false
+			}
+			if !promptArgumentsPublishable(prompt.Arguments) {
+				return false
+			}
+			if t.cfg.Policy.Enabled && !t.allowsServer(p, serverID) {
+				return false
+			}
+			return true
+		}
+		if !t.cfg.Policy.Enabled {
+			return true
+		}
+		return t.allowsTool(p, serverID, rawName)
+	}
+}
+
 func denialKind(p *auth.Principal) string {
 	if p == nil {
 		return ""
@@ -699,6 +747,45 @@ func (t *ToolSurface) snapshot(assembly *Assembly) search.Snapshot {
 		}
 		result.Documents = append(result.Documents, document)
 	}
+	// Prompt documents join the same snapshot beside the tools: one per
+	// publishable assembly prompt (unpublishable Arguments are skipped, so
+	// they neither match nor count), carrying the stored public name and
+	// the upstream description verbatim with the synthesized argument
+	// schema. The retained vector attaches only when its digest-filtered
+	// record still matches the recomputed formatter hash and the model
+	// dimensions (defence in depth; the build filter already dropped
+	// stale-digest rows).
+	promptEmbeddings := map[string]storageEmbedding{}
+	for _, row := range assembly.PromptEmbeddings() {
+		if row.ModelIdentityDigest != t.cfg.Model.Digest() {
+			continue
+		}
+		promptEmbeddings[row.ToolIdentity] = storageEmbedding{contentHash: row.ContentHash, vector: row.Vector}
+	}
+	for _, prompt := range assembly.Prompts() {
+		if !promptArgumentsPublishable(prompt.Arguments) {
+			continue
+		}
+		schema := promptIndexedSchema(prompt.Arguments)
+		contentHash := search.ContentHash(prompt.RawName, prompt.Description, schema, t.cfg.Search.EffectiveIndexedTextBudget())
+		document := search.Document{
+			ServerID:    prompt.ServerID,
+			RawName:     prompt.RawName,
+			PublicName:  prompt.PublicName,
+			Description: prompt.Description,
+			InputSchema: schema,
+			Pinned:      false,
+			ReadOnly:    nil,
+			Kind:        search.KindPrompt,
+		}
+		identity := storage.PromptIdentity(prompt.ServerID, prompt.RawName)
+		if embedding, ok := promptEmbeddings[identity]; ok &&
+			embedding.contentHash == contentHash &&
+			len(embedding.vector) == t.cfg.Model.Dimensions {
+			document.Vector = embedding.vector
+		}
+		result.Documents = append(result.Documents, document)
+	}
 	for _, serverID := range assembly.ServerIDs() {
 		health, ok := assembly.Health(serverID)
 		if !ok {
@@ -744,12 +831,12 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 	if err != nil {
 		return failureResult(err), nil
 	}
-	var searchOpts []search.SearchOption
-	if t.cfg.Policy.Enabled {
-		searchOpts = append(searchOpts, search.WithEligibleFilter(func(serverID, rawName string) bool {
-			return t.allowsTool(principal, serverID, rawName)
-		}))
-	}
+	// The kind-aware predicate is installed on every call, policy enabled
+	// or not: tools keep the HEAD rule (unrestricted unless enabled),
+	// while prompts get-ability (availability, prompt-capable client,
+	// publishability) applies even with policy disabled.
+	eligible := t.searchEligible(principal, assembly)
+	searchOpts := []search.SearchOption{search.WithEligibleFilter(eligible)}
 	response, err := searcher.Search(ctx, request, searchOpts...)
 	if err != nil {
 		return failureResult(err), nil
@@ -759,26 +846,33 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 	}
 	// Authorization already applied silently in eligibility before
 	// ranking/truncation, so the authorized page backfills; the guard
-	// loop below is defense-in-depth only, and no denial record/metric
-	// is emitted for hidden entries.
+	// loop below is defense-in-depth only (kind-aware, re-checking prompts
+	// with the same predicate including publishability), and no denial
+	// record/metric is emitted for hidden entries.
 	filtered := response
-	if t.cfg.Policy.Enabled {
-		filtered.Results = make([]search.Result, 0, len(response.Results))
-		for _, result := range response.Results {
-			if t.allowsTool(principal, result.Server, result.UpstreamName) {
-				filtered.Results = append(filtered.Results, result)
-			}
+	filtered.Results = make([]search.Result, 0, len(response.Results))
+	for _, result := range response.Results {
+		if eligible(result.Server, result.UpstreamName, result.Kind) {
+			filtered.Results = append(filtered.Results, result)
 		}
+	}
+	if t.cfg.Policy.Enabled {
 		// Intersect the servers block and upstream degraded entries with
 		// the principal-visible set: a server grant, or an allowed
-		// published binding (absent servers have none, so they are visible
-		// only via a server grant). Global reasons are unchanged.
+		// published binding or get-able prompt (absent servers have none,
+		// so they are visible only via a server grant). Global reasons
+		// are unchanged.
 		allowedBinding := map[string]bool{}
 		if catalogBridge := assembly.Catalog(); catalogBridge != nil {
 			for _, binding := range catalogBridge.Bindings() {
 				if t.allowsTool(principal, binding.ServerID, binding.RawName) {
 					allowedBinding[binding.ServerID] = true
 				}
+			}
+		}
+		for _, prompt := range assembly.Prompts() {
+			if eligible(prompt.ServerID, prompt.RawName, search.KindPrompt) {
+				allowedBinding[prompt.ServerID] = true
 			}
 		}
 		visible := func(serverID string) bool {
@@ -1824,8 +1918,23 @@ func searchPayload(response search.Response) map[string]any {
 func searchPayloadForCaller(response, preFilter search.Response, enabled bool) map[string]any {
 	results := make([]map[string]any, 0, len(response.Results))
 	for _, result := range response.Results {
-		toolName := effectiveWireName(result.Server, result.UpstreamName)
 		description := boundSearchDescription(normalizeSearchDescription(result.Description))
+		if result.Kind == search.KindPrompt {
+			// Prompt entries carry exactly six fields: the prompt public
+			// name (the raw upstream name is never exposed), the owning
+			// server, the normalized/bounded upstream description, the
+			// score, read_only null, and kind prompt.
+			results = append(results, map[string]any{
+				"tool_name":   result.ToolName,
+				"server":      result.Server,
+				"description": description,
+				"score":       result.Score,
+				"read_only":   nil,
+				"kind":        search.KindPrompt,
+			})
+			continue
+		}
+		toolName := effectiveWireName(result.Server, result.UpstreamName)
 		results = append(results, map[string]any{
 			"tool_name":   toolName,
 			"description": description,

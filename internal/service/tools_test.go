@@ -74,6 +74,13 @@ func (c *recordingClient) CallTool(_ context.Context, _, serverID, rawName strin
 	return json.RawMessage(`{"content":[{"type":"text","text":"upstream body"}],"structuredContent":{"rows":1},"isError":false}`), nil
 }
 
+// GetPrompt makes recordingClient prompt-capable (the promptFetcher seam
+// the search eligibility predicate asserts), so prompt-search harnesses
+// built on it can serve prompts/get-able prompts.
+func (c *recordingClient) GetPrompt(_ context.Context, _, _ string, _ map[string]string) (*mcp.GetPromptResult, error) {
+	return &mcp.GetPromptResult{}, nil
+}
+
 func (c *recordingClient) recorded() []recordedCall {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -973,6 +980,192 @@ func TestToolSurfaceSearchToolsReturnsRankedProvenance(t *testing.T) {
 	}
 	if code := structured(t, filtered)["code"]; code != string(search.CodeInvalidFilter) {
 		t.Fatalf("filter rejection code = %v; want %q", code, search.CodeInvalidFilter)
+	}
+}
+
+// newPromptSearchHarness builds a live tool surface whose alpha generation
+// carries the given tools and discovered prompts (AC1/AC4/AC5 oracles).
+func newPromptSearchHarness(t *testing.T, prompts []storage.Prompt, defs []core.ToolDefinition) *toolHarness {
+	t.Helper()
+	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	upstream := &recordingClient{}
+	runtime := service.NewRuntime()
+	assembly, err := runtime.Reload(parseReloadConfig(t, toolSurfaceConfig), service.ReloadDeps{
+		Discover: func(config.Server) ([]core.ToolDefinition, error) { return defs, nil },
+		DiscoverPrompts: func(config.Server) ([]storage.Prompt, error) {
+			return prompts, nil
+		},
+		NewClient: func(config.Server) (core.Upstream, error) { return upstream, nil },
+		Now: func() time.Time {
+			return time.Date(2026, 10, 9, 0, 0, 0, 0, time.UTC)
+		},
+		ModelIdentityDigest: strings.Repeat("a", 64),
+		Persist:             func(*storage.Snapshot) error { return nil },
+	})
+	if err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	return startToolHarness(t, runtime, assembly, upstream, service.ToolSurfaceConfig{
+		Model: search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+	})
+}
+
+func promptSearchRows(t *testing.T, payload map[string]any) []map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(payload["results"])
+	if err != nil {
+		t.Fatalf("marshal results: %v", err)
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatalf("results = %v; want an array of objects", payload["results"])
+	}
+	return rows
+}
+
+func promptRowByName(rows []map[string]any, name string) (map[string]any, bool) {
+	for _, row := range rows {
+		if row["tool_name"] == name {
+			return row, true
+		}
+	}
+	return nil, false
+}
+
+// AC5: a prompt result renders exactly six fields (public prompt name,
+// owning server, normalized description, score, read_only null, kind
+// prompt) while a tool result keeps its exact HEAD five fields; the raw
+// upstream prompt name never appears in the payload.
+func TestSearchToolsPromptResultShape(t *testing.T) {
+	prompt := storage.Prompt{
+		ServerID:    "alpha",
+		RawName:     "secretrawgreet",
+		PublicName:  core.PromptPublicName("alpha", "secretrawgreet"),
+		Description: "salute the team",
+		Arguments:   json.RawMessage(`[{"name":"audience","description":"who to salute"}]`),
+	}
+	defs := []core.ToolDefinition{{RawName: "read", Description: "salute one row", InputSchema: json.RawMessage(toolReadSchema)}}
+	h := newPromptSearchHarness(t, []storage.Prompt{prompt}, defs)
+
+	result := h.call(t, catalog.ToolSearchTools, map[string]any{"query": "salute"})
+	if result.IsError {
+		t.Fatalf("search_tools reported an error: %s", canonical(t, structured(t, result)))
+	}
+	payload := structured(t, result)
+	rows := promptSearchRows(t, payload)
+	promptRow, ok := promptRowByName(rows, prompt.PublicName)
+	if !ok {
+		t.Fatalf("results = %v; want the prompt row under its public name %q", rows, prompt.PublicName)
+	}
+	if len(promptRow) != 6 {
+		t.Fatalf("prompt row = %v; want exactly six fields", promptRow)
+	}
+	for _, key := range []string{"tool_name", "server", "description", "score", "read_only", "kind"} {
+		if _, present := promptRow[key]; !present {
+			t.Fatalf("prompt row is missing field %q: %v", key, promptRow)
+		}
+	}
+	if promptRow["server"] != "alpha" || promptRow["kind"] != "prompt" || promptRow["description"] != "salute the team" {
+		t.Fatalf("prompt row = %v; want server alpha, kind prompt, upstream description", promptRow)
+	}
+	if promptRow["read_only"] != nil {
+		t.Fatalf("prompt row read_only = %v; want null", promptRow["read_only"])
+	}
+	if score, ok := promptRow["score"].(float64); !ok || score <= 0 {
+		t.Fatalf("prompt row score = %v; want a positive score", promptRow["score"])
+	}
+	toolRow, ok := promptRowByName(rows, "alpha__read")
+	if !ok {
+		t.Fatalf("results = %v; want the matching tool row", rows)
+	}
+	if len(toolRow) != 5 {
+		t.Fatalf("tool row = %v; want exactly the HEAD five fields", toolRow)
+	}
+	if _, leaked := toolRow["server"]; leaked {
+		t.Fatalf("tool row leaked a server field: %v", toolRow)
+	}
+	if strings.Contains(canonical(t, payload), "secretrawgreet") {
+		t.Fatalf("payload exposes the raw upstream prompt name: %v", payload)
+	}
+	servers := searchPayloadServers(t, payload)
+	if len(servers) != 1 || servers[0]["tools"] != float64(2) {
+		t.Fatalf("servers = %v; want alpha counting tool+prompt documents (2)", servers)
+	}
+}
+
+// AC1: a term occurring only in a prompt argument description matches the
+// prompt through the synthesized schema surface, keyword and kind-filtered.
+func TestPromptArgumentDescriptionMatchesSearch(t *testing.T) {
+	prompt := storage.Prompt{
+		ServerID:    "alpha",
+		RawName:     "greet",
+		PublicName:  core.PromptPublicName("alpha", "greet"),
+		Description: "friendly opener",
+		Arguments:   json.RawMessage(`[{"name":"topic","description":"zephyrquill subject"}]`),
+	}
+	defs := []core.ToolDefinition{{RawName: "read", Description: "read one row", InputSchema: json.RawMessage(toolReadSchema)}}
+	h := newPromptSearchHarness(t, []storage.Prompt{prompt}, defs)
+
+	for _, args := range []map[string]any{
+		{"query": "zephyrquill"},
+		{"query": "zephyrquill", "kind": []string{"prompt"}},
+	} {
+		result := h.call(t, catalog.ToolSearchTools, args)
+		if result.IsError {
+			t.Fatalf("search_tools %v reported an error: %s", args, canonical(t, structured(t, result)))
+		}
+		rows := promptSearchRows(t, structured(t, result))
+		row, ok := promptRowByName(rows, prompt.PublicName)
+		if !ok || row["kind"] != "prompt" {
+			t.Fatalf("args %v results = %v; want only the prompt matched by its argument description", args, rows)
+		}
+		if len(rows) != 1 {
+			t.Fatalf("args %v results = %v; want exactly the prompt (no tool matches)", args, rows)
+		}
+	}
+}
+
+// AC4: prompts whose stored Arguments are an object (non-array) or carry a
+// non-string argument name are absent from results even by name term and
+// do not count as server documents; the publishable control is returned.
+func TestPromptSearchExcludesUnpublishableArguments(t *testing.T) {
+	objectArgs := storage.Prompt{
+		ServerID: "alpha", RawName: "objectargs", PublicName: core.PromptPublicName("alpha", "objectargs"),
+		Description: "objectargs sharedtoken", Arguments: json.RawMessage(`{"name":"topic","description":"sharedtoken"}`),
+	}
+	nonStringName := storage.Prompt{
+		ServerID: "alpha", RawName: "arrayargs", PublicName: core.PromptPublicName("alpha", "arrayargs"),
+		Description: "arrayargs sharedtoken", Arguments: json.RawMessage(`[{"name":123,"description":"sharedtoken"}]`),
+	}
+	control := storage.Prompt{
+		ServerID: "alpha", RawName: "goodargs", PublicName: core.PromptPublicName("alpha", "goodargs"),
+		Description: "goodargs sharedtoken", Arguments: json.RawMessage(`[{"name":"topic","description":"sharedtoken argument"}]`),
+	}
+	defs := []core.ToolDefinition{{RawName: "read", Description: "read one row", InputSchema: json.RawMessage(toolReadSchema)}}
+	h := newPromptSearchHarness(t, []storage.Prompt{objectArgs, nonStringName, control}, defs)
+
+	for _, query := range []string{"sharedtoken", "objectargs", "arrayargs"} {
+		result := h.call(t, catalog.ToolSearchTools, map[string]any{"query": query})
+		if result.IsError {
+			t.Fatalf("search_tools %q reported an error: %s", query, canonical(t, structured(t, result)))
+		}
+		rows := promptSearchRows(t, structured(t, result))
+		for _, bad := range []storage.Prompt{objectArgs, nonStringName} {
+			if _, leaked := promptRowByName(rows, bad.PublicName); leaked {
+				t.Fatalf("query %q results = %v; unpublishable prompt %q must be absent", query, rows, bad.PublicName)
+			}
+		}
+		if query == "sharedtoken" {
+			if _, ok := promptRowByName(rows, control.PublicName); !ok {
+				t.Fatalf("results = %v; want the publishable control prompt", rows)
+			}
+		}
+	}
+	payload := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "sharedtoken"}))
+	servers := searchPayloadServers(t, payload)
+	if len(servers) != 1 || servers[0]["tools"] != float64(2) {
+		t.Fatalf("servers = %v; want one tool + publishable control only (2 documents)", servers)
 	}
 }
 

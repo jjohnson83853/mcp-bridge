@@ -1,0 +1,16 @@
+{
+ "artifact": {
+  "path": "/home/opencode/projects/default/mcp-bridge/.omp/artifacts/discovery19/owner-authorization.txt",
+  "sha256": "524b418cad39647115cf6bec6e789d22f3df1911f4c0e930062df2c60b421dc9"
+ },
+ "branchId": "prompt-cross-index-r2",
+ "locator": ".omp/artifacts/discovery19/owner-authorization.txt",
+ "recordedAt": "2026-12-15T00:40:00Z",
+ "sourceId": "owner-authorization-discovery19",
+ "taskIds": [
+  "T1",
+  "T2",
+  "T3",
+  "T4"
+ ]
+}

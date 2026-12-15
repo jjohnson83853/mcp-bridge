@@ -90,6 +90,10 @@ type Assembly struct {
 	pins        []core.ResolvedPin
 	snapshot    *storage.Snapshot
 	prompts     []storage.Prompt
+	// promptEmbeddings are this generation's digest-filtered prompt vectors,
+	// keyed by storage.PromptIdentity. Immutable after publication, like
+	// prompts; PromptEmbeddings returns a deep copy.
+	promptEmbeddings []storage.Embedding
 	// pinMetadata is the per-pin effective metadata view this generation
 	// derived from the server defaults, keyed by serverID + "\x00" + rawName.
 	// It is immutable after publication and nil when no defaults are configured.
@@ -232,6 +236,45 @@ func DormantGrants(policy auth.Policy, bindings []core.Binding) []DormantGrant {
 // Snapshot is the reconciled durable snapshot this generation published.
 func (a *Assembly) Snapshot() *storage.Snapshot { return a.snapshot }
 func (a *Assembly) Prompts() []storage.Prompt   { return append([]storage.Prompt(nil), a.prompts...) }
+
+// PromptEmbeddings returns a deep copy of this generation's prompt vectors,
+// beside Prompts. Callers may mutate the result freely; the generation's own
+// rows are never aliased.
+func (a *Assembly) PromptEmbeddings() []storage.Embedding {
+	return clonePromptEmbeddings(a.promptEmbeddings)
+}
+
+func clonePromptEmbeddings(embeddings []storage.Embedding) []storage.Embedding {
+	if len(embeddings) == 0 {
+		return nil
+	}
+	cloned := make([]storage.Embedding, len(embeddings))
+	for i, row := range embeddings {
+		cloned[i] = row
+		cloned[i].Vector = append([]float64(nil), row.Vector...)
+	}
+	return cloned
+}
+
+// promptEmbeddingsForPrompts keeps only the vectors whose prompt identity is
+// present in prompts, so filtering prompt rows out (a server leaving the
+// membership, prompts disabled) drops their vectors with them.
+func promptEmbeddingsForPrompts(embeddings []storage.Embedding, prompts []storage.Prompt) []storage.Embedding {
+	if len(embeddings) == 0 {
+		return nil
+	}
+	present := make(map[string]bool, len(prompts))
+	for _, prompt := range prompts {
+		present[storage.PromptIdentity(prompt.ServerID, prompt.RawName)] = true
+	}
+	kept := make([]storage.Embedding, 0, len(embeddings))
+	for _, row := range embeddings {
+		if present[row.ToolIdentity] {
+			kept = append(kept, row)
+		}
+	}
+	return kept
+}
 
 // ServerIDs lists the configured servers of this generation in stable order.
 func (a *Assembly) ServerIDs() []string {
@@ -710,6 +753,7 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 	}
 	if previous != nil {
 		next.prompts = previous.Prompts()
+		next.promptEmbeddings = previous.PromptEmbeddings()
 	}
 	if in.mode == buildStartup && in.deps.LoadPrompts != nil {
 		loaded, err := in.deps.LoadPrompts()
@@ -738,9 +782,18 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 			}
 		} else if loaded != nil {
 			next.prompts = append([]storage.Prompt(nil), loaded.Prompts...)
+			next.promptEmbeddings = clonePromptEmbeddings(loaded.Embeddings)
 		}
 	}
+	// Candidate prompt seeding order (pinned): seed from the previous
+	// generation or the loaded snapshot, then the explicit model-digest
+	// filter on every build mode (startup included, so a model change can
+	// never serve or persist a stale prompt vector), then the membership
+	// filter carrying the embeddings with their rows. Per-server
+	// IndexPrompts retention happens at the indexing phase below.
+	next.promptEmbeddings = currentPromptEmbeddings(next.promptEmbeddings, in.deps.ModelIdentityDigest)
 	next.prompts = promptsForServers(next.prompts, in.candidate.Servers)
+	next.promptEmbeddings = promptEmbeddingsForPrompts(next.promptEmbeddings, next.prompts)
 
 	var created []core.Upstream
 	published := false
@@ -905,10 +958,53 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 			return nil, fmt.Errorf("service: %s index server %q: %w", in.mode, server.ID, err)
 		}
 	}
+	// Index prompts at the same phase as tools: each configured server's
+	// final rows (after discovery, disabled clears, and the reinstatement
+	// purge above) are re-rendered with their content hashes and passed
+	// through IndexPrompts, which retains only vectors whose identity
+	// survives with an equal hash. This drops vectors for changed and
+	// removed prompts - and for purged servers - before completion.
+	// Vectors for prompts the final row set no longer carries (removed,
+	// disabled, or reinstated-purged above) drop with their rows before
+	// retention, and every server's rows are pre-indexed so validating the
+	// first server's replacement never sees a peer's raw discovered rows.
+	next.promptEmbeddings = promptEmbeddingsForPrompts(next.promptEmbeddings, next.prompts)
+	indexedPrompts := make([]storage.Prompt, 0, len(next.prompts))
+	for _, server := range in.candidate.Servers {
+		serverPrompts := make([]storage.Prompt, 0, len(next.prompts))
+		for _, prompt := range next.prompts {
+			if prompt.ServerID == server.ID {
+				serverPrompts = append(serverPrompts, prompt)
+			}
+		}
+		indexedPrompts = append(indexedPrompts, indexedPromptRows(server.ID, serverPrompts, in.deps.IndexedTextMaxChars)...)
+	}
+	promptSnapshot := &storage.PromptSnapshot{
+		SchemaVersion: storage.PromptSchemaVersion,
+		Prompts:       indexedPrompts,
+		Embeddings:    next.promptEmbeddings,
+	}
+	for _, server := range in.candidate.Servers {
+		serverPrompts := make([]storage.Prompt, 0, len(next.prompts))
+		for _, prompt := range next.prompts {
+			if prompt.ServerID == server.ID {
+				serverPrompts = append(serverPrompts, prompt)
+			}
+		}
+		promptSnapshot, err = storage.IndexPrompts(promptSnapshot, server.ID, indexedPromptRows(server.ID, serverPrompts, in.deps.IndexedTextMaxChars))
+		if err != nil {
+			return nil, fmt.Errorf("service: %s index prompts server %q: %w", in.mode, server.ID, err)
+		}
+	}
+	next.prompts = promptSnapshot.Prompts
+	next.promptEmbeddings = promptSnapshot.Embeddings
 	if in.mode != buildStartup {
 		// A cold local admission contacts no upstream, so it never asks the
 		// embedding provider either; the first refresh completes the vectors.
+		// Startup likewise embeds no prompts: it carries only the
+		// digest-filtered loaded vectors indexed above.
 		snapshot = in.fillVectors(snapshot)
+		next.promptEmbeddings = in.fillPromptVectors(next.prompts, next.promptEmbeddings)
 	}
 	// Keep slow persistence outside the serving barrier, but serialize it with
 	// admission so a candidate that lost the expected-generation race is never
@@ -919,7 +1015,7 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 		return nil, fmt.Errorf("service: %s accept runtime: %w", in.mode, err)
 	}
 	if pending {
-		candidatePrompts := &storage.PromptSnapshot{SchemaVersion: storage.PromptSchemaVersion, Prompts: append([]storage.Prompt(nil), next.prompts...)}
+		candidatePrompts := &storage.PromptSnapshot{SchemaVersion: storage.PromptSchemaVersion, Prompts: append([]storage.Prompt(nil), next.prompts...), Embeddings: next.PromptEmbeddings()}
 		if err := in.deps.PersistPrompts(candidatePrompts); err != nil {
 			if in.deps.Logger != nil {
 				in.deps.Logger.Log(observe.Entry{
@@ -942,7 +1038,7 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 			}
 		}
 		if in.mode != buildStartup && in.deps.PersistPrompts != nil {
-			candidatePrompts := &storage.PromptSnapshot{SchemaVersion: storage.PromptSchemaVersion, Prompts: append([]storage.Prompt(nil), next.prompts...)}
+			candidatePrompts := &storage.PromptSnapshot{SchemaVersion: storage.PromptSchemaVersion, Prompts: append([]storage.Prompt(nil), next.prompts...), Embeddings: next.PromptEmbeddings()}
 			if err := in.deps.PersistPrompts(candidatePrompts); err != nil {
 				if in.deps.Logger != nil {
 					in.deps.Logger.Log(observe.Entry{
@@ -955,6 +1051,7 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 				}
 				if previous != nil {
 					next.prompts = previous.Prompts()
+					next.promptEmbeddings = previous.PromptEmbeddings()
 				}
 			}
 		}
@@ -1052,12 +1149,23 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 	return next, nil
 }
 
-// reconcileBase is the durable snapshot a build reconciles its membership
-// against: the in-memory snapshot of the generation it supersedes, or - for a
-// startup admission, which supersedes no live generation - the validated
-// snapshot of the previous run, so that run's exact catalog, vectors, and
-// tombstones survive the restart instead of being dropped (plan §4.5/§4.9,
-// AC-13/AC-15/AC-16).
+// fillPromptVectors completes the indexed prompt rows with the vectors of
+// the prompts that have no current one, mirroring fillVectors for tools: a
+// nil embedder, an empty missing set, or a failed/unusable pass keeps the
+// retained (already digest-filtered) set, so a stale-digest record can
+// never survive a bad pass.
+func (in buildInput) fillPromptVectors(prompts []storage.Prompt, embeddings []storage.Embedding) []storage.Embedding {
+	documents := missingPromptVectors(prompts, embeddings, in.deps.ModelIdentityDigest, in.deps.IndexedTextMaxChars)
+	if in.deps.Embed == nil || len(documents) == 0 {
+		return embeddings
+	}
+	embedded, err := in.deps.Embed(documents)
+	if err != nil || len(embedded) == 0 {
+		return embeddings
+	}
+	return mergePromptVectors(prompts, embeddings, in.deps.ModelIdentityDigest, embedded)
+}
+
 func promptsForServers(prompts []storage.Prompt, servers []config.Server) []storage.Prompt {
 	allowed := make(map[string]bool, len(servers))
 	for _, server := range servers {
@@ -1088,6 +1196,13 @@ func replaceServerPrompts(current []storage.Prompt, serverID string, replacement
 	}
 	return updated
 }
+
+// reconcileBase is the durable snapshot a build reconciles its membership
+// against: the in-memory snapshot of the generation it supersedes, or - for a
+// startup admission, which supersedes no live generation - the validated
+// snapshot of the previous run, so that run's exact catalog, vectors, and
+// tombstones survive the restart instead of being dropped (plan §4.5/§4.9,
+// AC-13/AC-15/AC-16).
 func (in buildInput) reconcileBase(previous *Assembly) *storage.Snapshot {
 	if in.mode == buildStartup && in.durable != nil {
 		return in.durable

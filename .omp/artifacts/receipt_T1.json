@@ -1,24 +1,19 @@
 {
- "task_id": "T1",
- "status": "COMPLETED",
- "artifact_receipt": ".omp/artifacts/receipt_T1.json",
- "telemetry_ref": null,
- "error_code": null,
- "summary": "GH16 ticket03 T1 spec r3: search decode/eligibility/kind. Wire read_only_only *bool, exclude_servers *[]string, kind *[]string; 32 bounds pinned messages, kind values, overlap, empty->nil wire, pinned decoder order. Request.ReadOnlyOnly/ExcludeServers/Kinds. admit: non-nil-empty exclude/kind invalid_filter, kind values+overlap invalid_arguments before configured checks (servers then exclude). KindTool/Prompt/Resource, Document.Kind, Result.Kind, ''=tool, NewSearcher rejects unknown kinds. eligible conjunction: selected-minus-excluded docs/backends (hence upstream reasons), read_only tri-state, read_only_only:true needs non-nil true, kind set, allow predicate. Variadic Search(...SearchOption) WithEligibleFilter (nil ignored). result stamps effective kind. No ranking/cache-key change.",
- "commands": [
-  {"command": "go test ./internal/search/ -count=1 -run 'TestDecodeRequestDiscoveryFilters|TestReadOnlyOnlyFilterExcludesDestructiveAndNull|TestExcludeServersFilterAndContradiction|TestKindFilterAndResultKind|TestDiscoveryFiltersBeforeTopKFullPage|TestAdmitRejectsNonNilEmptyKinds|TestCompoundInvalidDiscoveryFilterPrecedence' (RED before impl)", "exit_code": 1, "result": "build failed: ReadOnlyOnly/ExcludeServers/Kinds undefined"},
-  {"command": "go test ./internal/search/ -count=1 -run 'TestDecodeRequestDiscoveryFilters|TestReadOnlyOnlyFilterExcludesDestructiveAndNull|TestExcludeServersFilterAndContradiction|TestKindFilterAndResultKind|TestDiscoveryFiltersBeforeTopKFullPage|TestAdmitRejectsNonNilEmptyKinds|TestCompoundInvalidDiscoveryFilterPrecedence'", "exit_code": 0, "result": "ok internal/search"},
-  {"command": "go test ./internal/search/ -count=1", "exit_code": 0, "result": "ok internal/search"},
-  {"command": "go build ./...", "exit_code": 0, "result": "exit 0"}
- ],
- "acs": {
-  "AC1": "TestDecodeRequestDiscoveryFilters + TestAdmitRejectsNonNilEmptyKinds + TestCompoundInvalidDiscoveryFilterPrecedence",
-  "AC2": "TestReadOnlyOnlyFilterExcludesDestructiveAndNull",
-  "AC3": "TestExcludeServersFilterAndContradiction",
-  "AC4": "TestKindFilterAndResultKind (Result.Kind, ''->tool, absent-kind empty, unknown-kind rejection)",
-  "AC5": "TestDiscoveryFiltersBeforeTopKFullPage (incl allow predicate)",
-  "AC6": "Named oracles pass; existing search tests pass unmodified"
- },
- "blocked_reporting": "No additional production indexed Document site outside service snapshot (grep: internal/service/tools.go:684 snapshot=T2 site; internal/service/embedding.go:45 missingVectors non-indexed excluded/not stamped). No kinds fabricated elsewhere.",
- "files": ["internal/search/search.go", "internal/search/search_test.go", ".omp/artifacts/receipt_T1.json"]
+  "task_id": "T1",
+  "status": "COMPLETED",
+  "acceptance": ["AC2", "AC6"],
+  "spec": ".omp/artifacts/prompt-cross-index-r2-spec-r2.md",
+  "spec_sha256": "bfd0049b72c48e5deb1bd0e5ad26965b57e6313bd6275472a79eb10eeec30be9",
+  "commands": [
+    {"command": "go test ./internal/storage/ -count=1", "phase": "RED", "exit_code": 1, "note": "build failed: undefined PromptIdentity/IndexPrompts, unknown EmbeddingContentHash/Embeddings fields"},
+    {"command": "gofmt -w internal/storage/snapshot.go internal/storage/index.go internal/storage/store_test.go internal/storage/prompts_edge_test.go && go test ./internal/storage/ -count=1", "phase": "GREEN", "exit_code": 0, "note": "ok github.com/jjohnson83853/mcp-bridge/internal/storage"}
+  ],
+  "files": [
+    "internal/storage/snapshot.go",
+    "internal/storage/index.go",
+    "internal/storage/store_test.go",
+    "internal/storage/prompts_edge_test.go",
+    ".omp/artifacts/receipt_T1.json"
+  ],
+  "summary": "Prompt.EmbeddingContentHash omitempty, PromptSnapshot.Embeddings omitempty reusing Embedding, PromptIdentity JSON-array [prompt,serverID,rawName] beside unchanged ToolIdentity, Validate utf8/hex/unique-identity/identity-hash agreement + mirrored embedding well-formedness, IndexPrompts per-server replace with hash-retain drop and canonical (server,raw)/identity ordering. Oracles: TestPromptSnapshotEmbeddingRoundTrip, changed/removed drop, disjointness incl separator names, invalid-UTF8 Validate/IndexPrompts rejection."
 }

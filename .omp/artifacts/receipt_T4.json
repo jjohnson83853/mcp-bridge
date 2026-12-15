@@ -1,47 +1,21 @@
 {
   "task_id": "T4",
   "status": "COMPLETED",
-  "artifact_receipt": ".omp/artifacts/receipt_T4.json",
-  "telemetry_ref": null,
-  "summary": "T4 (oauth-scopes r11): sessionIDOf + Resolve at all seams pre-barrier; call_tool/describe/expose/pinned policy denials (structured insufficient_scope, recorder once, pinned supersedes warn); silent search/tools-list/prompts-list filtering, pinned omission when Enabled; PromptDefinitions/PromptDefinitionSource stub. Full service package passes.",
-  "error_code": null,
-  "evidence": [
-    {
-      "command": "go test ./internal/service/ -run 'TestAuthorization|TestSessionIDOf' -count=1",
-      "phase": "RED",
-      "exit_code": 1,
-      "output": "build failed: undefined PromptDefinitions/sessionIDOf/filterPromptList, unknown Policy/Resolver/PromptSource fields (expected RED before implementation)"
-    },
-    {
-      "command": "go test ./internal/service/ -run 'TestAuthorization|TestCallTool|TestSearchTools|TestDescribeTool|TestExposeTools|TestPinned|TestRetrieveResult' -count=1",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 0.137s"
-    },
-    {
-      "command": "go test ./internal/service/ -count=1",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 4.500s (one earlier full run flaked on TestToolSurfaceUsesOnlyCurrentDurableVectors/stale_vector_is_discarded invalid exposure; passes standalone and on rerun)"
-    },
-    {
-      "command": "go build ./...",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": ""
-    },
-    {
-      "command": "go test ./internal/service/ -run 'TestAuthorization|TestSessionIDOf' -race -count=1",
-      "phase": "GREEN",
-      "exit_code": 0,
-      "output": "ok github.com/jjohnson83853/mcp-bridge/internal/service 1.190s"
-    }
+  "acceptance": ["AC1", "AC4", "AC5", "AC6"],
+  "commands": [
+    {"command": "go test ./internal/service/ -run 'TestSearchToolsPromptResultShape|TestPromptArgumentDescriptionMatchesSearch|TestPromptSearchExcludesUnpublishableArguments|TestPromptSearchUsesServerAuthorization|TestPromptSearchExcludesUnreadyAndDisabledServers' -count=1", "exit_code": 1, "phase": "RED: prompt results empty before implementation"},
+    {"command": "go vet ./internal/search/ ./internal/service/", "exit_code": 0, "phase": "GREEN prerequisite"},
+    {"command": "go test ./internal/search/ ./internal/service/ -count=1", "exit_code": 0, "phase": "GREEN validation (spec ledger)"},
+    {"command": "git diff HEAD -- internal/service/discovery_paging_test.go", "exit_code": 0, "phase": "golden unmodified (empty diff)"}
   ],
-  "decisions": [
-    "[AUTO-DECISION]: ToolSurfaceConfig gains Policy auth.Policy, Resolver auth.PrincipalResolver, DenialRecorder *observe.AuthorizationDenialRecorder, PromptSource PromptDefinitionSource; zero/nil values preserve legacy (!Enabled allows all, nil resolver resolves none, nil prompt source fails closed only when Enabled).",
-    "[AUTO-DECISION]: Policy wire refusals are payload-free errorResult(insufficient_scope, 'insufficient scope') with no server/tool fields (enumeration guard); recorder carries server/raw-tool/subject/operation.",
-    "[AUTO-DECISION]: renderBuiltinDescriptors and preparePinProjection take omitPinnedEnumeration as variadic bool to keep existing test call sites compiling; threaded with Policy.Enabled at Register and both pin-projection callers. ownerToolListPage principal likewise variadic for existing callers.",
-    "[AUTO-DECISION]: prompts/list filtering handled at the top of receivingMiddleware via filterPromptList (stub-source tested); T5's p.get enforcement unchanged (not T4 paths)."
+  "files": [
+    "internal/service/prompts.go",
+    "internal/search/search.go",
+    "internal/search/search_test.go",
+    "internal/service/tools.go",
+    "internal/service/tools_test.go",
+    "internal/service/authorization_test.go",
+    ".omp/artifacts/receipt_T4.json"
   ],
-  "unrun": []
+  "notes": "promptArgumentsPublishable extracted and used by both Published gates (behaviour unchanged; prompts_native suite passes in full service run). WithEligibleFilter gains effective-kind argument; eligible passes it; tie-break documented on Search/fuse, no scoring change. Snapshot skips unpublishable prompts, attaches digest+hash+dimension-filtered vectors. Always-installed kind-aware predicate (present, available, promptFetcher, publishable, AllowsServer when enabled); kind-aware post-filter and visible-server intersection; six-field prompt rendering (tool_name=public name, server, description, score, read_only null, kind prompt), tool rows unchanged five fields. No exact-shape/count pin broke outside named files; discovery_paging_test.go golden unmodified."
 }

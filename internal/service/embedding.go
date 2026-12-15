@@ -53,6 +53,109 @@ func missingVectors(snapshot *storage.Snapshot, digest string) []search.Document
 	return documents
 }
 
+// currentPromptEmbeddings returns only the prompt embedding rows whose model
+// digest exactly equals this run's digest. There is no empty-digest bypass:
+// a row survives only while its digest equals the current one, mirroring the
+// tool Reconcile keep condition. This explicit filter is the prompt analogue
+// of Reconcile, applied on every build mode (startup included) before
+// retention, completion, and persistence, so a model change can never leave
+// a stale prompt vector to be served or persisted.
+func currentPromptEmbeddings(embeddings []storage.Embedding, digest string) []storage.Embedding {
+	current := make([]storage.Embedding, 0, len(embeddings))
+	for _, row := range embeddings {
+		if row.ModelIdentityDigest == digest {
+			current = append(current, row)
+		}
+	}
+	return current
+}
+
+// missingPromptVectors lists the indexed prompts with no current vector
+// after the digest filter (identity present, content hash equal, digest
+// equal, well-formed vector), as kind-prompt documents whose schema comes
+// from the same promptIndexedSchema the stored hash was computed with,
+// ordered by PromptIdentity.
+func missingPromptVectors(prompts []storage.Prompt, embeddings []storage.Embedding, digest string, maxChars int) []search.Document {
+	current := make(map[string]storage.Embedding, len(embeddings))
+	for _, row := range currentPromptEmbeddings(embeddings, digest) {
+		current[row.ToolIdentity] = row
+	}
+	documents := make([]search.Document, 0, len(prompts))
+	for _, prompt := range prompts {
+		if row, ok := current[storage.PromptIdentity(prompt.ServerID, prompt.RawName)]; ok &&
+			row.ContentHash == prompt.EmbeddingContentHash &&
+			row.ModelIdentityDigest == digest &&
+			row.Dimensions > 0 && len(row.Vector) == row.Dimensions {
+			continue
+		}
+		documents = append(documents, search.Document{
+			ServerID:    prompt.ServerID,
+			RawName:     prompt.RawName,
+			PublicName:  prompt.PublicName,
+			Description: prompt.Description,
+			InputSchema: promptIndexedSchema(prompt.Arguments),
+			Kind:        search.KindPrompt,
+		})
+	}
+	sort.Slice(documents, func(i, j int) bool {
+		return storage.PromptIdentity(documents[i].ServerID, documents[i].RawName) <
+			storage.PromptIdentity(documents[j].ServerID, documents[j].RawName)
+	})
+	return documents
+}
+
+// mergePromptVectors attaches one embedding pass to the indexed prompt rows,
+// mirroring mergeVectors: every returned row must describe an indexed
+// prompt of this snapshot, for the same content hash and model digest, with
+// a self-consistent vector in one shared dimension; otherwise the whole
+// pass is refused and the retained set stands. The retained set is the
+// digest-filtered one, so a bad pass after a model change keeps the
+// filtered rows and never resurrects a stale-digest record. The merged
+// prompt snapshot must still validate, so a bad pass can never be persisted
+// or served.
+func mergePromptVectors(prompts []storage.Prompt, embeddings []storage.Embedding, digest string, embedded []storage.Embedding) []storage.Embedding {
+	retained := currentPromptEmbeddings(embeddings, digest)
+	indexed := make(map[string]string, len(prompts))
+	for _, prompt := range prompts {
+		indexed[storage.PromptIdentity(prompt.ServerID, prompt.RawName)] = prompt.EmbeddingContentHash
+	}
+	merged := make(map[string]storage.Embedding, len(retained)+len(embedded))
+	for _, row := range retained {
+		merged[row.ToolIdentity] = row
+	}
+	dimensions := 0
+	for _, row := range embedded {
+		content, known := indexed[row.ToolIdentity]
+		if !known || row.ContentHash != content || row.ModelIdentityDigest != digest {
+			return retained
+		}
+		if row.Dimensions <= 0 || len(row.Vector) != row.Dimensions {
+			return retained
+		}
+		if dimensions == 0 {
+			dimensions = row.Dimensions
+		} else if row.Dimensions != dimensions {
+			return retained
+		}
+		merged[row.ToolIdentity] = row
+	}
+	rows := make([]storage.Embedding, 0, len(merged))
+	for _, row := range merged {
+		rows = append(rows, row)
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].ToolIdentity < rows[j].ToolIdentity })
+
+	next := &storage.PromptSnapshot{
+		SchemaVersion: storage.PromptSchemaVersion,
+		Prompts:       prompts,
+		Embeddings:    rows,
+	}
+	if err := next.Validate(); err != nil {
+		return retained
+	}
+	return rows
+}
+
 // mergeVectors attaches one embedding pass to the indexed rows. Every returned
 // row must describe an indexed tool of this snapshot, for the same content hash
 // and model digest, with a self-consistent vector in one shared dimension;

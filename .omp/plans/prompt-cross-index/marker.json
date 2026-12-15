@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "feature": "prompt-cross-index",
+  "revision": "r2",
+  "projectRoot": "/home/opencode/projects/default/mcp-bridge",
+  "authorizationId": "owner-authorization:6dd468df6f25c71e2de82b29afe20461",
+  "envelopeId": "env-prompt-cross-index-r2",
+  "packetDigest": "13c703a891eaa015c047307fa264bca36db253b9b66dd3d3cbc981d94ca3e461",
+  "selectedBranchId": "prompt-cross-index-r2"
+}

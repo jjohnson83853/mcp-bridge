@@ -1,0 +1,38 @@
+{
+ "candidateId": "prompt-cross-index-r2",
+ "revision": "r2",
+ "reviewerId": "code-reviewer",
+ "verdict": "APPROVE",
+ "findings": [
+  {
+   "id": "CR2-1",
+   "class": "documentation-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/prompt-cross-index-r2-spec-r2.md:38",
+   "summary": "Startup wording overstates stale-vector removal: ordinary startup never PersistPrompts, stale records remain in prompts.json until refresh persists.",
+   "fix": "Say assembly and any snapshot persisted by this build."
+  },
+  {
+   "id": "CR2-2",
+   "class": "spec-contract",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/prompt-cross-index-r2-spec-r2.md:28; internal/search/search.go:436-441",
+   "summary": "Prompt schema root wrapper not explicitly pinned; FormatIndexedText requires root key properties.",
+   "fix": "Pin exact root {properties:{name:{description}}} with no top-level type/required."
+  },
+  {
+   "id": "CR2-3",
+   "class": "documentation-accuracy",
+   "severity": "LOW",
+   "confidence": "HIGH",
+   "anchor": ".omp/artifacts/prompt-cross-index-r2-spec-r2.md:10,59,109; internal/service/tools.go:688",
+   "summary": "Tie-break wording assumes semantic tool names in ordering key; production documents store t_ PublicName, so p_ always before t_; semantic examples synthetic only.",
+   "fix": "Define key strictly as stored Document.PublicName; label semantic examples synthetic."
+  }
+ ],
+ "sourcePath": ".omp/artifacts/discovery19/review-cr2-packet.json",
+ "dispatchName": "ReviewPromptsR2",
+ "recordedAt": "2026-12-15T01:00:00Z"
+}
