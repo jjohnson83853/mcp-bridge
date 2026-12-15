@@ -494,6 +494,10 @@ func eventMessage(event string) string {
 		return "authorization reload ignored"
 	case "authorization_grant_dormant":
 		return "authorization grant dormant"
+	case "transition_store_degraded":
+		return "transition store degraded"
+	case "schema_normalization_fallback":
+		return "schema normalization fallback"
 	default:
 		return ""
 	}

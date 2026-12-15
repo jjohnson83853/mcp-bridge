@@ -311,7 +311,7 @@ func embedder(provider search.Provider, model search.ModelIdentity, settings con
 		}
 		inputs := make([]string, len(documents))
 		for i, document := range documents {
-			inputs[i] = search.FormatIndexedText(document.RawName, document.Description, document.InputSchema, indexedTextMaxChars)
+			inputs[i] = search.FormatIndexedTextWithVocabulary(document.RawName, document.Description, document.InputSchema, document.Vocabulary, indexedTextMaxChars)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), settings.Timeout)
 		defer cancel()
@@ -330,7 +330,7 @@ func embedder(provider search.Provider, model search.ModelIdentity, settings con
 			}
 			rows = append(rows, storage.Embedding{
 				ToolIdentity:        identity,
-				ContentHash:         search.ContentHash(document.RawName, document.Description, document.InputSchema, indexedTextMaxChars),
+				ContentHash:         search.ContentHashWithVocabulary(document.RawName, document.Description, document.InputSchema, document.Vocabulary, indexedTextMaxChars),
 				ModelIdentityDigest: model.Digest(),
 				Dimensions:          settings.Dimensions,
 				FormatVersion:       search.FormatVersion,

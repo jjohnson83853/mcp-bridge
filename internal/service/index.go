@@ -15,15 +15,26 @@ import (
 // covers only the embedded text - so a schema-only change keeps the row's
 // content hash and therefore its cached vector (plan §4.8, AC-13).
 func indexedToolRows(serverID string, defs []core.ToolDefinition, maxChars int) []storage.Tool {
+	return indexedToolRowsWithVocabulary(serverID, defs, maxChars, nil)
+}
+
+// indexedToolRowsWithVocabulary is indexedToolRows with the content hash
+// folding each tool's effective vocabulary (resolved through vocabularyFor),
+// so a vocabulary change re-embeds exactly the affected server's tools.
+func indexedToolRowsWithVocabulary(serverID string, defs []core.ToolDefinition, maxChars int, vocabularyFor func(serverID, rawName string) []string) []storage.Tool {
 	rows := make([]storage.Tool, 0, len(defs))
 	for _, def := range defs {
+		var vocabulary []string
+		if vocabularyFor != nil {
+			vocabulary = vocabularyFor(serverID, def.RawName)
+		}
 		row := storage.Tool{
 			ServerID:             serverID,
 			RawName:              def.RawName,
 			PublicName:           core.PublicName(serverID, def.RawName),
 			Description:          def.Description,
 			DefinitionHash:       core.DefinitionDigest(serverID, def.RawName, def),
-			EmbeddingContentHash: search.ContentHash(def.RawName, def.Description, def.InputSchema, maxChars),
+			EmbeddingContentHash: search.ContentHashWithVocabulary(def.RawName, def.Description, def.InputSchema, vocabulary, maxChars),
 			InputSchema:          def.InputSchema,
 			OutputSchema:         def.OutputSchema,
 		}

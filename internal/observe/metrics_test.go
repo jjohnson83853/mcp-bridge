@@ -415,3 +415,35 @@ func TestAuthorizationDenialsMetricEnum(t *testing.T) {
 		t.Fatal("unbounded operation label created")
 	}
 }
+
+func TestTransitionMetricsExposition(t *testing.T) {
+	m := NewMetrics(nil)
+	m.RecordTransitionStoreFailure()
+	m.RecordTransitionStoreFailure()
+	if !m.RecordSessionAdjustment("boost") || !m.RecordSessionAdjustment("demote") {
+		t.Fatal("bounded session-adjustment kinds must be accepted")
+	}
+	if m.RecordSessionAdjustment("bogus") {
+		t.Fatal("unbounded session-adjustment kind must be refused")
+	}
+	if !m.SetTransitionsEntries(7) {
+		t.Fatal("non-negative transitions entry gauge must be accepted")
+	}
+	if m.SetTransitionsEntries(-1) {
+		t.Fatal("negative transitions entry gauge must be refused")
+	}
+	exp := exposition(t, m)
+	for _, want := range []string{
+		"bridge_transition_store_failures_total 2",
+		`bridge_search_session_adjustments_total{kind="boost"} 1`,
+		`bridge_search_session_adjustments_total{kind="demote"} 1`,
+		"bridge_transitions_entries 7",
+	} {
+		if !strings.Contains(exp, want) {
+			t.Errorf("exposition missing %q:\n%s", want, exp)
+		}
+	}
+	if strings.Contains(exp, "bogus") {
+		t.Errorf("unbounded label value leaked into exposition:\n%s", exp)
+	}
+}

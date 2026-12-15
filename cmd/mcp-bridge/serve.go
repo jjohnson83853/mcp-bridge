@@ -232,6 +232,7 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 		Resolver:        resolverCell,
 		DenialRecorder:  denialRecorder,
 		PromptSource:    promptSurface,
+		TransitionStore: store,
 	})
 	if err != nil {
 		return toolSurfaceFailure()

@@ -1,21 +1,52 @@
 {
   "task_id": "T4",
-  "status": "COMPLETED",
-  "acceptance": ["AC1", "AC4", "AC5", "AC6"],
-  "commands": [
-    {"command": "go test ./internal/service/ -run 'TestSearchToolsPromptResultShape|TestPromptArgumentDescriptionMatchesSearch|TestPromptSearchExcludesUnpublishableArguments|TestPromptSearchUsesServerAuthorization|TestPromptSearchExcludesUnreadyAndDisabledServers' -count=1", "exit_code": 1, "phase": "RED: prompt results empty before implementation"},
-    {"command": "go vet ./internal/search/ ./internal/service/", "exit_code": 0, "phase": "GREEN prerequisite"},
-    {"command": "go test ./internal/search/ ./internal/service/ -count=1", "exit_code": 0, "phase": "GREEN validation (spec ledger)"},
-    {"command": "git diff HEAD -- internal/service/discovery_paging_test.go", "exit_code": 0, "phase": "golden unmodified (empty diff)"}
-  ],
-  "files": [
-    "internal/service/prompts.go",
-    "internal/search/search.go",
+  "status": "BLOCKED",
+  "artifact_receipt": ".omp/artifacts/receipt_T4.json",
+  "telemetry_ref": null,
+  "summary": "T4 permanent tests GREEN (AC2 SIGHUP patch-wins, AC4 no-leak, joint AC9+AC14, AC11 two-session, AC19 byte-identity); full suite+race+vet exit 0. DC-55/DC-56 Loki ingestion evidence BLOCKED: no Loki endpoint or credentials reachable from this environment (exact probes in commands).",
+  "error_code": "E_RUNTIME_EVIDENCE_LOKI",
+  "mode": "VERIFY-ONLY",
+  "edits": [
+    "internal/service/discovery_enrichment_test.go",
+    "internal/service/discovery_ranking_test.go",
     "internal/search/search_test.go",
-    "internal/service/tools.go",
-    "internal/service/tools_test.go",
-    "internal/service/authorization_test.go",
     ".omp/artifacts/receipt_T4.json"
   ],
-  "notes": "promptArgumentsPublishable extracted and used by both Published gates (behaviour unchanged; prompts_native suite passes in full service run). WithEligibleFilter gains effective-kind argument; eligible passes it; tie-break documented on Search/fuse, no scoring change. Snapshot skips unpublishable prompts, attaches digest+hash+dimension-filtered vectors. Always-installed kind-aware predicate (present, available, promptFetcher, publishable, AllowsServer when enabled); kind-aware post-filter and visible-server intersection; six-field prompt rendering (tool_name=public name, server, description, score, read_only null, kind prompt), tool rows unchanged five fields. No exact-shape/count pin broke outside named files; discovery_paging_test.go golden unmodified."
+  "commands": [
+    {
+      "command": "go test ./internal/service/ -run 'TestDiscoveryEnrichmentSIGHUPPatchWins|TestDiscoveryEnrichmentNoVocabularyLeak|TestDiscoveryEnrichmentPresentationVersusDispatch|TestRecordTransitionUncertainSuppressedInBothSessions' -count=1 -v",
+      "exit_code": 0,
+      "result": "PASS all 4: SIGHUP signal->loop reload patch-wins exact>defaults>config per list; tools/list+describe_tool+search_tools contain no vocab value/field (patch tag still retrieves as control); stored schema bytes unchanged after presentation, cyclic fallback byte-identical, dispatch validates+forwards original args; uncertain A->B suppressed in both observer sessions, visible after reconcile."
+    },
+    {
+      "command": "go test ./internal/search/ -run TestSessionAdjustmentJointBoostAndDemoteOracle -count=1 -v",
+      "exit_code": 0,
+      "result": "PASS: one pre-truncation pass - followup enters TopK=1 from beyond top_k with unadjusted reported score (AC9), comparable exposed demoted below weak unexposed, clearly stronger exposed stays above clearly weaker unexposed (AC14), both flags reported at TopK=4."
+    },
+    {
+      "command": "go test ./... -count=1",
+      "exit_code": 0,
+      "result": "PASS all packages: cmd/mcp-bridge, internal/auth, catalog, config, core, coveragecheck, observe, search, service, storage, upstream (cmd/covcheck ok)."
+    },
+    {
+      "command": "go test -race ./internal/service/ ./internal/search/ -count=1",
+      "exit_code": 0,
+      "result": "PASS race on touched packages (service 15.2s, search 1.7s)."
+    },
+    {
+      "command": "go vet ./...",
+      "exit_code": 0,
+      "result": "clean"
+    },
+    {
+      "command": "DC-55 smoke (a) stderr/warn lane: trigger transition_store_degraded operation=startup failure=unusable_file in collected harness + query Loki {service=mcp-bridge} event=transition_store_degraded within bounded window",
+      "exit_code": 7,
+      "result": "BLOCKED/not-queryable, NOT claimed: no Loki endpoint or credentials in this environment. Probes: env names matching loki|grafana|collect|vector|fluent|promtail = none; docs/logging-contract.md:705-713 states shipping pipeline outside repo, no endpoint (only LogQL examples :749+); docs/runbooks/chatgpt-integration.md gives only Grafana datasource UID P8E80F9AEF21F6940, no URL; cmd/mcp-bridge/serve.go has no collector/Loki env config; curl 127.0.0.1:3100/ready connect failed (exit 7); curl 192.168.50.72:3100/ready connect failed (exit 7; grafana.bullprog.com resolves there, /api/health 200 Grafana 13.4.0); Grafana datasource proxy ready path = HTTP 401 (auth required, no creds available). Emission itself is proved by existing TestToolSurfaceTransitionStartupDistinctions; ingestion NOT proved."
+    },
+    {
+      "command": "DC-56 smoke (b) stdout/debug lane: cyclic-schema fixture via describe_tool in collected harness emitting schema_normalization_fallback level=debug, query Loki level=debug reason=cycle",
+      "exit_code": 7,
+      "result": "BLOCKED/not-queryable, NOT claimed: same probe results as (a) - no Loki endpoint/credentials reachable, stdout collector delivery cannot be triggered or queried from this environment. Emission proved by TestPresentSchemaEmitsFallbackDebugAndCounterHook + T4 AC19 presentation test; ingestion NOT proved. Per spec AC21 runtime evidence FAILS until coordinator routes collection/query access."
+    }
+  ]
 }

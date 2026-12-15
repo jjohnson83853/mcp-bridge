@@ -1495,3 +1495,360 @@ func TestCompoundInvalidDiscoveryFilterPrecedence(t *testing.T) {
 	_, err = searcher.Search(ctx, search.Request{Query: "apple", Servers: []string{"s1"}, ExcludeServers: []string{"s1"}, Kinds: []string{"bogus"}})
 	checkFailure(t, err, search.CodeInvalidArguments, "kind must be one of tool, prompt, resource")
 }
+
+// --- Session adjustments (T2: boost + already-exposed demotion) ---
+
+func adjustmentVector(k float64) []float64 {
+	v := make([]float64, dimensions)
+	v[0] = 1
+	v[1] = k
+	return v
+}
+
+type adjustmentProvider struct{}
+
+func (adjustmentProvider) Embed(_ context.Context, _ []string) ([][]float64, error) {
+	v := make([]float64, dimensions)
+	v[0] = 1
+	return [][]float64{v}, nil
+}
+
+// rankedAdjustmentSearcher builds one exposed-candidate document plus
+// filler documents that consume lexical/vector ranks without entering the
+// fused top ranks: lexFillers carry only the query term, vecFillers only a
+// vector. lexReps/vecK of the target documents place them at exact ranks.
+func rankedAdjustmentDocs(targetName string, targetLexReps int, targetVecK float64, fillers int) []search.Document {
+	docs := []search.Document{{
+		ServerID: "alpha", RawName: targetName, PublicName: "alpha__" + targetName,
+		Description: strings.Repeat("stream ", targetLexReps),
+		Vector:      adjustmentVector(targetVecK),
+	}}
+	for i := 0; i < fillers; i++ {
+		lexName := fmt.Sprintf("lex%02d", i)
+		docs = append(docs, search.Document{
+			ServerID: "alpha", RawName: lexName, PublicName: "alpha__" + lexName,
+			Description: strings.Repeat("stream ", 30-i),
+		})
+		vecName := fmt.Sprintf("vec%02d", i)
+		docs = append(docs, search.Document{
+			ServerID: "alpha", RawName: vecName, PublicName: "alpha__" + vecName,
+			Description: "unrelated words",
+			Vector:      adjustmentVector(float64(i) + 1),
+		})
+	}
+	return docs
+}
+
+func adjustmentSearcher(t *testing.T, docs []search.Document) *search.Searcher {
+	t.Helper()
+	snapshot := search.Snapshot{
+		Revision:  strings.Repeat("a", 64),
+		Model:     model(),
+		Documents: docs,
+		Backends:  []search.Backend{{Server: "alpha", Status: "fresh", Availability: "available", Revision: strings.Repeat("a", 64), LastSuccessAt: time.Unix(1, 0).UTC()}},
+	}
+	return newSearcher(t, snapshot, adjustmentProvider{}, testConfig())
+}
+
+func resultIndex(t *testing.T, response search.Response, toolName string) int {
+	t.Helper()
+	for i, result := range response.Results {
+		if result.ToolName == toolName {
+			return i
+		}
+	}
+	t.Fatalf("results = %v; want %q present", response.Results, toolName)
+	return -1
+}
+
+func TestSessionAdjustmentBoostEntersFromTopKPlusOne(t *testing.T) {
+	docs := []search.Document{
+		{ServerID: "alpha", RawName: "first", PublicName: "alpha__first", Description: strings.Repeat("stream ", 30)},
+		{ServerID: "alpha", RawName: "second", PublicName: "alpha__second", Description: strings.Repeat("stream ", 10)},
+		{ServerID: "alpha", RawName: "third", PublicName: "alpha__third", Description: strings.Repeat("stream ", 1)},
+	}
+	searcher := adjustmentSearcher(t, docs)
+	searcher2 := searcher
+	_ = searcher2
+	base, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(base.Results) != 1 || base.Results[0].ToolName != "alpha__first" {
+		t.Fatalf("base top1 = %v; want alpha__first", base.Results)
+	}
+	boosted, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 1},
+		search.WithSessionAdjustments("alpha__prev", map[string]int{"alpha__second": 10}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(boosted.Results) != 1 || boosted.Results[0].ToolName != "alpha__second" {
+		t.Fatalf("boosted top1 = %v; want rank-2 follow-up alpha__second (top_k+1)", boosted.Results)
+	}
+	if boosted.MatchCount != 3 {
+		t.Fatalf("match count = %d; want 3", boosted.MatchCount)
+	}
+	if !boosted.SessionBoosted || boosted.SessionDemoted {
+		t.Fatalf("adjustment flags boosted=%v demoted=%v; want boosted only", boosted.SessionBoosted, boosted.SessionDemoted)
+	}
+	if boosted.Results[0].AlreadyExposed {
+		t.Fatal("follow-up without exposure state must report already_exposed=false")
+	}
+	// Reported score is the unadjusted fused score: the boosted winner
+	// keeps the score it had at rank 2 without the adjustment.
+	unadjusted, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if boosted.Results[0].Score != unadjusted.Results[1].Score {
+		t.Fatalf("boosted score = %v; want unadjusted rank-2 score %v", boosted.Results[0].Score, unadjusted.Results[1].Score)
+	}
+}
+
+func exposedOnly(serverID, rawName string) func(kind, serverIDArg, rawNameArg string) bool {
+	return func(kind, s, r string) bool {
+		return kind == search.KindTool && s == serverID && r == rawName
+	}
+}
+
+func TestSessionAdjustmentDemotesComparableExposed(t *testing.T) {
+	docs := []search.Document{
+		{ServerID: "alpha", RawName: "target", PublicName: "alpha__target", Description: strings.Repeat("stream ", 40), Vector: adjustmentVector(0)},
+		{ServerID: "alpha", RawName: "other", PublicName: "alpha__other", Description: strings.Repeat("stream ", 39), Vector: adjustmentVector(0.5)},
+	}
+	searcher := adjustmentSearcher(t, docs)
+	response, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 2},
+		search.WithSessionAdjustments("", nil, exposedOnly("alpha", "target")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resultIndex(t, response, "alpha__other"); got != 0 {
+		t.Fatalf("comparable unexposed must precede demoted exposed; results = %v", response.Results)
+	}
+	if !response.Results[1].AlreadyExposed || response.Results[0].AlreadyExposed {
+		t.Fatalf("already_exposed flags = %v; want other=false target=true", response.Results)
+	}
+	if !response.SessionDemoted {
+		t.Fatal("demotion must be reported for the session-adjustment metric")
+	}
+}
+
+func TestSessionAdjustmentStrongerExposedStaysAbove(t *testing.T) {
+	docs := rankedAdjustmentDocs("target", 40, 0, 18)
+	docs = append(docs, search.Document{
+		ServerID: "alpha", RawName: "weak", PublicName: "alpha__weak",
+		Description: "stream", Vector: adjustmentVector(19),
+	})
+	searcher := adjustmentSearcher(t, docs)
+	response, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 4},
+		search.WithSessionAdjustments("", nil, exposedOnly("alpha", "target")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetAt := resultIndex(t, response, "alpha__target")
+	weakAt := resultIndex(t, response, "alpha__weak")
+	if targetAt > weakAt {
+		t.Fatalf("exposed entry stronger by more than CAP must not fall below weak: results = %v", response.Results)
+	}
+}
+
+func TestSessionAdjustmentTwoCapSwingDC20(t *testing.T) {
+	docs := rankedAdjustmentDocs("target", 40, 0, 25)
+	docs = append(docs, search.Document{
+		ServerID: "alpha", RawName: "followup", PublicName: "alpha__followup",
+		Description: "stream", Vector: adjustmentVector(26),
+	})
+	searcher := adjustmentSearcher(t, docs)
+	response, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 4},
+		search.WithSessionAdjustments("alpha__prev", map[string]int{"alpha__followup": 10}, exposedOnly("alpha", "target")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	followAt := resultIndex(t, response, "alpha__followup")
+	targetAt := resultIndex(t, response, "alpha__target")
+	if followAt > targetAt {
+		t.Fatalf("DC-20: boosted unexposed up to 2CAP weaker post-boost must precede exposed: results = %v", response.Results)
+	}
+}
+
+func TestSessionAdjustmentBoostAloneCannotBeatStrongerByOverCap(t *testing.T) {
+	docs := rankedAdjustmentDocs("strong", 40, 0, 18)
+	docs = append(docs, search.Document{
+		ServerID: "alpha", RawName: "followup", PublicName: "alpha__followup",
+		Description: "stream", Vector: adjustmentVector(19),
+	})
+	searcher := adjustmentSearcher(t, docs)
+	response, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 4},
+		search.WithSessionAdjustments("alpha__prev", map[string]int{"alpha__followup": 100}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resultIndex(t, response, "alpha__strong"); got != 0 {
+		t.Fatalf("boost alone must not outrank a match stronger by more than CAP: results = %v", response.Results)
+	}
+	if !response.SessionBoosted {
+		t.Fatal("boosted follow-up must be reported for the session-adjustment metric")
+	}
+}
+
+func TestSessionAdjustmentColdAndAllExposedEquivalence(t *testing.T) {
+	docs := []search.Document{
+		{ServerID: "alpha", RawName: "one", PublicName: "alpha__one", Description: strings.Repeat("stream ", 30)},
+		{ServerID: "alpha", RawName: "two", PublicName: "alpha__two", Description: strings.Repeat("stream ", 20)},
+		{ServerID: "alpha", RawName: "three", PublicName: "alpha__three", Description: strings.Repeat("stream ", 10)},
+	}
+	searcher := adjustmentSearcher(t, docs)
+	base, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	variants := map[string][]search.SearchOption{
+		"empty option":        {search.WithSessionAdjustments("", nil, nil)},
+		"all exposed":         {search.WithSessionAdjustments("", nil, func(string, string, string) bool { return true })},
+		"prev no transitions": {search.WithSessionAdjustments("alpha__x", map[string]int{}, func(string, string, string) bool { return false })},
+	}
+	for name, opts := range variants {
+		got, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 3}, opts...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Results) != len(base.Results) {
+			t.Fatalf("%s: %d results; want %d", name, len(got.Results), len(base.Results))
+		}
+		for i := range base.Results {
+			if got.Results[i].ToolName != base.Results[i].ToolName || got.Results[i].Score != base.Results[i].Score {
+				t.Fatalf("%s: result %d = %+v; want exact normal order %+v", name, i, got.Results[i], base.Results[i])
+			}
+		}
+	}
+}
+
+func TestSessionAdjustmentKindGateAndExposedKey(t *testing.T) {
+	docs := []search.Document{
+		{ServerID: "alpha", RawName: "target", PublicName: "alpha__target", Description: strings.Repeat("stream ", 30)},
+		{ServerID: "alpha", RawName: "target", PublicName: "p__target", Description: strings.Repeat("stream ", 20), Kind: search.KindPrompt},
+		{ServerID: "alpha", RawName: "res", PublicName: "r__res", Description: strings.Repeat("stream ", 10), Kind: search.KindResource},
+	}
+	searcher := adjustmentSearcher(t, docs)
+	// Even a predicate answering true for every kind must not expose or
+	// demote prompt/resource entries (DC-18 kind gate).
+	response, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 3},
+		search.WithSessionAdjustments("", nil, func(string, string, string) bool { return true }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]search.Result{}
+	for _, result := range response.Results {
+		byName[result.ToolName] = result
+	}
+	if !byName["alpha__target"].AlreadyExposed {
+		t.Fatalf("tool entry already_exposed = false; want true: %v", response.Results)
+	}
+	if byName["p__target"].AlreadyExposed || byName["r__res"].AlreadyExposed {
+		t.Fatalf("prompt/resource entries must always carry already_exposed=false: %v", response.Results)
+	}
+	if resultIndex(t, response, "p__target") > resultIndex(t, response, "alpha__target") {
+		t.Fatalf("demoted tool must fall below the comparable prompt: %v", response.Results)
+	}
+}
+
+func TestSessionAdjustmentBoostedExposedPrecedence(t *testing.T) {
+	docs := rankedAdjustmentDocs("target", 40, 0, 18)
+	docs = append(docs, search.Document{
+		ServerID: "alpha", RawName: "followup", PublicName: "alpha__followup",
+		Description: "stream", Vector: adjustmentVector(19),
+	})
+	searcher := adjustmentSearcher(t, docs)
+	// Equal boosts: comparability is the raw band. The exposed entry is
+	// stronger by more than CAP raw, so equal boosts keep it first.
+	response, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 4},
+		search.WithSessionAdjustments("alpha__prev",
+			map[string]int{"alpha__target": 10, "alpha__followup": 10},
+			exposedOnly("alpha", "target")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resultIndex(t, response, "alpha__target"); got != 0 {
+		t.Fatalf("equal-boost stronger exposed must stay first: %v", response.Results)
+	}
+}
+
+// TestSessionAdjustmentJointBoostAndDemoteOracle is the T4 joint AC9+AC14
+// oracle: in ONE pre-truncation adjustment pass, the acked follow-up enters
+// from beyond top_k (AC9), a comparable exposed entry is demoted below a
+// comparable unexposed entry (AC14), and an exposed entry stronger than
+// post-CAP never falls below a clearly weaker unexposed entry (AC14).
+func TestSessionAdjustmentJointBoostAndDemoteOracle(t *testing.T) {
+	docs := rankedAdjustmentDocs("strongexposed", 40, 0, 18)
+	docs = append(docs,
+		search.Document{
+			ServerID: "alpha", RawName: "comparableexposed", PublicName: "alpha__comparableexposed",
+			Description: strings.Repeat("stream ", 20), Vector: adjustmentVector(10),
+		},
+		search.Document{
+			ServerID: "alpha", RawName: "weakunexposed", PublicName: "alpha__weakunexposed",
+			Description: "stream", Vector: adjustmentVector(19),
+		},
+		search.Document{
+			ServerID: "alpha", RawName: "followup", PublicName: "alpha__followup",
+			Description: "stream", Vector: adjustmentVector(26),
+		},
+	)
+	searcher := adjustmentSearcher(t, docs)
+	exposed := func(kind, _, rawName string) bool {
+		return kind == search.KindTool && (rawName == "strongexposed" || rawName == "comparableexposed")
+	}
+	adjust := search.WithSessionAdjustments("alpha__prev",
+		map[string]int{"alpha__followup": 10}, exposed)
+
+	base, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(base.Results) != 1 || base.Results[0].ToolName != "alpha__strongexposed" {
+		t.Fatalf("unadjusted top1 = %v; want alpha__strongexposed", base.Results)
+	}
+
+	// AC9 half: with TopK=1 the boosted follow-up enters from beyond the
+	// unadjusted top_k, and its reported score stays the unadjusted fused
+	// score it held at its unadjusted rank.
+	boosted, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 1}, adjust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(boosted.Results) != 1 || boosted.Results[0].ToolName != "alpha__followup" {
+		t.Fatalf("jointly adjusted top1 = %v; want alpha__followup entering from beyond top_k", boosted.Results)
+	}
+	// Reported scores stay unadjusted: the boosted winner's fused score
+	// remains below the unadjusted top score it overtook.
+	if boosted.Results[0].Score >= base.Results[0].Score {
+		t.Fatalf("boosted score = %v; want unadjusted fused score below unadjusted top %v",
+			boosted.Results[0].Score, base.Results[0].Score)
+	}
+	if !boosted.SessionBoosted {
+		t.Fatalf("flags boosted=%v demoted=%v; want boosted in the joint pass", boosted.SessionBoosted, boosted.SessionDemoted)
+	}
+
+	// AC14 half in the same pass: comparable exposed falls below the
+	// comparable unexposed, while the clearly stronger exposed entry stays
+	// above the clearly weaker unexposed entry.
+	full, err := searcher.Search(context.Background(), search.Request{Query: "stream", TopK: 4}, adjust)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resultIndex(t, full, "alpha__followup"); got != 0 {
+		t.Fatalf("followup must lead the joint pass: %v", full.Results)
+	}
+	if resultIndex(t, full, "alpha__weakunexposed") > resultIndex(t, full, "alpha__comparableexposed") {
+		t.Fatalf("comparable exposed must be demoted below comparable unexposed: %v", full.Results)
+	}
+	if resultIndex(t, full, "alpha__strongexposed") > resultIndex(t, full, "alpha__weakunexposed") {
+		t.Fatalf("clearly stronger exposed must not fall below clearly weaker unexposed: %v", full.Results)
+	}
+	if !full.SessionBoosted || !full.SessionDemoted {
+		t.Fatalf("flags boosted=%v demoted=%v; want both reported in the joint pass", full.SessionBoosted, full.SessionDemoted)
+	}
+	if !full.Results[resultIndex(t, full, "alpha__comparableexposed")].AlreadyExposed {
+		t.Fatalf("comparableexposed must report already_exposed=true: %v", full.Results)
+	}
+}

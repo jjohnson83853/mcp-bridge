@@ -157,6 +157,9 @@ type Metrics struct {
 	structuredContentSubstitutions *prometheus.CounterVec
 	smallResultsRetained           prometheus.Counter
 	authorizationDenialsTotal      *prometheus.CounterVec
+	transitionStoreFailures        prometheus.Counter
+	searchSessionAdjustments       *prometheus.CounterVec
+	transitionsEntries             prometheus.Gauge
 }
 
 // Authorization denial operations (target-policy refusals only, AC16).
@@ -261,6 +264,18 @@ func NewMetrics(serverIDs []string) *Metrics {
 			Name: "bridge_authorization_denials_total",
 			Help: "Target-policy authorization refusals by operation and auth kind.",
 		}, []string{"operation", "auth_kind"}),
+		transitionStoreFailures: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "bridge_transition_store_failures_total",
+			Help: "Transition store read, write, or unusable-file failures (absent-file cold starts excluded).",
+		}),
+		searchSessionAdjustments: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "bridge_search_session_adjustments_total",
+			Help: "Search invocations in which at least one returned entry was session-boosted or demoted, by kind.",
+		}, []string{"kind"}),
+		transitionsEntries: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "bridge_transitions_entries",
+			Help: "Current stored transition entry count.",
+		}),
 	}
 	m.registry.MustRegister(
 		m.requestsTotal,
@@ -280,6 +295,9 @@ func NewMetrics(serverIDs []string) *Metrics {
 		m.structuredContentSubstitutions,
 		m.smallResultsRetained,
 		m.authorizationDenialsTotal,
+		m.transitionStoreFailures,
+		m.searchSessionAdjustments,
+		m.transitionsEntries,
 	)
 	return m
 }
@@ -440,5 +458,41 @@ func (m *Metrics) RecordAuthorizationDenial(operation, authKind string) bool {
 		return false
 	}
 	m.authorizationDenialsTotal.WithLabelValues(operation, authKind).Inc()
+	return true
+}
+
+// sessionAdjustmentKinds bounds the adjustment counter's label to its finite
+// vocabulary, so a caller can never create an unbounded series.
+var sessionAdjustmentKinds = map[string]struct{}{"boost": {}, "demote": {}}
+
+// RecordTransitionStoreFailure counts one failed transitions read, write, or
+// unusable-file episode. Absent-file startup is silent cold and never calls
+// this (DC-37).
+func (m *Metrics) RecordTransitionStoreFailure() {
+	if m == nil || m.transitionStoreFailures == nil {
+		return
+	}
+	m.transitionStoreFailures.Inc()
+}
+
+// RecordSessionAdjustment counts one search invocation in which at least one
+// returned entry was boosted or demoted. The kind label is a closed enum.
+func (m *Metrics) RecordSessionAdjustment(kind string) bool {
+	if m == nil || m.searchSessionAdjustments == nil {
+		return false
+	}
+	if _, ok := sessionAdjustmentKinds[kind]; !ok {
+		return false
+	}
+	m.searchSessionAdjustments.WithLabelValues(kind).Inc()
+	return true
+}
+
+// SetTransitionsEntries publishes the current stored transition entry count.
+func (m *Metrics) SetTransitionsEntries(entries int) bool {
+	if m == nil || m.transitionsEntries == nil || entries < 0 {
+		return false
+	}
+	m.transitionsEntries.Set(float64(entries))
 	return true
 }

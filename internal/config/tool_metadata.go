@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -24,7 +25,95 @@ type ToolMetadataConfig struct {
 
 // supportedMetadataPatchMembers is the finite set of defaults patch members
 // this contract admits; anything else rejects the whole candidate.
-var supportedMetadataPatchMembers = set("description title icons annotations _meta")
+var supportedMetadataPatchMembers = set("description title icons annotations _meta tags aliases")
+
+// Vocabulary bounds, shared by the server-level lists and both patch
+// layers: at most 32 entries per list, at most 64 bytes per entry, ASCII
+// [A-Za-z0-9_-] entries, unique after lowercase normalization. Every
+// violation at every layer rejects with the single server_vocabulary_value
+// diagnostic code and a constant reason; the offending entry is never
+// echoed.
+const (
+	MaxVocabularyEntries      = 32
+	MaxVocabularyEntryBytes   = 64
+	vocabularyCode            = "server_vocabulary_value"
+	vocabularyReasonCount     = "vocabulary list exceeds 32 entries"
+	vocabularyReasonLength    = "vocabulary entry exceeds 64 bytes"
+	vocabularyReasonCharset   = "vocabulary entry contains unsupported characters"
+	vocabularyReasonDuplicate = "vocabulary entries must be unique ignoring case"
+	vocabularyReasonNotString = "vocabulary entries must be strings"
+	vocabularyReasonNotSeq    = "vocabulary must be a sequence of strings"
+)
+
+// NormalizeVocabulary returns the lowercase-normalized copy of a vocabulary
+// list, or nil when the list is empty.
+func NormalizeVocabulary(entries []string) []string {
+	if len(entries) == 0 {
+		return nil
+	}
+	normalized := make([]string, len(entries))
+	for i, entry := range entries {
+		normalized[i] = strings.ToLower(entry)
+	}
+	return normalized
+}
+
+func vocabularyEntryCharsetValid(entry string) bool {
+	if entry == "" {
+		return false
+	}
+	for i := range len(entry) {
+		c := entry[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// validateVocabularyNode is the shared shape gate for one vocabulary list
+// node (server tags/aliases, patch defaults, or patch exact-tool). The Key
+// is the list path for count/sequence failures and the list path plus the
+// 1-based entry index for entry failures; the Property is tags|aliases.
+func (v *docValidator) validateVocabularyNode(path, property string, node *yaml.Node, server string) *Diagnostics {
+	fail := func(key, shape, reason string, at *yaml.Node) *Diagnostics {
+		return v.fail(Diagnostic{
+			Key: key, Server: server, Line: nodeLine(at), Column: nodeColumn(at),
+			Code: vocabularyCode, Property: property, Shape: shape, Reason: reason,
+		})
+	}
+	if node == nil || node.Kind != yaml.SequenceNode {
+		return fail(path, "not_a_sequence", vocabularyReasonNotSeq, node)
+	}
+	if len(node.Content) > MaxVocabularyEntries {
+		return fail(path, "count_exceeded", vocabularyReasonCount, node)
+	}
+	seen := make(map[string]int, len(node.Content))
+	for index, element := range node.Content {
+		key := fmt.Sprintf("%s[%d]", path, index+1)
+		if element.Kind != yaml.ScalarNode || element.Tag != "!!str" {
+			return fail(key, "not_a_string", vocabularyReasonNotString, element)
+		}
+		if len(element.Value) > MaxVocabularyEntryBytes {
+			return fail(key, "length_exceeded", vocabularyReasonLength, element)
+		}
+		if !vocabularyEntryCharsetValid(element.Value) {
+			return fail(key, "charset_invalid", vocabularyReasonCharset, element)
+		}
+		lowered := strings.ToLower(element.Value)
+		if first, duplicate := seen[lowered]; duplicate {
+			return v.fail(Diagnostic{
+				Key: key, Server: server, Line: element.Line, Column: element.Column,
+				Code: vocabularyCode, Property: property, Shape: "duplicate", Reason: vocabularyReasonDuplicate,
+				RelatedKey:  fmt.Sprintf("%s[%d]", path, first+1),
+				RelatedLine: node.Content[first].Line, RelatedColumn: node.Content[first].Column,
+			})
+		}
+		seen[lowered] = index
+	}
+	return nil
+}
 
 // supportedAnnotationKeys mirrors the build layer's annotation inventory in
 // core.ToolMetadata.Validate: the SDK ToolAnnotation fields only, so a claim
@@ -73,10 +162,12 @@ func (v *docValidator) validateDefaultsValue(path, key string, keyNode, node *ya
 		return v.fail(Diagnostic{
 			Key: path, Server: server, Line: keyNode.Line, Column: keyNode.Column,
 			Code: "tool_metadata_unknown_member", Property: "tool_metadata", Shape: "unknown_key",
-			Reason: "metadata patches may only override description, title, icons, annotations and _meta",
+			Reason: "metadata patches may only override description, title, icons, annotations, _meta, tags and aliases",
 		})
 	}
 	switch key {
+	case "tags", "aliases":
+		return v.validateVocabularyNode(path, key, node, server)
 	case "title", "description":
 		if node.Kind != yaml.ScalarNode || node.Tag != "!!str" {
 			return v.fail(Diagnostic{
@@ -155,6 +246,32 @@ func (v *docValidator) validateDefaultsValue(path, key string, keyNode, node *ya
 // value types.
 func validateMetadataMember(key string, value any) error {
 	switch key {
+	case "tags", "aliases":
+		elements, ok := value.([]any)
+		if !ok {
+			return fmt.Errorf("%s", vocabularyReasonNotSeq)
+		}
+		if len(elements) > MaxVocabularyEntries {
+			return fmt.Errorf("%s", vocabularyReasonCount)
+		}
+		seen := make(map[string]bool, len(elements))
+		for _, element := range elements {
+			entry, ok := element.(string)
+			if !ok {
+				return fmt.Errorf("%s", vocabularyReasonNotString)
+			}
+			if len(entry) > MaxVocabularyEntryBytes {
+				return fmt.Errorf("%s", vocabularyReasonLength)
+			}
+			if !vocabularyEntryCharsetValid(entry) {
+				return fmt.Errorf("%s", vocabularyReasonCharset)
+			}
+			lowered := strings.ToLower(entry)
+			if seen[lowered] {
+				return fmt.Errorf("%s", vocabularyReasonDuplicate)
+			}
+			seen[lowered] = true
+		}
 	case "title", "description":
 		if _, ok := value.(string); !ok {
 			return fmt.Errorf("must be a string")

@@ -43,6 +43,11 @@ type Server struct {
 	Credentials     map[string]any      `yaml:"credentials,omitempty"`
 	Limits          map[string]any      `yaml:"limits,omitempty"`
 	ToolMetadata    *ToolMetadataConfig `yaml:"tool_metadata,omitempty"`
+	// Tags and Aliases are the per-server search vocabulary (lowercase-
+	// normalized at Parse). They feed indexed text only and are never
+	// client-visible as vocabulary.
+	Tags    []string `yaml:"tags,omitempty"`
+	Aliases []string `yaml:"aliases,omitempty"`
 }
 
 func (s Server) ServerStateless() bool {
@@ -258,6 +263,8 @@ func Parse(data []byte, configPath string) (*Config, error) {
 			})
 		}
 		cfg.Servers[index].Endpoint = normalized
+		cfg.Servers[index].Tags = NormalizeVocabulary(cfg.Servers[index].Tags)
+		cfg.Servers[index].Aliases = NormalizeVocabulary(cfg.Servers[index].Aliases)
 	}
 	pinsNode := mappingChild(document, "pins")
 	type seenPin struct {
@@ -700,10 +707,10 @@ var fields = map[string]map[string]bool{
 	"embedding":         set("provider model model_revision base_url dimensions api_key timeout max_concurrency batch_size max_response_bytes"),
 	"client_auth":       set("bearer_tokens session_admission_enabled"),
 	"upstream_defaults": set("connect_timeout call_timeout refresh_timeout max_concurrent_calls max_event_bytes max_response_bytes breaker"),
-	"server":            set("id endpoint prompts_disabled credentials limits tool_metadata stateless"), "credentials": set("bearer headers"),
+	"server":            set("id endpoint prompts_disabled credentials limits tool_metadata stateless tags aliases"), "credentials": set("bearer headers"),
 	"retained_results": set("delivery_ceiling_bytes preview_ceiling_bytes max_retained_result_bytes max_bytes_per_namespace max_entries_per_namespace max_bytes_aggregate handle_ttl tombstone_ttl max_upstream_code_bytes max_markers_per_namespace"),
 	"tool_metadata":    set("defaults tools"),
-	"defaults":         set("description title icons annotations _meta"),
+	"defaults":         set("description title icons annotations _meta tags aliases"),
 	"limits":           set("max_concurrent_calls call_timeout"), "breaker": set("consecutive_failures open_duration half_open_probes"),
 	"pin": set("server tool"), "secret": set("env file"),
 	"authorization":       set("scopes"),
@@ -983,6 +990,9 @@ func childSection(section, key string) string {
 
 func (v *docValidator) validateScalarType(path, section, key string, node *yaml.Node, server string) *Diagnostics {
 	stringFields := set("listen directory session_idle_timeout refresh_interval stale_after timeout query_cache_ttl provider model model_revision base_url id endpoint bearer env file tool server connect_timeout call_timeout refresh_timeout open_duration")
+	if section == "server" && (key == "tags" || key == "aliases") {
+		return v.validateVocabularyNode(path, key, node, server)
+	}
 	if section == "server" && key == "prompts_disabled" && (node.Kind != yaml.ScalarNode || node.Tag != "!!bool") {
 		return v.fail(Diagnostic{
 			Key: path, Server: server, Code: "yaml_type", Property: "type", Shape: shapeOf(node),

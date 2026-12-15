@@ -141,3 +141,55 @@ func TestConfigDiagnosticFieldManifest(t *testing.T) {
 		assertFallbackLine(t, &stdout)
 	})
 }
+
+func TestTransitionStoreDegradedManifest(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	observe.NewLogger(&stdout, &stderr).Log(observe.Entry{
+		Level: "warn", Event: "transition_store_degraded",
+		Operation: "startup", Outcome: "degraded",
+		Fields: map[string]any{"failure": "unusable_file"},
+	})
+	if stdout.Len() != 0 {
+		t.Fatalf("warn record went to stdout: %s", stdout.String())
+	}
+	decoded := decodeOneLogLine(t, &stderr)
+	want := map[string]any{
+		"schema_version": float64(1),
+		"level":          "warn",
+		"service":        "mcp-bridge",
+		"event":          "transition_store_degraded",
+		"message":        "transition store degraded",
+		"operation":      "startup",
+		"outcome":        "degraded",
+		"failure":        "unusable_file",
+	}
+	if !reflect.DeepEqual(decoded, want) {
+		t.Fatalf("record = %#v; want exactly %#v", decoded, want)
+	}
+}
+
+func TestSchemaNormalizationFallbackManifest(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	observe.NewLogger(&stdout, &stderr).Log(observe.Entry{
+		Level: "debug", Event: "schema_normalization_fallback",
+		Operation: "describe_tool", Outcome: "degraded",
+		Fields: map[string]any{"failure": "cycle"},
+	})
+	if stderr.Len() != 0 {
+		t.Fatalf("debug record went to stderr: %s", stderr.String())
+	}
+	decoded := decodeOneLogLine(t, &stdout)
+	want := map[string]any{
+		"schema_version": float64(1),
+		"level":          "debug",
+		"service":        "mcp-bridge",
+		"event":          "schema_normalization_fallback",
+		"message":        "schema normalization fallback",
+		"operation":      "describe_tool",
+		"outcome":        "degraded",
+		"failure":        "cycle",
+	}
+	if !reflect.DeepEqual(decoded, want) {
+		t.Fatalf("record = %#v; want exactly %#v", decoded, want)
+	}
+}

@@ -79,6 +79,7 @@ var diagnosticCodes = [...]string{
 	"server_id_duplicate",
 	"server_id_invalid",
 	"server_unknown",
+	"server_vocabulary_value",
 	"setting_duration",
 	"setting_internal",
 	"setting_missing",

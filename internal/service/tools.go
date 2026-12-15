@@ -55,6 +55,12 @@ type ToolSurfaceConfig struct {
 	// PromptSource supplies prompt name -> server definitions for the
 	// prompts/list server filter. Nil fails closed when Enabled.
 	PromptSource PromptDefinitionSource
+
+	// TransitionStore is the injected durable store carrying co-occurrence
+	// transitions (DC-19: the already-open production store, never a
+	// directory and never a second Open). Nil disables transitions (cold,
+	// today behavior for zero-value test constructions).
+	TransitionStore *storage.Store
 }
 
 // PromptDefinitions maps a prompt name to its owning server id.
@@ -98,7 +104,17 @@ type ToolSurface struct {
 	coordinator                   *projectionCoordinator
 	publisherOwner                projectionOwner
 	denyRecorder                  *observe.AuthorizationDenialRecorder
+
+	// transitionMu serializes session last-tool state and the synchronous
+	// persist-then-apply recording path. lastByOwner is bounded at
+	// maxTransitionOwners with oldest-owner eviction.
+	transitionMu   sync.Mutex
+	lastByOwner    map[projectionOwner]string
+	lastOwnerOrder []projectionOwner
 }
+
+// maxTransitionOwners bounds session last-tool state (DC-6).
+const maxTransitionOwners = 1024
 
 // sessionIDOf is the ONE guarded SDK-session-id extractor for every seam:
 // a nil request, nil session interface, or typed-nil *mcp.ServerSession
@@ -316,7 +332,118 @@ func NewToolSurface(runtime *Runtime, cfg ToolSurfaceConfig) (*ToolSurface, erro
 	} else {
 		surface.pageSize = mcp.DefaultPageSize
 	}
+	surface.lastByOwner = make(map[projectionOwner]string)
+	if cfg.TransitionStore != nil {
+		surface.loadStartupTransitions()
+	}
 	return surface, nil
+}
+
+// loadStartupTransitions loads transitions.json through the injected store:
+// an absent file is silent cold (no warn, no counter, DC-37); a corrupt or
+// oversized file warns with failure=unusable_file and a read error with
+// failure=read, both at operation=startup (DC-43). Never fatal.
+func (t *ToolSurface) loadStartupTransitions() {
+	store := t.cfg.TransitionStore
+	switch err := store.LoadTransitions(); {
+	case err == nil:
+		if t.cfg.Metrics != nil {
+			t.cfg.Metrics.SetTransitionsEntries(store.TransitionEntryCount())
+		}
+	case errors.Is(err, storage.ErrNoSnapshot):
+		// Silent cold.
+	default:
+		failure := "read"
+		if errors.Is(err, storage.ErrTransitionsUnusable) {
+			failure = "unusable_file"
+		}
+		t.recordTransitionDegraded("startup", failure)
+	}
+}
+
+// recordTransitionDegraded emits the single warn record + failure counter
+// for one degraded transition-store episode. The record never claims a disk
+// outcome (no rolled-back language for uncertain commits, DC-40/DC-54).
+func (t *ToolSurface) recordTransitionDegraded(operation, failure string) {
+	if t.cfg.Metrics != nil {
+		t.cfg.Metrics.RecordTransitionStoreFailure()
+	}
+	if t.logger != nil {
+		t.logger.Log(observe.Entry{
+			Level:     "warn",
+			Event:     "transition_store_degraded",
+			Operation: operation,
+			Outcome:   "degraded",
+			Fields:    map[string]any{"failure": failure},
+		})
+	}
+}
+
+// recordTransition is the shared synchronous persist-then-apply hook for the
+// two success boundaries (call_tool and the pinned direct path). Only after
+// durable acknowledgement does the increment enter the acked snapshot that
+// search reads; a pre-rename failure rolls it back and a post-rename sync
+// failure holds it uncertain, suppressed from ranking in every session
+// until reconciliation (DC-21/DC-40/DC-54). The session last tool advances
+// on every successful call, including self-repeats and degraded persists.
+func (t *ToolSurface) recordTransition(owner projectionOwner, canonicalName string) {
+	store := t.cfg.TransitionStore
+	if store == nil || canonicalName == "" {
+		return
+	}
+	t.transitionMu.Lock()
+	defer t.transitionMu.Unlock()
+	prev, hasPrev := t.lastByOwner[owner]
+	outcome := storage.TransitionAcked
+	if hasPrev && prev != canonicalName {
+		outcome = store.RecordTransition(prev, canonicalName)
+	}
+	t.setLastLocked(owner, canonicalName)
+	if outcome != storage.TransitionAcked {
+		t.recordTransitionDegraded("call_tool", "write")
+		return
+	}
+	if hasPrev && prev != canonicalName && t.cfg.Metrics != nil {
+		t.cfg.Metrics.SetTransitionsEntries(store.TransitionEntryCount())
+	}
+}
+
+func (t *ToolSurface) setLastLocked(owner projectionOwner, canonicalName string) {
+	if t.lastByOwner == nil {
+		t.lastByOwner = make(map[projectionOwner]string)
+	}
+	if _, exists := t.lastByOwner[owner]; !exists {
+		t.lastOwnerOrder = append(t.lastOwnerOrder, owner)
+		for len(t.lastOwnerOrder) > maxTransitionOwners {
+			oldest := t.lastOwnerOrder[0]
+			t.lastOwnerOrder = t.lastOwnerOrder[1:]
+			delete(t.lastByOwner, oldest)
+		}
+	}
+	t.lastByOwner[owner] = canonicalName
+}
+
+// sessionAdjustmentsFor builds the search session inputs for one owner: the
+// session last tool, the acked transition counts out of it (uncertain
+// candidates are never handed to search, DC-54), and the kind-gated
+// exposure predicate over the owner's current projection targets.
+func (t *ToolSurface) sessionAdjustmentsFor(owner projectionOwner) (string, map[string]int, func(kind, serverID, rawName string) bool) {
+	t.transitionMu.Lock()
+	prev := t.lastByOwner[owner]
+	t.transitionMu.Unlock()
+	var transitions map[string]int
+	if store := t.cfg.TransitionStore; store != nil && prev != "" {
+		transitions = store.AckedTransitionsFor(prev)
+	}
+	targets := t.exposedTargets(owner)
+	exposed := func(kind, serverID, rawName string) bool {
+		if kind != search.KindTool {
+			return false
+		}
+		_, ok := targets[logicalToolTarget{serverID: serverID, rawName: rawName}]
+		return ok
+	}
+	return prev, transitions, exposed
 }
 
 func (t *ToolSurface) searchBounds() (topKDefault, topKMax int) {
@@ -637,7 +764,11 @@ func (t *ToolSurface) callPinnedTool(ctx context.Context, req *mcp.CallToolReque
 		request:      req,
 		contract:     contract,
 	}
-	return t.callDirectExecution(ctx, execution, args)
+	result, err := t.callDirectExecution(ctx, execution, args)
+	if err == nil && result != nil && !result.IsError {
+		t.recordTransition(owner, core.PublicName(projected.binding.ServerID, projected.binding.RawName))
+	}
+	return result, err
 }
 func (t *ToolSurface) callDirectExecution(ctx context.Context, execution boundDirectExecution, args json.RawMessage) (*mcp.CallToolResult, error) {
 	transferred := false
@@ -728,13 +859,15 @@ func (t *ToolSurface) snapshot(assembly *Assembly) search.Snapshot {
 	}
 	pinned := assembly.PinnedNames()
 	for _, binding := range assembly.catalog.Bindings() {
-		contentHash := search.ContentHash(binding.RawName, binding.Def.Description, binding.Def.InputSchema, t.cfg.Search.EffectiveIndexedTextBudget())
+		vocabulary := assembly.vocabularyFor(binding.ServerID, binding.RawName)
+		contentHash := search.ContentHashWithVocabulary(binding.RawName, binding.Def.Description, binding.Def.InputSchema, vocabulary, t.cfg.Search.EffectiveIndexedTextBudget())
 		document := search.Document{
 			ServerID:    binding.ServerID,
 			RawName:     binding.RawName,
 			PublicName:  core.PublicName(binding.ServerID, binding.RawName),
 			Description: binding.Def.Description,
 			InputSchema: binding.Def.InputSchema,
+			Vocabulary:  vocabulary,
 			Pinned:      pinned[core.PublicName(binding.ServerID, binding.RawName)],
 			ReadOnly:    effectiveReadOnlyHint(assembly, &binding),
 			Kind:        search.KindTool,
@@ -837,9 +970,19 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 	// publishability) applies even with policy disabled.
 	eligible := t.searchEligible(principal, assembly)
 	searchOpts := []search.SearchOption{search.WithEligibleFilter(eligible)}
+	prevTool, transitions, exposed := t.sessionAdjustmentsFor(owner)
+	searchOpts = append(searchOpts, search.WithSessionAdjustments(prevTool, transitions, exposed))
 	response, err := searcher.Search(ctx, request, searchOpts...)
 	if err != nil {
 		return failureResult(err), nil
+	}
+	if t.cfg.Metrics != nil {
+		if response.SessionBoosted {
+			t.cfg.Metrics.RecordSessionAdjustment("boost")
+		}
+		if response.SessionDemoted {
+			t.cfg.Metrics.RecordSessionAdjustment("demote")
+		}
 	}
 	if response.CatalogRevision != assembly.CatalogRevision() {
 		return errorResult(codeCatalogChanged, "the catalog revision changed", core.ExecutionNotStarted), nil
@@ -1104,10 +1247,10 @@ func (t *ToolSurface) describeTool(ctx context.Context, req *mcp.CallToolRequest
 			payload["validation_status"] = "unsupported"
 			payload["validation_reason"] = "the stored input schema is not resolvable"
 		}
-		payload["input_schema"] = rawValue(schema)
+		payload["input_schema"] = rawValue(t.presentSchema("describe_tool", schema))
 	}
 	if schema := t.describeOutputSchema(binding, wire.ToolName); len(schema) > 0 {
-		payload["output_schema"] = rawValue(schema)
+		payload["output_schema"] = rawValue(t.presentSchema("describe_tool", schema))
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -1765,6 +1908,11 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 		StructuredContent: payload,
 		IsError:           upstream.IsError,
 	}
+	if !result.IsError {
+		if transitionOwner, ownerOK := t.directRequestOwner(req); ownerOK {
+			t.recordTransition(transitionOwner, core.PublicName(binding.ServerID, binding.RawName))
+		}
+	}
 	identity := t.invocationIdentityForResult(
 		req, binding.ServerID, binding.RawName, assembly.CatalogRevision(), args, upstream, projectionResultDecision,
 	)
@@ -1920,27 +2068,30 @@ func searchPayloadForCaller(response, preFilter search.Response, enabled bool) m
 	for _, result := range response.Results {
 		description := boundSearchDescription(normalizeSearchDescription(result.Description))
 		if result.Kind == search.KindPrompt {
-			// Prompt entries carry exactly six fields: the prompt public
+			// Prompt entries carry exactly seven fields: the prompt public
 			// name (the raw upstream name is never exposed), the owning
 			// server, the normalized/bounded upstream description, the
-			// score, read_only null, and kind prompt.
+			// score, read_only null, kind prompt, and already_exposed
+			// (always false: exposure is kind-gated to tools, DC-18).
 			results = append(results, map[string]any{
-				"tool_name":   result.ToolName,
-				"server":      result.Server,
-				"description": description,
-				"score":       result.Score,
-				"read_only":   nil,
-				"kind":        search.KindPrompt,
+				"tool_name":       result.ToolName,
+				"server":          result.Server,
+				"description":     description,
+				"score":           result.Score,
+				"read_only":       nil,
+				"kind":            search.KindPrompt,
+				"already_exposed": result.AlreadyExposed,
 			})
 			continue
 		}
 		toolName := effectiveWireName(result.Server, result.UpstreamName)
 		results = append(results, map[string]any{
-			"tool_name":   toolName,
-			"description": description,
-			"score":       result.Score,
-			"read_only":   result.ReadOnly,
-			"kind":        result.Kind,
+			"tool_name":       toolName,
+			"description":     description,
+			"score":           result.Score,
+			"read_only":       result.ReadOnly,
+			"kind":            result.Kind,
+			"already_exposed": result.AlreadyExposed,
 		})
 	}
 	reasons := make([]string, 0, len(response.DegradedReasons))

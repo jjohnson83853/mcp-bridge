@@ -1,49 +1,45 @@
 {
- "task_id": "T1",
- "status": "COMPLETED",
- "artifact_receipt": ".omp/artifacts/receipt_T1.json",
- "telemetry_ref": null,
- "summary": "Docs reconciliation per spec r4 design fixes 1-6: README/CHANGELOG contradiction sites fixed; per-site F1-F11/P1-P8 RED->GREEN oracle all PASS; git diff --check exit 0; baseline captured pre-edit (both files clean); no code edits.",
- "error_code": null,
- "mode": "IMPLEMENTATION",
- "edits": [
-  "README.md:523-527 defaults opening",
-  "README.md:571-584 later defaults paragraph+risk sentence",
-  "README.md:588-592 exceptions intro (P5a)",
-  "README.md:607-613 exceptions later paragraph (P5b)",
-  "CHANGELOG.md:74-81 exceptions entry target rule",
-  "CHANGELOG.md:89-95 defaults entry",
-  "CHANGELOG.md:130-140 built-in entry six-tool scope"
- ],
- "commands": [
-  {
-   "command": "sha256sum README.md CHANGELOG.md (baseline)",
-   "exit_code": 0,
-   "result": "README b520af75..., CHANGELOG 2742f71b...; both clean vs HEAD"
-  },
-  {
-   "command": "per-site F1-F11 absence wrappers + P1-P8 presence checks pre-edit (RED)",
-   "exit_code": 0,
-   "result": "all F present, all P absent as expected (EV-T1-red-grep)"
-  },
-  {
-   "command": "per-site oracle re-run post-edit (GREEN)",
-   "exit_code": 0,
-   "result": "F1-F11 absent, P1-P8 present incl P5a/P5b/P7/P8 slices"
-  },
-  {
-   "command": "git diff --check",
-   "exit_code": 0,
-   "result": "clean; diff stat CHANGELOG 34, README 38 lines"
-  },
-  {
-   "command": "git diff --stat (EV-T1-docs-diff)",
-   "exit_code": 0,
-   "result": "2 files, 47 insertions, 25 deletions"
-  }
- ],
- "witnesses": [
-  ".omp/artifacts/toolmeta2/engineer-receipt-T1.json",
-  "EV-T1-baseline in receipt commands"
- ]
+  "task_id": "T1",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T1.json",
+  "telemetry_ref": null,
+  "summary": "T1/R1-R5 GREEN (spec r24 AC1-AC6). Server.Tags/Aliases + tags/aliases patch members (defaults then exact, per-list wholesale, present-empty clears) validated at config/patch-defaults/patch-exact layers with single server_vocabulary_value code (shapes count_exceeded/length_exceeded/charset_invalid/duplicate/not_a_string/not_a_sequence; list-path Key, 1-based entry index in Key, RelatedKey on duplicate; constant reasons, no value echo; bounds 32/list, 64B/entry, ASCII [A-Za-z0-9_-], lowercase-unique; [AUTO-DECISION] charset set unspecified by spec, chose documented ASCII subset). Effective vocabulary rides search.Document.Vocabulary: BM25 FormatIndexedTextWithVocabulary inserts it after raw name exempt from rune budget (100k-rune description cannot crowd it out); ContentHashWithVocabulary folds it into indexedToolRowsWithVocabulary (reload seam), tools.go snapshot documents, production fillVectors/missingVectors via vocabularyFor resolver (candidate config else previous Assembly; Assembly.vocabulary recorded at build), and wiring embedder input+hash, all hash-consistent; empty-vocabulary text/hash byte-identical to legacy v2. applyMetadataPatch explicitly skips tags/aliases so vocabulary never reaches descriptors/payloads. Tags/aliases join config fingerprint so SIGHUP reload re-indexes; scoped invalidation via content-hash reuse (sibling vector unchanged, proven by TestReloadVocabularyScopedInvalidation). Scope amendment: Main approved one-line docs/logging-contract.md diagnostic-code registry join required by TestLoggingContractDocumentsExactEnvelopeFieldUnion. internal/search/search_test.go needed no edit.",
+  "error_code": null,
+  "mode": "IMPLEMENT",
+  "edits": [
+    "internal/config/config.go",
+    "internal/config/tool_metadata.go",
+    "internal/config/diagnostics.go",
+    "internal/config/fingerprint.go",
+    "internal/config/tool_metadata_test.go",
+    "internal/config/config_test.go",
+    "internal/search/search.go",
+    "internal/search/bm25.go",
+    "internal/search/bm25_test.go",
+    "internal/service/index.go",
+    "internal/service/tool_metadata.go",
+    "internal/service/tool_metadata_test.go",
+    "internal/service/embedding.go",
+    "internal/service/embedding_test.go",
+    "internal/service/reload.go",
+    "internal/service/tools.go",
+    "cmd/mcp-bridge/wiring.go",
+    "cmd/mcp-bridge/wiring_test.go",
+    "docs/logging-contract.md",
+    ".omp/artifacts/receipt_T1.json"
+  ],
+  "commands": [
+    {"command": "go test ./internal/config/ -run 'TestServerVocabularyValidation|TestVocabularyPatchValidation' -count=1 (RED, pre-implementation)", "exit_code": 1, "result": "FAIL build: config.Server has no Tags/Aliases fields"},
+    {"command": "go test ./internal/search/ -run 'TestBM25Vocabulary|TestVocabulary' -count=1 (RED, pre-implementation)", "exit_code": 1, "result": "FAIL build: unknown field Vocabulary, undefined FormatIndexedTextWithVocabulary/ContentHashWithVocabulary"},
+    {"command": "go test ./internal/config/ -run 'TestServerVocabularyValidation|TestVocabularyPatchValidation' -count=1 -v", "exit_code": 0, "result": "PASS (AC1 config matrix + AC2 patch-defaults/exact matrix, no-echo asserted)"},
+    {"command": "go test ./internal/search/ -run 'TestBM25VocabularyTagOnlyQuery|TestVocabularySurvivesLongDescription|TestVocabularyEmptyKeepsLegacyTextAndHash' -count=1 -v", "exit_code": 0, "result": "PASS (AC3 BM25 tag-only + 100k-rune description survival + empty-vocab legacy compatibility)"},
+    {"command": "go test ./internal/service/ -run 'TestEffectiveVocabularyResolution|TestVocabularyPatchNeverLeaksIntoDescriptor|TestReloadVocabularyScopedInvalidation' -count=1 -v", "exit_code": 0, "result": "PASS (AC2 patch-wins/empty-clears resolution, AC4 derivation no-leak, AC3 fillVectors + AC5 scoped invalidation via Reload)"},
+    {"command": "go test ./cmd/mcp-bridge/ -run 'TestProductionEmbedderCarriesVocabulary' -count=1 -v", "exit_code": 0, "result": "PASS (AC3 wiring embedder input + hash carry vocabulary)"},
+    {"command": "go test ./internal/config/ ./internal/search/ -count=1", "exit_code": 0, "result": "PASS both packages"},
+    {"command": "go test ./internal/service/ -count=1", "exit_code": 0, "result": "PASS"},
+    {"command": "go test ./cmd/mcp-bridge/ -count=1", "exit_code": 0, "result": "PASS (after approved one-line docs/logging-contract.md code-registry join)"},
+    {"command": "go vet ./internal/config/ ./internal/search/ ./internal/service/ ./cmd/mcp-bridge/", "exit_code": 0, "result": "PASS"},
+    {"command": "go build ./...", "exit_code": 0, "result": "PASS"},
+    {"command": "go test ./... -count=1", "exit_code": 0, "result": "PASS (12 packages ok, no FAIL)"}
+  ]
 }

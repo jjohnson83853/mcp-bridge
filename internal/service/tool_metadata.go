@@ -25,11 +25,11 @@ func sdkToolDescriptor(name string, def core.ToolDefinition) (*mcp.Tool, error) 
 	descriptor := &mcp.Tool{
 		Name:        name,
 		Description: def.Description,
-		InputSchema: json.RawMessage(def.InputSchema),
+		InputSchema: json.RawMessage(presentedSchema("tools_list", def.InputSchema)),
 		Title:       def.Metadata.Title,
 	}
 	if len(def.OutputSchema) > 0 {
-		descriptor.OutputSchema = json.RawMessage(def.OutputSchema)
+		descriptor.OutputSchema = json.RawMessage(presentedSchema("tools_list", def.OutputSchema))
 	}
 	if len(def.Metadata.Icons) > 0 {
 		var icons []mcp.Icon
@@ -236,6 +236,12 @@ func applyMetadataPatch(metadata *core.ToolMetadata, description *string, patch 
 	for _, key := range sortedPatchKeys(patch) {
 		raw := patch[key]
 		switch key {
+		case "tags", "aliases":
+			// Vocabulary members are skipped here, never applied: they
+			// feed indexed text only (see effectiveVocabulary) and must
+			// never reach core.ToolMetadata, descriptions, or any
+			// client-facing descriptor.
+			continue
 		case "title":
 			var title string
 			if err := json.Unmarshal(raw, &title); err != nil {
@@ -416,6 +422,65 @@ func applyServerMetadataDefaults(
 		}
 	}
 	return updated, views, nil
+}
+
+// effectiveVocabulary resolves one tool's effective search vocabulary
+// (tags then aliases, lowercase-normalized). Per list, an exact-tool patch
+// member wins over the defaults patch member, which wins over the server
+// configuration list; a present-but-empty member clears the list and an
+// absent member leaves the lower layer in effect.
+func effectiveVocabulary(server config.Server, rawName string) []string {
+	vocabulary := vocabularyList(server, rawName, "tags")
+	vocabulary = append(vocabulary, vocabularyList(server, rawName, "aliases")...)
+	if len(vocabulary) == 0 {
+		return nil
+	}
+	return vocabulary
+}
+
+func vocabularyList(server config.Server, rawName, key string) []string {
+	if server.ToolMetadata != nil {
+		if patch, ok := server.ToolMetadata.Tools[rawName]; ok {
+			if list, present := patchVocabulary(patch, key); present {
+				return list
+			}
+		}
+		if list, present := patchVocabulary(server.ToolMetadata.Defaults, key); present {
+			return list
+		}
+	}
+	if key == "tags" {
+		return config.NormalizeVocabulary(server.Tags)
+	}
+	return config.NormalizeVocabulary(server.Aliases)
+}
+
+// patchVocabulary decodes one vocabulary patch member. An undecodable
+// member (only reachable from a programmatically built patch, since config
+// Parse rejects invalid members) is treated as absent.
+func patchVocabulary(patch config.MetadataPatch, key string) ([]string, bool) {
+	raw, present := patch[key]
+	if !present {
+		return nil, false
+	}
+	var entries []string
+	if err := json.Unmarshal(raw, &entries); err != nil {
+		return nil, false
+	}
+	return config.NormalizeVocabulary(entries), true
+}
+
+// vocabularyFor returns the effective vocabulary recorded for one tool of
+// this generation, or nil. The returned slice is a copy.
+func (a *Assembly) vocabularyFor(serverID, rawName string) []string {
+	if a == nil || a.vocabulary == nil {
+		return nil
+	}
+	recorded := a.vocabulary[serverID+"\x00"+rawName]
+	if len(recorded) == 0 {
+		return nil
+	}
+	return append([]string(nil), recorded...)
 }
 
 type serverToolMetadata struct {

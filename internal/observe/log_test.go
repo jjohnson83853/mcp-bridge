@@ -82,7 +82,7 @@ func TestEnvelopeFieldNamesMatchesIndependentR8Union(t *testing.T) {
 		"diag_schema", "diagnostic_policy_revision", "discovered_tools", "duration_capped", "duration_ms",
 		"effective_policy_revision", "effective_policy_revision_state", "endpoint", "epoch_count", "error", "error.code",
 		"error.kind", "error.remediation", "error.retryable", "error_detail",
-		"error_detail_state", "event", "exposed_tools", "failure_reason", "failure_stage",
+		"error_detail_state", "event", "exposed_tools", "failure", "failure_reason", "failure_stage",
 		"final_content_count", "final_shape", "final_structured_presence", "final_text_presence",
 		"frame_kind", "generation", "http_bytes", "http_bytes_bucket", "http_method", "http_outcome",
 		"http_status", "level", "mcp_message_kind", "mcp_method", "message",
@@ -579,6 +579,7 @@ func TestLogLabelEnumeration(t *testing.T) {
 		"result_aggregate_capacity_exceeded", "result_namespace_retired",
 		"result_entropy_unavailable", "result_epoch_unresolved", "log_vocabulary_violation",
 		"projection_skipped", "projection_rejected", "exposure_admission_rejected",
+		"transition_store_degraded", "schema_normalization_fallback",
 	}
 	for _, event := range newEvents {
 		if eventMessage(event) == "" {
@@ -788,5 +789,90 @@ func TestAuthorizationReloadAndDormantEventsRegistered(t *testing.T) {
 	}
 	if finiteReason("insufficient_scope") != "insufficient_scope" {
 		t.Fatal("insufficient_scope dropped from reason vocabulary")
+	}
+}
+
+func TestTransitionStoreDegradedEmission(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	logger := NewLogger(&stdout, &stderr)
+	for _, tc := range []struct {
+		operation string
+		failure   string
+	}{
+		{"startup", "unusable_file"},
+		{"startup", "read"},
+		{"call_tool", "write"},
+		{"search_tools", "write"},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		logger.Log(Entry{
+			Level: "warn", Event: "transition_store_degraded",
+			Operation: tc.operation, Outcome: "degraded",
+			Fields: map[string]any{"failure": tc.failure},
+		})
+		if stdout.Len() != 0 {
+			t.Fatalf("%s/%s: warn record went to stdout: %s", tc.operation, tc.failure, stdout.String())
+		}
+		var record map[string]any
+		if err := json.Unmarshal(bytes.TrimSpace(stderr.Bytes()), &record); err != nil {
+			t.Fatalf("%s/%s: invalid JSON %q: %v", tc.operation, tc.failure, stderr.String(), err)
+		}
+		want := map[string]any{
+			"schema_version": float64(1), "level": "warn", "service": "mcp-bridge",
+			"event": "transition_store_degraded", "operation": tc.operation,
+			"outcome": "degraded", "failure": tc.failure,
+		}
+		for key, value := range want {
+			if record[key] != value {
+				t.Errorf("%s/%s: record[%q] = %v; want %v (record %v)", tc.operation, tc.failure, key, record[key], value, record)
+			}
+		}
+		if record["event"] == "log_vocabulary_violation" {
+			t.Fatalf("%s/%s: event vocabulary not admitted: %v", tc.operation, tc.failure, record)
+		}
+	}
+}
+
+func TestSchemaNormalizationFallbackEmission(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	logger := NewLogger(&stdout, &stderr)
+	for _, tc := range []struct {
+		operation string
+		reason    string
+	}{
+		{"describe_tool", "cycle"},
+		{"describe_tool", "oversize"},
+		{"describe_tool", "error"},
+		{"describe_tool", "budget"},
+		{"tools_list", "cycle"},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		logger.Log(Entry{
+			Level: "debug", Event: "schema_normalization_fallback",
+			Operation: tc.operation, Outcome: "degraded",
+			Fields: map[string]any{"failure": tc.reason},
+		})
+		if stderr.Len() != 0 {
+			t.Fatalf("%s/%s: debug record went to stderr: %s", tc.operation, tc.reason, stderr.String())
+		}
+		var record map[string]any
+		if err := json.Unmarshal(bytes.TrimSpace(stdout.Bytes()), &record); err != nil {
+			t.Fatalf("%s/%s: invalid JSON %q: %v", tc.operation, tc.reason, stdout.String(), err)
+		}
+		want := map[string]any{
+			"schema_version": float64(1), "level": "debug", "service": "mcp-bridge",
+			"event": "schema_normalization_fallback", "operation": tc.operation,
+			"outcome": "degraded", "failure": tc.reason,
+		}
+		for key, value := range want {
+			if record[key] != value {
+				t.Errorf("%s/%s: record[%q] = %v; want %v (record %v)", tc.operation, tc.reason, key, record[key], value, record)
+			}
+		}
+		if record["event"] == "log_vocabulary_violation" {
+			t.Fatalf("%s/%s: event vocabulary not admitted: %v", tc.operation, tc.reason, record)
+		}
 	}
 }

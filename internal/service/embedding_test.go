@@ -57,7 +57,7 @@ func (e *indexingEmbedder) embed(documents []search.Document) ([]storage.Embeddi
 		}
 		rows = append(rows, storage.Embedding{
 			ToolIdentity:        identity,
-			ContentHash:         search.ContentHash(document.RawName, document.Description, document.InputSchema, e.budget),
+			ContentHash:         search.ContentHashWithVocabulary(document.RawName, document.Description, document.InputSchema, document.Vocabulary, e.budget),
 			ModelIdentityDigest: e.digest,
 			Dimensions:          dimensions,
 			FormatVersion:       search.FormatVersion,
@@ -654,4 +654,89 @@ func TestIndexingEmbedderStampsKindAwareIdentities(t *testing.T) {
 	if rows[0].ToolIdentity == rows[1].ToolIdentity {
 		t.Error("prompt and tool identities collide for the same server and raw name")
 	}
+}
+
+// TestReloadVocabularyScopedInvalidation pins R3/R5/AC3+AC5 through the
+// production reload path: the embedder documents built by fillVectors carry
+// the effective vocabulary, its hash matches the indexed row hash, and
+// changing one server's tags re-embeds only that server's tools while the
+// sibling server's stored vector bytes and content hash stay unchanged.
+func TestReloadVocabularyScopedInvalidation(t *testing.T) {
+	reloadEnv(t)
+	harness := newReloadHarness(t)
+	digest := strings.Repeat("a", 64)
+	withTags := func(tags string) string {
+		return strings.Replace(reloadTwoServers, "    endpoint: https://alpha.invalid/mcp\n",
+			"    endpoint: https://alpha.invalid/mcp\n    tags: ["+tags+"]\n", 1)
+	}
+	reloadWith := func(embed *indexingEmbedder, document string) *storage.Snapshot {
+		t.Helper()
+		deps := harness.deps()
+		deps.Embed = embed.embedder()
+		if _, err := harness.runtime.Reload(parseReloadConfig(t, document), deps); err != nil {
+			t.Fatalf("Reload: %v", err)
+		}
+		persisted := harness.persisted()
+		if len(persisted) == 0 {
+			t.Fatal("Reload persisted no snapshot")
+		}
+		return persisted[len(persisted)-1]
+	}
+
+	first := newIndexingEmbedder(digest)
+	before := reloadWith(first, withTags("gpucluster"))
+	assertVectorsMatchRows(t, before)
+	found := false
+	for _, document := range first.documents() {
+		if document.ServerID == "alpha" && document.RawName == "read" {
+			found = true
+			if len(document.Vocabulary) != 1 || document.Vocabulary[0] != "gpucluster" {
+				t.Fatalf("fillVectors document vocabulary = %v; want [gpucluster]", document.Vocabulary)
+			}
+		}
+		if document.ServerID == "beta" && len(document.Vocabulary) != 0 {
+			t.Fatalf("beta document carries vocabulary %v; want none", document.Vocabulary)
+		}
+	}
+	if !found {
+		t.Fatal("embedder was never asked for alpha/read")
+	}
+	alphaBefore := toolRow(t, before, "alpha", "read")
+	wantBefore := search.ContentHashWithVocabulary("read", "alpha read", json.RawMessage(`{"type":"object"}`), []string{"gpucluster"}, 0)
+	if alphaBefore.EmbeddingContentHash != wantBefore {
+		t.Fatalf("alpha row hash = %q; want vocabulary hash %q", alphaBefore.EmbeddingContentHash, wantBefore)
+	}
+	betaBefore, ok := embeddingRow(before, "beta", "write")
+	if !ok {
+		t.Fatal("no beta vector after first pass")
+	}
+
+	second := newIndexingEmbedder(digest)
+	after := reloadWith(second, withTags("othercluster"))
+	documents := second.documents()
+	if len(documents) != 1 || documents[0].ServerID != "alpha" || documents[0].RawName != "read" {
+		t.Fatalf("re-embedded %v; want only alpha/read", documents)
+	}
+	if len(documents[0].Vocabulary) != 1 || documents[0].Vocabulary[0] != "othercluster" {
+		t.Fatalf("re-embedded vocabulary = %v; want [othercluster]", documents[0].Vocabulary)
+	}
+	alphaAfter := toolRow(t, after, "alpha", "read")
+	wantAfter := search.ContentHashWithVocabulary("read", "alpha read", json.RawMessage(`{"type":"object"}`), []string{"othercluster"}, 0)
+	if alphaAfter.EmbeddingContentHash != wantAfter || alphaAfter.EmbeddingContentHash == alphaBefore.EmbeddingContentHash {
+		t.Fatalf("alpha row hash after tag change = %q; want new vocabulary hash %q", alphaAfter.EmbeddingContentHash, wantAfter)
+	}
+	betaAfter, ok := embeddingRow(after, "beta", "write")
+	if !ok {
+		t.Fatal("beta vector lost after alpha tag change")
+	}
+	sameVector := len(betaAfter.Vector) == len(betaBefore.Vector)
+	for i := range betaBefore.Vector {
+		if i >= len(betaAfter.Vector) || betaAfter.Vector[i] != betaBefore.Vector[i] {
+			sameVector = false
+		}
+	}
+	if betaAfter.ContentHash != betaBefore.ContentHash || !sameVector {
+		t.Fatal("sibling beta vector changed when only alpha tags changed")
+	}
+	assertVectorsMatchRows(t, after)
 }

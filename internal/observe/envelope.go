@@ -427,6 +427,13 @@ func addEnvelopeFields(record map[string]any, fields map[string]any) bool {
 				return false
 			}
 			record[key] = sanitized
+		case "failure":
+			failure, ok := value.(string)
+			if !ok || (failure != "write" && failure != "read" && failure != "unusable_file" &&
+				failure != "cycle" && failure != "oversize" && failure != "error" && failure != "budget") {
+				return false
+			}
+			record[key] = failure
 		case "failure_stage":
 			stage, ok := value.(string)
 			if !ok || (stage != "dns" && stage != "connect" && stage != "tls" &&
@@ -807,6 +814,7 @@ var envelopeFieldNames = [...]string{
 	"error_detail_state",
 	"event",
 	"exposed_tools",
+	"failure",
 	"failure_reason",
 	"failure_stage",
 	"final_content_count",

@@ -1,55 +1,63 @@
- "summary": "AD1 search-side: Document/Result/Request.ReadOnly *bool, DecodeRequest read_only (null/absent=nil unfiltered, string=invalid_arguments), eligible pre-ranking tri-state filter so match_count post-filter and filter precedes top_k, SearchToolsInputSchema read_only boolean. Compile RED pre-fix; search+catalog suites pass (coordinator re-ran exit 0).",
- "spec": "search-readonly-hint",
- "revision": "r1",
- "spec_sha256": "7f9f01056d29766317fe1647bf4901e5369b09438d9e2f6f18a7aea8b28d35ba",
-  {
-   "command": "go test ./internal/search/ ./internal/catalog/ -count=1",
-   "exit_code": 1,
-   "step": "RED: compile RED: unknown field ReadOnly in search.Document/search.Request, undefined search.Result.ReadOnly; catalog FAIL: TestSearchToolsSchemaMatchesContract read_only missing"
-  {
-   "command": "go test ./internal/search/ ./internal/catalog/ -count=1",
-   "exit_code": 0,
-   "step": "GREEN: ok internal/search; ok internal/catalog"
- "red_evidence": "compile RED: unknown field ReadOnly in search.Document/search.Request, undefined search.Result.ReadOnly; catalog FAIL: TestSearchToolsSchemaMatchesContract read_only missing",
- "green_evidence": "ok internal/search; ok internal/catalog",
-  "internal/search/search_test.go",
-  "internal/catalog/schema.go",
-  "internal/catalog/catalog_test.go",
- "unchanged_effect_path": "internal/search/edge_test.go",
- "notes": "AD1 search-side only: Document/Result/Request.ReadOnly *bool, DecodeRequest read_only (null/absent=nil, string=invalid_arguments), eligible(servers,readOnly) pre-ranking tri-state filter so match_count is post-filter and filter precedes top_k limit, result() copies ReadOnly, SearchToolsInputSchema read_only boolean property. edge_test.go unchanged (no edit needed)."
 {
  "task_id": "T2",
  "status": "COMPLETED",
  "artifact_receipt": ".omp/artifacts/receipt_T2.json",
  "telemetry_ref": null,
- "summary": "T2 RECERTIFICATION #2 post-T3 COMPLETED (spec r5): T3 tests re-ran PASS (TestServeHybridMetadataRestartFullFieldPreservation 0.06s; TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned 0.03s), full battery all exit 0 incl go test -race ./..., covcheck SOURCE-LINE 90.4% (11222/12410) gate true. Inventory INV-AC2-RESTART-FULLFIELD and INV-AC4-HTTPWIRE-SEARCH-READONLY-NEVEREXPOSED-UNPINNED RESOLVED by named T3 tests; AC2/AC4 remainders now PASS. Prior artifacts preserved unchanged. Gemini NOT RUN.",
+ "summary": "T2 complete: transitions store (caps/prune/checksum, DC-54 acked-vs-uncertain), canonical hooks at two boundaries, pre-truncation boost/demote ranking, already_exposed everywhere, transition metrics/log. Full packages green incl. approved golden/count pins.",
  "error_code": null,
- "mode": "VERIFY-ONLY",
- "edits": [],
- "commands": [
-  {"command": "go test ./cmd/mcp-bridge -run '^TestServeHybridMetadataRestartFullFieldPreservation$' -count=1 -v", "exit_code": 0, "result": "--- PASS: TestServeHybridMetadataRestartFullFieldPreservation (0.06s)"},
-  {"command": "go test ./cmd/mcp-bridge -run '^TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned$' -count=1 -v", "exit_code": 0, "result": "--- PASS: TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned (0.03s)"},
-  {"command": "go test ./cmd/mcp-bridge -run '^TestServeHybridProgressiveReveal' -count=1", "exit_code": 0, "result": "ok github.com/jjohnson83853/mcp-bridge/cmd/mcp-bridge 0.375s (touched-file supplemental)"},
-  {"command": "go test ./cmd/mcp-bridge -run '^TestServeHybridMetadata' -count=1", "exit_code": 0, "result": "ok github.com/jjohnson83853/mcp-bridge/cmd/mcp-bridge 0.388s"},
-  {"command": "go test ./cmd/mcp-bridge -run '^TestServeHybridProgressiveRevealDiscovery' -count=1", "exit_code": 0, "result": "ok github.com/jjohnson83853/mcp-bridge/cmd/mcp-bridge 0.057s"},
-  {"command": "go test ./internal/config ./internal/service -run '^TestProgressiveMetadata' -count=1", "exit_code": 0, "result": "ok internal/config 0.006s; ok internal/service 0.617s"},
-  {"command": "go test ./internal/service -run '^(TestMetadataPinViewDescription|TestMetadataPinViewAbsentForOtherServer|TestReadOnlyHintCrossSurfaceEquality)' -count=1", "exit_code": 0, "result": "ok internal/service 0.071s"},
-  {"command": "go test ./internal/config -run '^TestProgressiveMetadataEligibility' -count=1", "exit_code": 0, "result": "ok internal/config 0.005s"},
-  {"command": "go test ./internal/storage -run '^(TestSnapshotV1|TestSnapshotV2MetadataIntegrity)' -count=1", "exit_code": 0, "result": "ok internal/storage 0.009s"},
-  {"command": "go test ./...", "exit_code": 0, "result": "all packages ok; cmd/mcp-bridge 9.567s"},
-  {"command": "go test -race ./...", "exit_code": 0, "result": "all packages ok; cmd/mcp-bridge 18.061s"},
-  {"command": "go vet ./...", "exit_code": 0, "result": ""},
-  {"command": "go test -coverpkg=./... -covermode=atomic -coverprofile=coverage.out ./...", "exit_code": 0, "result": "fresh profile; coverage.out sha256 b729f6d4b0922941b0874d00a89a4821dff42b626b360f67c7a7583f9c88c90b, 110243 lines, mode atomic, retained"},
-  {"command": "go run ./cmd/covcheck", "exit_code": 0, "result": "source-line coverage 90.4% (11222/12410), gate 90%: true"},
-  {"command": "git diff --stat -- README.md CHANGELOG.md + disposable-copy patch -R rehearsal vs EV-T1-baseline", "exit_code": 0, "result": "2 files, 47 insertions, 25 deletions; rehearsal in /tmp/t2r2-rollback hashes README b520af75898b25bd340e3db9954e40a414f82bc0bbcb2a1e630dbd585cf41cee / CHANGELOG 2742f71b2629d639e8052a734ec1c6cedb03c6abbb3a7bb5b88671885bdc121a match EV-T1-baseline (b520af75.../2742f71b...) and HEAD blobs"}
+ "mode": "IMPLEMENT",
+ "edits": [
+  "internal/storage/transitions.go",
+  "internal/storage/transitions_test.go",
+  "internal/storage/store.go",
+  "internal/search/search.go",
+  "internal/search/search_test.go",
+  "internal/service/tools.go",
+  "internal/service/tools_test.go",
+  "internal/service/projection.go",
+  "internal/service/discovery_ranking_test.go",
+  "internal/observe/metrics.go",
+  "internal/observe/metrics_test.go",
+  "internal/observe/envelope.go",
+  "internal/observe/log.go",
+  "internal/observe/log_test.go",
+  "internal/observe/log_manifest_test.go",
+  "cmd/mcp-bridge/serve.go",
+  "docs/logging-contract.md",
+  ".omp/artifacts/receipt_T2.json",
+  "internal/service/discovery_paging_test.go",
+  "cmd/mcp-bridge/config_envelope_test.go"
  ],
- "witnesses": [
-  ".omp/artifacts/tool-metadata-closure-ac1-13-evidence-e56ffb9372a1-20261215T015328Z.md",
-  "artifact sha256 e56ffb9372a1c3b87d82477b224c3ab2fe96441edb69ac7aa99049e5de8792fc (14741 bytes)",
-  "coverage.out",
-  ".omp/artifacts/tool-metadata-closure-ac1-13-evidence-344e6f51fa16-20261215T012137Z.md preserved unchanged (sha256 344e6f51fa16a2dab1681f8f804a8391ee0c39aa6b447205cc513094090e6a90)",
-  ".omp/artifacts/tool-metadata-closure-ac1-13-evidence-31da040186a9-20261215T012804Z.md preserved unchanged (sha256 31da040186a98094ff84a0511a08d0b10bf37302abe39a32d059f8294aa2e73e)",
-  ".omp/artifacts/tool-metadata-closure-ac1-13-evidence.md preserved unchanged (sha256 015291fa8b81fa4fae05400716de89d505b1bb3f1ba44e9af5ef5bdc6a14128e)",
-  "spec .omp/artifacts/toolmeta2/spec-r5.md sha256 2ecd9299f448f6dbaf536245e11b3fbe8e845beebb3b26b91b4d5ae75dbbafa4; HEAD 5c685b23c5d8d01c66b7458876b6f282e4750422"
+ "commands": [
+  {
+   "command": "go test ./internal/storage/ ./internal/search/ ./internal/service/ ./internal/observe/ -run 'Transition|SessionAdjustment|TestLogLabelEnumeration|TestSearchToolsPromptResultShape' -count=1",
+   "exit_code": 1,
+   "result": "RED: build failures on new APIs as expected"
+  },
+  {
+   "command": "go test ./internal/storage/ ./internal/search/ ./internal/observe/ -count=1",
+   "exit_code": 0,
+   "result": "ok storage, search, observe (full)"
+  },
+  {
+   "command": "go test -race ./internal/storage/ -run TestTransitions -count=1 && go test -race ./internal/service/ -run 'TestRecordTransition|TestToolSurfaceTransitionStartup' -count=1",
+   "exit_code": 0,
+   "result": "ok race T2 tests"
+  },
+  {
+   "command": "go vet ./...",
+   "exit_code": 0,
+   "result": "clean"
+  },
+  {
+   "command": "go test ./internal/service/ -count=1",
+   "exit_code": 0,
+   "result": "ok internal/service full package (incl. approved paging golden already_exposed pin)"
+  },
+  {
+   "command": "go test ./cmd/mcp-bridge/ -count=1",
+   "exit_code": 0,
+   "result": "ok cmd/mcp-bridge full package (incl. approved field count 146 pin)"
+  }
  ]
 }

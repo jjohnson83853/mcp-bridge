@@ -24,7 +24,7 @@ func newBM25Index(documents []Document, maxChars int) *bm25Index {
 	total := 0
 	for i, document := range documents {
 		index.names[i] = document.PublicName
-		tokens := tokenize(FormatIndexedText(document.RawName, document.Description, document.InputSchema, maxChars))
+		tokens := tokenize(FormatIndexedTextWithVocabulary(document.RawName, document.Description, document.InputSchema, document.Vocabulary, maxChars))
 		index.texts[i] = tokens
 		index.lengths[i] = float64(len(tokens))
 		total += len(tokens)

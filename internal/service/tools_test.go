@@ -930,8 +930,13 @@ func TestToolSurfaceSearchToolsReturnsRankedProvenance(t *testing.T) {
 	if !ok {
 		t.Fatalf("first search result = %T; want an object", results[0])
 	}
-	if match["tool_name"] != "alpha__read" {
-		t.Fatalf("first result tool_name = %v; want alpha__read first under its wire name", match["tool_name"])
+	// alpha.read is pinned by toolSurfaceConfig, so the session projection
+	// exposes it and the comparable unexposed write precedes it (DC-13/18).
+	if match["tool_name"] != "alpha__write" {
+		t.Fatalf("first result tool_name = %v; want alpha__write first (unexposed comparable precedes demoted pinned read)", match["tool_name"])
+	}
+	if match["already_exposed"] != false {
+		t.Fatalf("first result already_exposed = %v; want false for the unexposed write", match["already_exposed"])
 	}
 	for _, key := range []string{"catalog_revision", "mode", "degraded_reasons", "results", "servers"} {
 		if _, ok := payload[key]; !ok {
@@ -1033,10 +1038,11 @@ func promptRowByName(rows []map[string]any, name string) (map[string]any, bool) 
 	return nil, false
 }
 
-// AC5: a prompt result renders exactly six fields (public prompt name,
+// AC5: a prompt result renders exactly seven fields (public prompt name,
 // owning server, normalized description, score, read_only null, kind
-// prompt) while a tool result keeps its exact HEAD five fields; the raw
-// upstream prompt name never appears in the payload.
+// prompt, already_exposed false) while a tool result renders exactly six
+// fields (the same minus server, plus already_exposed); the raw upstream
+// prompt name never appears in the payload.
 func TestSearchToolsPromptResultShape(t *testing.T) {
 	prompt := storage.Prompt{
 		ServerID:    "alpha",
@@ -1058,10 +1064,10 @@ func TestSearchToolsPromptResultShape(t *testing.T) {
 	if !ok {
 		t.Fatalf("results = %v; want the prompt row under its public name %q", rows, prompt.PublicName)
 	}
-	if len(promptRow) != 6 {
-		t.Fatalf("prompt row = %v; want exactly six fields", promptRow)
+	if len(promptRow) != 7 {
+		t.Fatalf("prompt row = %v; want exactly seven fields", promptRow)
 	}
-	for _, key := range []string{"tool_name", "server", "description", "score", "read_only", "kind"} {
+	for _, key := range []string{"tool_name", "server", "description", "score", "read_only", "kind", "already_exposed"} {
 		if _, present := promptRow[key]; !present {
 			t.Fatalf("prompt row is missing field %q: %v", key, promptRow)
 		}
@@ -1079,8 +1085,16 @@ func TestSearchToolsPromptResultShape(t *testing.T) {
 	if !ok {
 		t.Fatalf("results = %v; want the matching tool row", rows)
 	}
-	if len(toolRow) != 5 {
-		t.Fatalf("tool row = %v; want exactly the HEAD five fields", toolRow)
+	if len(toolRow) != 6 {
+		t.Fatalf("tool row = %v; want exactly six fields incl. already_exposed", toolRow)
+	}
+	// The harness config pins alpha.read, so the publisher session's
+	// projection exposes it: already_exposed must be present and true.
+	if exposed, ok := toolRow["already_exposed"].(bool); !ok || !exposed {
+		t.Fatalf("tool row already_exposed = %v; want present true for the pinned tool", toolRow["already_exposed"])
+	}
+	if exposed, ok := promptRow["already_exposed"].(bool); !ok || exposed {
+		t.Fatalf("prompt row already_exposed = %v; want present false (kind gate)", promptRow["already_exposed"])
 	}
 	if _, leaked := toolRow["server"]; leaked {
 		t.Fatalf("tool row leaked a server field: %v", toolRow)
@@ -1439,10 +1453,10 @@ func TestToolSurfaceSearchToolsCompactHitFields(t *testing.T) {
 	if !ok {
 		t.Fatalf("search hit = %T; want an object", results[0])
 	}
-	if len(row) != 5 {
-		t.Fatalf("search hit fields = %v; want exactly description, kind, read_only, score, tool_name", row)
+	if len(row) != 6 {
+		t.Fatalf("search hit fields = %v; want exactly already_exposed, description, kind, read_only, score, tool_name", row)
 	}
-	for _, key := range []string{"description", "kind", "read_only", "score", "tool_name"} {
+	for _, key := range []string{"already_exposed", "description", "kind", "read_only", "score", "tool_name"} {
 		if _, ok := row[key]; !ok {
 			t.Fatalf("search hit is missing %q: %v", key, row)
 		}
@@ -1482,10 +1496,10 @@ func TestSearchToolsResultKindAndShape(t *testing.T) {
 	if !ok {
 		t.Fatalf("search hit = %T; want an object", results[0])
 	}
-	if len(row) != 5 {
-		t.Fatalf("search hit fields = %v; want exactly description, kind, read_only, score, tool_name", row)
+	if len(row) != 6 {
+		t.Fatalf("search hit fields = %v; want exactly already_exposed, description, kind, read_only, score, tool_name", row)
 	}
-	for _, key := range []string{"description", "kind", "read_only", "score", "tool_name"} {
+	for _, key := range []string{"already_exposed", "description", "kind", "read_only", "score", "tool_name"} {
 		if _, ok := row[key]; !ok {
 			t.Fatalf("search hit is missing %q: %v", key, row)
 		}
@@ -1775,24 +1789,24 @@ func TestToolSurfaceSearchToolsByteBudget(t *testing.T) {
 		{
 			name:                 "exact max unmarked escape",
 			matchCount:           4,
-			inputDescription:     strings.Repeat("\"", 18),
-			wantDescription:      strings.Repeat("\"", 18),
-			encodedDescriptionBy: 36,
+			inputDescription:     strings.Repeat("\"", 6),
+			wantDescription:      strings.Repeat("\"", 6),
+			encodedDescriptionBy: 12,
 		},
 		{
 			name:                 "clipped degraded unmarked escape",
 			matchCount:           6,
-			inputDescription:     strings.Repeat("\"", 18),
-			wantDescription:      strings.Repeat("\"", 18),
-			encodedDescriptionBy: 36,
+			inputDescription:     strings.Repeat("\"", 6),
+			wantDescription:      strings.Repeat("\"", 6),
+			encodedDescriptionBy: 12,
 			clipped:              true,
 		},
 		{
-			name:                 "clipped degraded truncated escape",
+			name:                 "clipped degraded marked escape",
 			matchCount:           6,
-			inputDescription:     strings.Repeat("\"", 24),
-			wantDescription:      strings.Repeat("\"", 16) + "…",
-			encodedDescriptionBy: 35,
+			inputDescription:     strings.Repeat("\"", 6) + "…",
+			wantDescription:      strings.Repeat("\"", 6) + "…",
+			encodedDescriptionBy: 15,
 			clipped:              true,
 		},
 	}

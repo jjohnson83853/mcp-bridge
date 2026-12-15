@@ -1,0 +1,4 @@
+3c3ea409d998bbb68ffa3511a6994c77338f7b3e7c91d54800a36f227b7053e7  .omp/artifacts/discovery-enrichment-closure-r21-spec-r21.md
+3c3ea409d998bbb68ffa3511a6994c77338f7b3e7c91d54800a36f227b7053e7  .omp/artifacts/declosure/spec-r21.md
+bd9391e1a29be165ccac647f6f975aa4eafabb61ce27903f3986646bb57f589b  .omp/artifacts/declosure/delta-r20r21-completed.json
+[AUTO-DECISION]: same-revision r21 occupant clearing (defective assembly sha 3c3ea409d998bbb68ffa3511a6994c77338f7b3e7c91d54800a36f227b7053e7, completed delta bd9391e1a29be165ccac647f6f975aa4eafabb61ce27903f3986646bb57f589b) recorded in r21-occupant-clearing-log.txt; corrected DC-52/DC-53 assembly supersedes it

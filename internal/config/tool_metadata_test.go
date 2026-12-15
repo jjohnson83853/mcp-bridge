@@ -501,3 +501,75 @@ func TestProgressiveMetadataEligibility(t *testing.T) {
 		t.Fatalf("exact unpinned selector was not retained: %v", patch)
 	}
 }
+
+// TestVocabularyPatchValidation pins R2/AC2 at the config layer: tags/aliases
+// patch members parse at both the defaults and exact-tool layers, and every
+// violation at either layer rejects atomically with the single
+// server_vocabulary_value code (never tool_metadata_value).
+func TestVocabularyPatchValidation(t *testing.T) {
+	requireClientSecret(t)
+	cfg, err := Parse([]byte(metadataDefaultsConfig(`    tool_metadata:
+      defaults:
+        tags: [GPU]
+        aliases: []
+`)), ".")
+	if err != nil {
+		t.Fatalf("Parse rejected valid vocabulary patch: %v", err)
+	}
+	patch := cfg.Servers[0].ToolMetadata.Defaults
+	if string(patch["tags"]) != `["GPU"]` || string(patch["aliases"]) != `[]` {
+		t.Fatalf("vocabulary patch not retained verbatim: %v", patch)
+	}
+
+	var many strings.Builder
+	for i := range 33 {
+		if i > 0 {
+			many.WriteString(", ")
+		}
+		many.WriteString("t" + string(rune('a'+i%26)) + string(rune('0'+i/26)))
+	}
+	long := strings.Repeat("b", 65)
+	defaultsKey := "servers[0].tool_metadata.defaults.tags"
+	cases := []struct {
+		name     string
+		document string
+		property string
+		shape    string
+		key      string
+	}{
+		{"defaults not a sequence", metadataDefaultsConfig("    tool_metadata:\n      defaults:\n        tags: scalarZZZ\n"), "tags", "not_a_sequence", defaultsKey},
+		{"defaults count", metadataDefaultsConfig("    tool_metadata:\n      defaults:\n        tags: [" + many.String() + "]\n"), "tags", "count_exceeded", defaultsKey},
+		{"defaults length", metadataDefaultsConfig("    tool_metadata:\n      defaults:\n        tags: [\"" + long + "\"]\n"), "tags", "length_exceeded", defaultsKey + "[1]"},
+		{"defaults charset", metadataDefaultsConfig("    tool_metadata:\n      defaults:\n        aliases: [\"badZalias!\"]\n"), "aliases", "charset_invalid", "servers[0].tool_metadata.defaults.aliases[1]"},
+		{"defaults duplicate", metadataDefaultsConfig("    tool_metadata:\n      defaults:\n        tags: [GPU, gpu]\n"), "tags", "duplicate", defaultsKey + "[2]"},
+		{"defaults non-string", metadataDefaultsConfig("    tool_metadata:\n      defaults:\n        tags: [42]\n"), "tags", "not_a_string", defaultsKey + "[1]"},
+		{"exact charset", metadataDefaultsConfig("    tool_metadata:\n      tools:\n        read:\n          tags: [\"badZexact!\"]\n"), "tags", "charset_invalid", "servers[0].tool_metadata.tools.read.tags[1]"},
+		{"exact duplicate", metadataDefaultsConfig("    tool_metadata:\n      tools:\n        read:\n          aliases: [Main, main]\n"), "aliases", "duplicate", "servers[0].tool_metadata.tools.read.aliases[2]"},
+		{"exact not a sequence", metadataDefaultsConfig("    tool_metadata:\n      tools:\n        read:\n          tags: {nested: true}\n"), "tags", "not_a_sequence", "servers[0].tool_metadata.tools.read.tags"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Parse([]byte(tc.document), ".")
+			if err == nil {
+				t.Fatal("Parse accepted invalid vocabulary patch; want rejection")
+			}
+			var diags *Diagnostics
+			if !errors.As(err, &diags) || len(diags.Records) == 0 {
+				t.Fatalf("rejection is not a typed Diagnostics collection: %v", err)
+			}
+			record := diags.Records[0]
+			if record.Code != "server_vocabulary_value" {
+				t.Fatalf("code = %q; want server_vocabulary_value (%v)", record.Code, err)
+			}
+			if record.Property != tc.property || record.Shape != tc.shape || record.Key != tc.key {
+				t.Fatalf("record = property %q shape %q key %q; want %q/%q/%q", record.Property, record.Shape, record.Key, tc.property, tc.shape, tc.key)
+			}
+			if record.Reason == "" {
+				t.Fatal("diagnostic carries no static reason")
+			}
+			if strings.Contains(err.Error(), "badZ") || strings.Contains(err.Error(), "scalarZZZ") {
+				t.Fatalf("diagnostic echoes the offending value: %v", err)
+			}
+		})
+	}
+}

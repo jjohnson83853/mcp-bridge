@@ -353,6 +353,24 @@ func preparePinProjection(owner projectionOwner, previous *toolProjection, assem
 	return prepareProjectionWithBuiltinTools(owner, previous, assembly.Generation(), specs, interests, renderBuiltinDescriptors(resolvedPins, topKDefault, topKMax, omitPinned))
 }
 
+// exposedTargets derives the owner's currently exposed logical tool targets
+// (pinned or progressively revealed) from its live projection, keyed by
+// logical target rather than any wire spelling.
+func (t *ToolSurface) exposedTargets(owner projectionOwner) map[logicalToolTarget]struct{} {
+	coordinator := t.projectionCoordinator()
+	coordinator.barrier.Lock()
+	defer coordinator.barrier.Unlock()
+	targets := make(map[logicalToolTarget]struct{})
+	projection := coordinator.projections[owner]
+	if projection == nil {
+		return targets
+	}
+	for _, projected := range projection.byName {
+		targets[projected.target] = struct{}{}
+	}
+	return targets
+}
+
 func (t *ToolSurface) discoveryOwnerValid(owner projectionOwner, assembly *Assembly) bool {
 	if (owner.kind != projectionSession && owner.kind != projectionPublisher) || assembly == nil {
 		return false

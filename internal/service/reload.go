@@ -101,6 +101,9 @@ type Assembly struct {
 	// toolMetadata is the immutable accepted defaults/exact overlay per server.
 	// Dynamic projections apply these patches only after a target is interested.
 	toolMetadata map[string]serverToolMetadata
+	// vocabulary is the immutable effective search vocabulary per tool,
+	// keyed by serverID + "\x00" + rawName. It feeds indexed text only.
+	vocabulary map[string][]string
 	// Authorization generation pair (CR-19): the serving hash->credential-id
 	// map swapped atomically with auth, the retained lifetime value bindings,
 	// the frozen startup policy and its digest, and the dormant-grant set
@@ -953,7 +956,18 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 	// candidate whose rows cannot be admitted is rejected instead of being
 	// persisted partially.
 	for _, server := range in.candidate.Servers {
-		snapshot, err = storage.IndexTools(snapshot, server.ID, indexedToolRows(server.ID, definitions[server.ID], in.deps.IndexedTextMaxChars))
+		serverVocabulary := func(serverID, rawName string) []string {
+			return effectiveVocabulary(server, rawName)
+		}
+		if len(definitions[server.ID]) > 0 {
+			if next.vocabulary == nil {
+				next.vocabulary = make(map[string][]string)
+			}
+			for _, def := range definitions[server.ID] {
+				next.vocabulary[server.ID+"\x00"+def.RawName] = effectiveVocabulary(server, def.RawName)
+			}
+		}
+		snapshot, err = storage.IndexTools(snapshot, server.ID, indexedToolRowsWithVocabulary(server.ID, definitions[server.ID], in.deps.IndexedTextMaxChars, serverVocabulary))
 		if err != nil {
 			return nil, fmt.Errorf("service: %s index server %q: %w", in.mode, server.ID, err)
 		}

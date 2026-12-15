@@ -198,6 +198,7 @@ auth_mode
  error_detail_state
  event
  exposed_tools
+ failure
  failure_reason
 failure_stage
 final_content_count
@@ -493,6 +494,7 @@ server_count
 server_id_duplicate
 server_id_invalid
 server_unknown
+server_vocabulary_value
 setting_duration
 setting_internal
 setting_missing

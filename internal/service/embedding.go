@@ -3,6 +3,7 @@ package service
 import (
 	"sort"
 
+	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/search"
 	"github.com/jjohnson83853/mcp-bridge/internal/storage"
 )
@@ -16,7 +17,7 @@ import (
 // the absent vectors instead of serving a vector computed for other text or
 // another model.
 func (in buildInput) fillVectors(snapshot *storage.Snapshot) *storage.Snapshot {
-	documents := missingVectors(snapshot, in.deps.ModelIdentityDigest)
+	documents := missingVectors(snapshot, in.deps.ModelIdentityDigest, in.vocabularyResolver())
 	if in.deps.Embed == nil || len(documents) == 0 {
 		return snapshot
 	}
@@ -27,9 +28,35 @@ func (in buildInput) fillVectors(snapshot *storage.Snapshot) *storage.Snapshot {
 	return mergeVectors(snapshot, in.deps.ModelIdentityDigest, embedded)
 }
 
+// vocabularyResolver resolves the effective vocabulary of the build being
+// assembled: from the candidate configuration when this build carries one,
+// else from the previous Assembly's recorded per-tool vocabulary.
+func (in buildInput) vocabularyResolver() func(serverID, rawName string) []string {
+	if in.candidate != nil {
+		servers := make(map[string]config.Server, len(in.candidate.Servers))
+		for _, server := range in.candidate.Servers {
+			servers[server.ID] = server
+		}
+		return func(serverID, rawName string) []string {
+			server, ok := servers[serverID]
+			if !ok {
+				return nil
+			}
+			return effectiveVocabulary(server, rawName)
+		}
+	}
+	if in.previous != nil {
+		return in.previous.vocabularyFor
+	}
+	return func(string, string) []string { return nil }
+}
+
 // missingVectors lists the indexed tools whose stored vector is not current for
-// the model identity of this run, in stable public-name order.
-func missingVectors(snapshot *storage.Snapshot, digest string) []search.Document {
+// the model identity of this run, in stable public-name order. Every document
+// carries its effective vocabulary (resolved through vocabularyFor) so the
+// embedder input and the indexed row hash, which folds the same vocabulary,
+// can never diverge.
+func missingVectors(snapshot *storage.Snapshot, digest string, vocabularyFor func(serverID, rawName string) []string) []search.Document {
 	current := make(map[string]storage.Embedding, len(snapshot.Embeddings))
 	for _, row := range snapshot.Embeddings {
 		current[row.ToolIdentity] = row
@@ -42,12 +69,17 @@ func missingVectors(snapshot *storage.Snapshot, digest string) []search.Document
 			row.Dimensions > 0 && len(row.Vector) == row.Dimensions {
 			continue
 		}
+		var vocabulary []string
+		if vocabularyFor != nil {
+			vocabulary = vocabularyFor(tool.ServerID, tool.RawName)
+		}
 		documents = append(documents, search.Document{
 			ServerID:    tool.ServerID,
 			RawName:     tool.RawName,
 			PublicName:  tool.PublicName,
 			Description: tool.Description,
 			InputSchema: tool.InputSchema,
+			Vocabulary:  vocabulary,
 		})
 	}
 	return documents

@@ -738,3 +738,71 @@ func TestMetadataAcceptedTargetTable(t *testing.T) {
 		}
 	}
 }
+
+// TestEffectiveVocabularyResolution pins R2/AC2 resolution: per list, an
+// exact-tool patch member wins over defaults, defaults win over the server
+// configuration list, a present-but-empty member clears, and an absent
+// member leaves the lower layer in effect. Values are lowercase-normalized.
+func TestEffectiveVocabularyResolution(t *testing.T) {
+	server := config.Server{
+		ID: "alpha", Tags: []string{"GPU", "base"}, Aliases: []string{"AlphaMain"},
+		ToolMetadata: &config.ToolMetadataConfig{
+			Defaults: config.MetadataPatch{
+				"tags":    json.RawMessage(`["DefTag"]`),
+				"aliases": json.RawMessage(`[]`),
+			},
+			Tools: map[string]config.MetadataPatch{
+				"read": {"tags": json.RawMessage(`["ExactTag"]`)},
+			},
+		},
+	}
+	cases := []struct {
+		rawName string
+		want    []string
+	}{
+		// Exact tags win; aliases come from defaults (present-empty clears).
+		{"read", []string{"exacttag"}},
+		// Defaults tags win; aliases cleared by defaults.
+		{"write", []string{"deftag"}},
+	}
+	for _, tc := range cases {
+		if got := effectiveVocabulary(server, tc.rawName); !reflect.DeepEqual(got, tc.want) {
+			t.Fatalf("effectiveVocabulary(alpha, %q) = %v; want %v", tc.rawName, got, tc.want)
+		}
+	}
+	plain := config.Server{ID: "beta", Tags: []string{"GPU"}, Aliases: []string{"Bee"}}
+	if got, want := effectiveVocabulary(plain, "write"), []string{"gpu", "bee"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("effectiveVocabulary(beta) = %v; want config lists %v", got, want)
+	}
+	clearing := plain
+	clearing.ToolMetadata = &config.ToolMetadataConfig{
+		Defaults: config.MetadataPatch{"tags": json.RawMessage(`[]`)},
+	}
+	if got, want := effectiveVocabulary(clearing, "write"), []string{"bee"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("effectiveVocabulary(clearing tags) = %v; want %v", got, want)
+	}
+}
+
+// TestVocabularyPatchNeverLeaksIntoDescriptor pins R4/AC4 at the derivation
+// seam: tags/aliases patch members are skipped, never applied to the
+// effective definition, its metadata, or its serialized descriptor.
+func TestVocabularyPatchNeverLeaksIntoDescriptor(t *testing.T) {
+	def := metadataDefinition()
+	view, err := deriveToolMetadata(def, config.MetadataPatch{
+		"tags":    json.RawMessage(`["secretTagZZZ"]`),
+		"aliases": json.RawMessage(`["secretAliasZZZ"]`),
+	}, nil)
+	if err != nil {
+		t.Fatalf("deriveToolMetadata: %v", err)
+	}
+	if view.Definition.Description != def.Description || !reflect.DeepEqual(view.Definition.Metadata, def.Metadata) {
+		t.Fatalf("vocabulary patch altered the descriptor: %+v", view.Definition)
+	}
+	encoded, err := json.Marshal(view.Definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "secretTagZZZ") || strings.Contains(string(encoded), "secretAliasZZZ") {
+		t.Fatalf("descriptor leaks vocabulary: %s", encoded)
+	}
+}

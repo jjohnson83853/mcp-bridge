@@ -356,7 +356,14 @@ func itoa(value int) string {
 // the formatter-rendered indexed text. The exact definition hash is separate
 // (plan §4.8, §4.9).
 func ContentHash(rawName, description string, inputSchema json.RawMessage, maxChars int) string {
-	sum := sha256.Sum256([]byte(FormatVersion + "\n" + FormatIndexedText(rawName, description, inputSchema, maxChars)))
+	return ContentHashWithVocabulary(rawName, description, inputSchema, nil, maxChars)
+}
+
+// ContentHashWithVocabulary is ContentHash over the vocabulary-bearing
+// indexed text, so a vocabulary change moves the content identity (and
+// therefore re-embeds) exactly the tools whose effective vocabulary changed.
+func ContentHashWithVocabulary(rawName, description string, inputSchema json.RawMessage, vocabulary []string, maxChars int) string {
+	sum := sha256.Sum256([]byte(FormatVersion + "\n" + FormatIndexedTextWithVocabulary(rawName, description, inputSchema, vocabulary, maxChars)))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -401,6 +408,19 @@ func (w *runeBudgetWriter) write(s string) bool {
 // name only. Number enum literals are copied byte-for-byte from the raw
 // schema and never decoded through float64.
 func FormatIndexedText(rawName, description string, inputSchema json.RawMessage, maxChars int) string {
+	return formatIndexedText(rawName, description, inputSchema, nil, maxChars)
+}
+
+// FormatIndexedTextWithVocabulary renders the indexed text with the
+// vocabulary segment (the tool server's effective tags/aliases) inserted
+// after the raw name and exempt from the maxChars rune budget, so a
+// validated vocabulary entry is never crowded out by a long description.
+// With no vocabulary the result is byte-identical to FormatIndexedText.
+func FormatIndexedTextWithVocabulary(rawName, description string, inputSchema json.RawMessage, vocabulary []string, maxChars int) string {
+	return formatIndexedText(rawName, description, inputSchema, vocabulary, maxChars)
+}
+
+func formatIndexedText(rawName, description string, inputSchema json.RawMessage, vocabulary []string, maxChars int) string {
 	w := &runeBudgetWriter{remaining: EffectiveIndexedTextMaxChars(maxChars)}
 	first := true
 	segment := func(s string) bool {
@@ -417,6 +437,16 @@ func FormatIndexedText(rawName, description string, inputSchema json.RawMessage,
 	}
 	if !segment(rawName) {
 		return w.builder.String()
+	}
+	if len(vocabulary) > 0 {
+		// Exempt from the rune budget (bounded by validation): written
+		// directly, ahead of the description and schema segments, so it
+		// is never crowded out by them.
+		if !first {
+			w.builder.WriteString("\n")
+		}
+		first = false
+		w.builder.WriteString(strings.Join(vocabulary, " "))
 	}
 	if description != "" {
 		if !segment(description) {
@@ -526,7 +556,12 @@ type Document struct {
 	// InputSchema is the upstream input schema feeding the indexed-text
 	// formatter; Description stays the upstream descriptor verbatim.
 	InputSchema json.RawMessage
-	Pinned      bool
+	// Vocabulary is the effective normalized tags/aliases of this tool's
+	// server (patch-resolved). It feeds only the indexed text (BM25,
+	// embedding input, and content hash); it is never part of any
+	// client-facing descriptor or payload.
+	Vocabulary []string
+	Pinned     bool
 	// ReadOnly is the tri-state effective readOnlyHint: nil when absent/null.
 	ReadOnly *bool
 	// Kind is the catalog kind; "" reads as KindTool.
@@ -575,6 +610,10 @@ type Result struct {
 	Pinned          bool
 	ReadOnly        *bool
 	Kind            string
+	// AlreadyExposed reports whether a tool-kind entry is in the requesting
+	// session's current visibility (pinned or progressively revealed).
+	// Prompt/resource entries always carry false (DC-18/DC-30).
+	AlreadyExposed bool
 }
 
 // Response is the search_tools structured result.
@@ -585,6 +624,10 @@ type Response struct {
 	MatchCount      int
 	Results         []Result
 	Backends        []Backend
+	// SessionBoosted / SessionDemoted report whether any returned entry was
+	// adjusted by the session option, for the bounded adjustment metric.
+	SessionBoosted bool
+	SessionDemoted bool
 }
 
 // Search modes (plan §4.4). A degraded mode always carries a
@@ -614,6 +657,26 @@ type SearchOption func(*searchCallOptions)
 
 type searchCallOptions struct {
 	allow func(serverID, rawName, kind string) bool
+
+	hasSessionAdjustments bool
+	sessionPrev           string
+	sessionTransitions    map[string]int
+	sessionExposed        func(kind, serverID, rawName string) bool
+}
+
+// WithSessionAdjustments supplies the per-session ranking inputs: the last
+// successful tool's canonical public name, the acked transition counts out
+// of it (next public name -> count), and the kind-gated exposure predicate
+// (kind, serverID, rawName). A nil/absent input set reproduces the plain
+// fused ordering exactly. The transitions handed in must be the acked
+// snapshot only; uncertain candidates are suppressed by the store (DC-54).
+func WithSessionAdjustments(prev string, transitions map[string]int, exposed func(kind, serverID, rawName string) bool) SearchOption {
+	return func(o *searchCallOptions) {
+		o.hasSessionAdjustments = true
+		o.sessionPrev = prev
+		o.sessionTransitions = transitions
+		o.sessionExposed = exposed
+	}
 }
 
 // WithEligibleFilter restricts eligibility to documents the predicate
@@ -786,6 +849,9 @@ func (s *Searcher) Search(ctx context.Context, request Request, opts ...SearchOp
 	}
 
 	fused := fuse(eligible, lists, weights, s.cfg.RRFConstant)
+	if call.hasSessionAdjustments {
+		applySessionAdjustments(eligible, fused, call)
+	}
 	response.MatchCount = len(fused)
 	limit := request.TopK
 	if limit > len(fused) {
@@ -793,9 +859,68 @@ func (s *Searcher) Search(ctx context.Context, request Request, opts ...SearchOp
 	}
 	for _, match := range fused[:limit] {
 		document := eligible[match.document]
-		response.Results = append(response.Results, s.result(document, match.score))
+		result := s.result(document, match.score)
+		result.AlreadyExposed = match.exposed
+		response.Results = append(response.Results, result)
+		if match.boosted {
+			response.SessionBoosted = true
+		}
+		if match.demoted {
+			response.SessionDemoted = true
+		}
 	}
 	return response, nil
+}
+
+// applySessionAdjustments applies the gh17 boost first and the gh18
+// demotion second, measured on post-boost scores, over the full fused list
+// before truncation (DC-13/DC-20). The per-entry net offset is clamped to
+// [-CAP, +CAP] with CAP = 20% of the top fused score; ordering is adjusted
+// score desc, then unexposed before exposed, then public name ascending.
+// Reported scores remain the unadjusted fused scores.
+func applySessionAdjustments(documents []Document, fused []match, call searchCallOptions) {
+	if len(fused) == 0 {
+		return
+	}
+	capValue := 0.20 * fused[0].score
+	for index := range fused {
+		document := documents[fused[index].document]
+		kind := effectiveKind(document.Kind)
+		exposed := kind == KindTool && call.sessionExposed != nil &&
+			call.sessionExposed(kind, document.ServerID, document.RawName)
+		boost := 0.0
+		if call.sessionPrev != "" && document.PublicName != call.sessionPrev {
+			if count := call.sessionTransitions[document.PublicName]; count >= 1 {
+				if count > 10 {
+					count = 10
+				}
+				boost = capValue * float64(count) / 10
+			}
+		}
+		demotion := 0.0
+		if exposed {
+			demotion = capValue
+		}
+		adj := boost - demotion
+		if adj > capValue {
+			adj = capValue
+		} else if adj < -capValue {
+			adj = -capValue
+		}
+		fused[index].adjusted = fused[index].score + adj
+		fused[index].exposed = exposed
+		fused[index].boosted = boost > 0
+		fused[index].demoted = demotion > 0
+	}
+	sort.SliceStable(fused, func(i, j int) bool {
+		if fused[i].adjusted != fused[j].adjusted {
+			return fused[i].adjusted > fused[j].adjusted
+		}
+		if fused[i].exposed != fused[j].exposed {
+			return !fused[i].exposed && fused[j].exposed
+		}
+		return documents[fused[i].document].PublicName < documents[fused[j].document].PublicName
+	})
 }
 
 func (s *Searcher) admit(request *Request) error {
@@ -988,6 +1113,12 @@ func (s *Searcher) result(document Document, score float64) Result {
 type match struct {
 	document int
 	score    float64
+	// adjusted is the session-adjusted ordering key (score + clamped net
+	// offset); it equals score when no session adjustment applies.
+	adjusted float64
+	exposed  bool
+	boosted  bool
+	demoted  bool
 }
 
 // fuse applies reciprocal-rank fusion: every list contributes
@@ -1009,7 +1140,7 @@ func fuse(documents []Document, lists [][]int, weights []float64, constant float
 	fused := make([]match, 0, len(documents))
 	for index, score := range scores {
 		if score > 0 {
-			fused = append(fused, match{document: index, score: score})
+			fused = append(fused, match{document: index, score: score, adjusted: score})
 		}
 	}
 	sort.SliceStable(fused, func(i, j int) bool {

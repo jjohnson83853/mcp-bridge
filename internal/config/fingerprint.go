@@ -43,6 +43,8 @@ type projectedServer struct {
 	Stateless       bool                `json:"stateless"`
 	Credentials     map[string]any      `json:"credentials,omitempty"`
 	ToolMetadata    *ToolMetadataConfig `json:"tool_metadata,omitempty"`
+	Tags            []string            `json:"tags,omitempty"`
+	Aliases         []string            `json:"aliases,omitempty"`
 }
 
 // Fingerprint returns the stable public identity of the configuration: a
@@ -73,6 +75,8 @@ func (c Config) Fingerprint() string {
 			Limits:          server.Limits,
 			Credentials:     server.Credentials,
 			ToolMetadata:    server.ToolMetadata,
+			Tags:            NormalizeVocabulary(server.Tags),
+			Aliases:         NormalizeVocabulary(server.Aliases),
 		})
 	}
 	if projection.Servers == nil {

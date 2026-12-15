@@ -1,92 +1,52 @@
 {
- "task_id": "T3",
- "status": "COMPLETED",
- "artifact_receipt": ".omp/artifacts/receipt_T3.json",
- "telemetry_ref": null,
- "summary": "T3 COMPLETED: INV-AC2-RESTART-FULLFIELD and INV-AC4-HTTPWIRE-SEARCH-READONLY-NEVEREXPOSED-UNPINNED closed with new tests only, GREEN first run on unchanged shipped code, zero production edits; returns to T2 recertification.",
- "error_code": null,
- "mode": "TEST-ONLY",
- "feature": "tool-metadata-closure",
- "revision": "r4",
- "spec": ".omp/artifacts/toolmeta2/spec-r4.md",
- "spec_sha256": "d6d8a373809bbab2fd39f2e579f6cd4bbd1e24316c8a17cf30bf36958f2c23fe",
- "head": "5c685b23c5d8d01c66b7458876b6f282e4750422",
- "trigger": "EV-T2-gap-demonstrated inventory in .omp/artifacts/tool-metadata-closure-ac1-13-evidence-31da040186a9-20261215T012804Z.md (reused verbatim from attempt-1 .omp/artifacts/tool-metadata-closure-ac1-13-evidence-344e6f51fa16-20261215T012137Z.md) + DEC-T3 amendment .omp/artifacts/toolmeta2/amendment-t3.json",
- "edits": [
-  "cmd/mcp-bridge/serve_hybrid_metadata_source_test.go (additions only, 329 insertions 0 deletions)",
-  "cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go (additions only, 290 insertions 0 deletions)",
-  ".omp/artifacts/receipt_T3.json (this receipt)"
- ],
- "new_tests": [
-  {
-   "name": "TestServeHybridMetadataRestartFullFieldPreservation",
-   "file": "cmd/mcp-bridge/serve_hybrid_metadata_source_test.go",
-   "line": 288,
-   "gap": "INV-AC2-RESTART-FULLFIELD",
-   "closure": "CLOSED: phase-1 runContext lifetime asserts full fields (description/title/icons/annotations incl explicit destructiveHint:false/_meta/outputSchema on tools/list; same plus pinned=true and metadata_override_fields:[] pinned view on describe), bridge cancelled+joined exit 0, durable snapshot on disk waited for, fresh runContext lifetime over same config/state dir re-asserts every hand-written field post-restart. Lifecycle boundary documented in test comment: in-process runContext restart over shared on-disk snapshot+config (closest restart equivalent at this seam; no in-memory assembly carried across).",
-   "helpers": [
-    "metadataRestartUpstreamServer (serve_hybrid_metadata_source_test.go:243)"
-   ],
-   "first_run": {
-    "command": "go test ./cmd/mcp-bridge -run '^TestServeHybridMetadataRestartFullFieldPreservation$' -count=1 -v",
-    "exit_code": 0,
-    "result": "--- PASS TestServeHybridMetadataRestartFullFieldPreservation (0.08s) [EV-T3-green-on-shipped]"
-   }
-  },
-  {
-   "name": "TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned",
-   "file": "cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go",
-   "line": 636,
-   "gap": "INV-AC4-HTTPWIRE-SEARCH-READONLY-NEVEREXPOSED-UNPINNED",
-   "closure": "CLOSED: HTTP JSON-RPC seam with alpha tool_metadata server default readOnlyHint:true + exact-tool exception readOnlyHint:false for write; never-exposed unpinned alpha__delete search read_only=true (server default) and alpha__write read_only=false (exact exception wins), describe_tool metadata annotations agree for both (pinned=false, annotations.readOnlyHint override provenance present), tools/list omits both before and after describe.",
-   "helpers": [
-    "fakeUpstreamReadWriteDeleteTools (serve_hybrid_progressive_reveal_test.go:519)",
-    "startHybridBridgeWithProgressiveMetadataDefaultsAndExact (serve_hybrid_progressive_reveal_test.go:550)"
-   ],
-   "first_run": {
-    "command": "go test ./cmd/mcp-bridge -run '^TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned$' -count=1 -v",
-    "exit_code": 0,
-    "result": "--- PASS TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned (0.03s) [EV-T3-green-on-shipped]"
-   }
-  }
- ],
- "commands": [
-  {
-   "command": "go test ./cmd/mcp-bridge -run '^TestServeHybridMetadataRestartFullFieldPreservation$' -count=1 -v",
-   "exit_code": 0,
-   "result": "first run PASS (EV-T3-green-on-shipped, unchanged shipped code)"
-  },
-  {
-   "command": "go test ./cmd/mcp-bridge -run '^TestServeHybridProgressiveRevealSearchReadOnlyNeverExposedUnpinned$' -count=1 -v",
-   "exit_code": 0,
-   "result": "first run PASS (EV-T3-green-on-shipped, unchanged shipped code)"
-  },
-  {
-   "command": "go test ./cmd/mcp-bridge -run 'TestServeHybridMetadata|TestServeHybridProgressiveReveal' -count=1",
-   "exit_code": 0,
-   "result": "ok github.com/jjohnson83853/mcp-bridge/cmd/mcp-bridge 0.707s"
-  },
-  {
-   "command": "go test ./internal/service -run 'TestReadOnlyHintCrossSurfaceEquality' -count=1",
-   "exit_code": 0,
-   "result": "ok github.com/jjohnson83853/mcp-bridge/internal/service 0.082s"
-  },
-  {
-   "command": "go test ./internal/storage -run 'TestSnapshotV1|TestSnapshotV2' -count=1",
-   "exit_code": 0,
-   "result": "ok github.com/jjohnson83853/mcp-bridge/internal/storage 0.012s"
-  },
-  {
-   "command": "git diff --numstat -- cmd/mcp-bridge/serve_hybrid_metadata_source_test.go cmd/mcp-bridge/serve_hybrid_progressive_reveal_test.go",
-   "exit_code": 0,
-   "result": "329 insertions 0 deletions; 290 insertions 0 deletions (additions only; no production files touched; no commits)"
-  }
- ],
- "witnesses": [
-  ".omp/artifacts/tool-metadata-closure-ac1-13-evidence-31da040186a9-20261215T012804Z.md",
-  ".omp/artifacts/tool-metadata-closure-ac1-13-evidence-344e6f51fa16-20261215T012137Z.md",
-  ".omp/artifacts/toolmeta2/amendment-t3.json",
-  ".omp/artifacts/toolmeta2/spec-r4.md"
- ],
- "routing": "EV-T3-green-on-shipped observed for both new tests; work returns to T2 recertification per spec T3 completion routing. T3 claims no AC PASS."
+  "task_id": "T3",
+  "status": "COMPLETED",
+  "artifact_receipt": ".omp/artifacts/receipt_T3.json",
+  "telemetry_ref": null,
+  "summary": "T3 complete: presentation-only schema normalizer (sole-key local $ref inline incl. chained/absolute-URI/anchor/legacy-definitions, [T,null] anyOf/oneOf collapse with outer>derived>branch nullable precedence, single-branch unwrap, empty anyOf/oneOf drop, $ref-with-siblings passthrough DC-16, instance-data protection); bounds depth16 (17=>budget), 64 $defs, 1MiB in/512KiB out (oversize), DC-45 expansion budget 8192 nodes/512KiB charged only for inlined/collapsed copies (deterministic fan-out budget fixture); per-resource transitive $defs retention DC-41 incl. same-resource URI/anchor/$dynamicRef retention-or-error-fallback DC-49 and embedded cross-resource retention-or-fallback DC-52 (schema_validation_test.go:172/175/176 shapes, chained, both-direction, unrelated same-named prunable, genuinely external passthrough); whole-schema fallback byte-identical reasons {cycle,oversize,error,budget} DC-38. Applied ONLY at describe_tool (tools.go presentSchema, input+output) and tools/list descriptors (tool_metadata.go sdkToolDescriptor); stored schema/validation/indexing/dispatch untouched (original bytes). Unchanged schemas return stored bytes verbatim. Fallback emits debug schema_normalization_fallback (stdout lane) carrying reason in the pre-existing failure field plus BindSchemaNormalizationFallbackCounter hook; log_test/log_manifest_test extended for emission only (T4 owns ingestion). Minimal observe admission was required outside the listed effects: log.go eventMessage case + envelope.go failure-value extension (no new field names; docs/logging-contract.md unchanged, field union and count pins intact, contract tests pass). No new dependencies.",
+  "error_code": null,
+  "mode": "IMPLEMENT",
+  "edits": [
+    "internal/service/schemanormalize.go",
+    "internal/service/schemanormalize_test.go",
+    "internal/service/tools.go",
+    "internal/service/tool_metadata.go",
+    "internal/observe/log_test.go",
+    "internal/observe/log_manifest_test.go",
+    "internal/observe/log.go",
+    "internal/observe/envelope.go",
+    ".omp/artifacts/receipt_T3.json"
+  ],
+  "commands": [
+    {
+      "command": "go test ./internal/service/ -run 'TestNormalize|TestPresentSchema|TestSDKToolDescriptorPresents' -count=1; go test ./internal/observe/ -run 'TestSchemaNormalization|TestLogLabelEnumeration' -count=1",
+      "exit_code": 1,
+      "result": "RED: undefined normalizeSchemaForPresentation/presentSchema/BindSchemaNormalizationFallbackCounter; observe event unregistered (vocabulary violation) as expected"
+    },
+    {
+      "command": "go test ./internal/service/ ./internal/observe/ -count=1",
+      "exit_code": 0,
+      "result": "ok internal/service (full), ok internal/observe (full)"
+    },
+    {
+      "command": "go vet ./...",
+      "exit_code": 0,
+      "result": "clean"
+    },
+    {
+      "command": "go build ./...",
+      "exit_code": 0,
+      "result": "ok"
+    },
+    {
+      "command": "go test ./cmd/mcp-bridge/ -run 'TestLoggingContract' -count=1",
+      "exit_code": 0,
+      "result": "ok; no docs/logging-contract.md change required (failure field pre-existing in union)"
+    },
+    {
+      "command": "go test -race ./internal/service/ -run 'TestNormalize|TestPresentSchema|TestSDKToolDescriptorPresents' -count=1 && go test -race ./internal/observe/ -run 'TestSchemaNormalization' -count=1",
+      "exit_code": 0,
+      "result": "ok race targeted"
+    }
+  ]
 }

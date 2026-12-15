@@ -67,7 +67,6 @@ func TestServerStatelessDefaultAndExplicit(t *testing.T) {
 	}
 }
 
-
 func TestParseRejectsInvalidDocuments(t *testing.T) {
 	t.Setenv("TEST_UPSTREAM_SECRET", "upstream-secret")
 	t.Setenv("TEST_CLIENT_SECRET", "client-secret")
@@ -421,6 +420,71 @@ func TestSessionAdmissionEnabledAccessor(t *testing.T) {
 			}
 			if got := cfg.SessionAdmissionEnabled(); got != tc.want {
 				t.Errorf("SessionAdmissionEnabled() = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestServerVocabularyValidation pins R1/AC1: valid per-server tags/aliases
+// parse (lowercase-normalized) and every bound violation rejects atomically
+// with the single server_vocabulary_value code, constant reason, and no echo
+// of the offending entry.
+func TestServerVocabularyValidation(t *testing.T) {
+	t.Setenv("TEST_UPSTREAM_SECRET", "upstream")
+	t.Setenv("TEST_CLIENT_SECRET", "client")
+	withVocab := func(block string) string {
+		return strings.Replace(valid, "endpoint: https://alpha.invalid/mcp\n",
+			"endpoint: https://alpha.invalid/mcp\n"+block, 1)
+	}
+	cfg, err := config.Parse([]byte(withVocab("    tags: [GPU, k8s-prod]\n    aliases: [AlphaMain]\n")), ".")
+	if err != nil {
+		t.Fatalf("Parse rejected valid vocabulary: %v", err)
+	}
+	if got := cfg.Servers[0].Tags; len(got) != 2 || got[0] != "gpu" || got[1] != "k8s-prod" {
+		t.Fatalf("Tags = %v; want lowercase-normalized [gpu k8s-prod]", got)
+	}
+	if got := cfg.Servers[0].Aliases; len(got) != 1 || got[0] != "alphamain" {
+		t.Fatalf("Aliases = %v; want [alphamain]", got)
+	}
+	var many strings.Builder
+	for i := range 33 {
+		if i > 0 {
+			many.WriteString(", ")
+		}
+		many.WriteString("t" + strconv.Itoa(i))
+	}
+	long := strings.Repeat("a", 65)
+	cases := []struct {
+		name      string
+		block     string
+		property  string
+		shape     string
+		key       string
+		noEchoSub string
+	}{
+		{"count exceeded", "    tags: [" + many.String() + "]\n", "tags", "count_exceeded", "servers[0].tags", "t32"},
+		{"entry too long", "    tags: [\"" + long + "\"]\n", "tags", "length_exceeded", "servers[0].tags[1]", long},
+		{"bad charset", "    tags: [\"badZtag!\"]\n", "tags", "charset_invalid", "servers[0].tags[1]", "badZtag!"},
+		{"empty entry", "    tags: [\"\"]\n", "tags", "charset_invalid", "servers[0].tags[1]", ""},
+		{"non-string entry", "    tags: [987654321]\n", "tags", "not_a_string", "servers[0].tags[1]", "987654321"},
+		{"duplicate after lowercasing", "    tags: [GPU, gpu]\n", "tags", "duplicate", "servers[0].tags[2]", "gpu"},
+		{"alias too long", "    aliases: [\"" + long + "\"]\n", "aliases", "length_exceeded", "servers[0].aliases[1]", long},
+		{"not a sequence", "    tags: scalarZZZ\n", "tags", "not_a_sequence", "servers[0].tags", "scalarZZZ"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := config.Parse([]byte(withVocab(tc.block)), ".")
+			if err == nil {
+				t.Fatal("Parse accepted invalid vocabulary; want rejection")
+			}
+			msg := err.Error()
+			for _, want := range []string{"code=server_vocabulary_value", "property=" + tc.property, "shape=" + tc.shape, "key=\"" + tc.key + "\""} {
+				if !strings.Contains(msg, want) {
+					t.Fatalf("diagnostic %q missing %q", msg, want)
+				}
+			}
+			if tc.noEchoSub != "" && strings.Contains(msg, tc.noEchoSub) {
+				t.Fatalf("diagnostic echoes the offending entry: %q", msg)
 			}
 		})
 	}

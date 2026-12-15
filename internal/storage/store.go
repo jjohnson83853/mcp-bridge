@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 )
 
@@ -35,6 +36,21 @@ type Store struct {
 	trusted       bool
 	closed        bool
 	promptTrusted bool
+
+	// publishMu serializes sequence allocation across every publish path
+	// (snapshot publish and publishFile for prompts/transitions), so temp
+	// names can never collide between competing writers (DC-35).
+	publishMu sync.Mutex
+	// dirSyncHook, when set, replaces the post-rename directory sync
+	// (test seam for the uncertain-commit oracle).
+	dirSyncHook func(directory string) error
+
+	// transitionsMu guards the acked search-visible snapshot separately
+	// from the uncertain candidate set (DC-54).
+	transitionsMu        sync.Mutex
+	ackedTransitions     map[string]map[string]int
+	uncertainTransitions map[string]map[string]int
+	transitionsLoaded    bool
 }
 
 // Open creates the private state directory and takes the exclusive writer lock.
@@ -249,8 +265,13 @@ func (s *Store) Save(snapshot *Snapshot) error {
 }
 
 // publish writes a private temp file, fsyncs it, renames it over the published
-// path and fsyncs the directory.
+// path and fsyncs the directory. The publish mutex serializes sequence
+// allocation across publish and publishFile (DC-35). A directory-sync
+// failure after the rename is wrapped in errUncertainPublish: the new file
+// may already be visible, so the outcome is uncertain, never rolled back.
 func (s *Store) publishFile(name string, encoded []byte) error {
+	s.publishMu.Lock()
+	defer s.publishMu.Unlock()
 	s.sequence++
 	temp := filepath.Join(s.directory, fmt.Sprintf(".%s.%d.tmp", name, s.sequence))
 	file, err := os.OpenFile(temp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, fileMode)
@@ -275,35 +296,24 @@ func (s *Store) publishFile(name string, encoded []byte) error {
 		os.Remove(temp)
 		return fmt.Errorf("storage: publish %s: %w", name, err)
 	}
-	return syncDirectory(s.directory)
+	syncDir := syncDirectory
+	if s.dirSyncHook != nil {
+		syncDir = s.dirSyncHook
+	}
+	if err := syncDir(s.directory); err != nil {
+		return fmt.Errorf("%w: %v", errUncertainPublish, err)
+	}
+	return nil
 }
+
 func (s *Store) publish(encoded []byte) error {
-	s.sequence++
-	temp := filepath.Join(s.directory, fmt.Sprintf(".%s.%d.tmp", SnapshotFile, s.sequence))
-	file, err := os.OpenFile(temp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, fileMode)
-	if err != nil {
-		return fmt.Errorf("storage: create temp snapshot: %w", err)
+	err := s.publishFile(SnapshotFile, encoded)
+	if err == nil || errors.Is(err, errUncertainPublish) {
+		// The renamed snapshot is in place either way; an uncertain sync
+		// outcome does not make the published bytes untrusted.
+		s.trusted = true
 	}
-	if _, err := file.Write(encoded); err != nil {
-		file.Close()
-		os.Remove(temp)
-		return fmt.Errorf("storage: write temp snapshot: %w", err)
-	}
-	if err := file.Sync(); err != nil {
-		file.Close()
-		os.Remove(temp)
-		return fmt.Errorf("storage: sync temp snapshot: %w", err)
-	}
-	if err := file.Close(); err != nil {
-		os.Remove(temp)
-		return fmt.Errorf("storage: close temp snapshot: %w", err)
-	}
-	if err := os.Rename(temp, s.Path()); err != nil {
-		os.Remove(temp)
-		return fmt.Errorf("storage: publish snapshot: %w", err)
-	}
-	s.trusted = true
-	return syncDirectory(s.directory)
+	return err
 }
 
 // ensureReplaceable reports whether the currently published snapshot may be
