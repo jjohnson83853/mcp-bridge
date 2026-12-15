@@ -317,6 +317,68 @@ func TestPresentSchemaEmitsFallbackDebugAndCounterHook(t *testing.T) {
 	}
 }
 
+// DC-58: a cyclic schema presented through the production tools/list
+// descriptor producer (prepareProjectionWithBuiltinTools threaded with the
+// ToolSurface logger) must fall back to the original bytes, increment the
+// tools_list counter, and emit the debug schema_normalization_fallback
+// record on stdout (stderr empty) — not merely report the counter.
+func TestDescriptorPathCyclicSchemaEmitsFallbackDebugAndCounter(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	logger := observe.NewLogger(&stdout, &stderr)
+	var hooked []string
+	BindSchemaNormalizationFallbackCounter(func(operation, reason string) {
+		hooked = append(hooked, operation+"/"+reason)
+	})
+	defer BindSchemaNormalizationFallbackCounter(nil)
+
+	raw := `{"type":"object","properties":{"x":{"$ref":"#/$defs/a"}},"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}}}`
+	binding := &core.Binding{
+		ServerID: "alpha",
+		RawName:  "read",
+		Def: core.ToolDefinition{
+			RawName:     "read",
+			Description: "read",
+			InputSchema: json.RawMessage(raw),
+		},
+	}
+	name := publishedToolName("alpha", "read")
+	projection, err := prepareProjectionWithBuiltinTools(
+		projectionOwner{kind: projectionSession, sessionID: "dc58-descriptor-test", epoch: 1}, nil, 1,
+		[]projectionToolSpec{{name: name, binding: binding}}, nil, nil, logger,
+	)
+	if err != nil {
+		t.Fatalf("prepare projection: %v", err)
+	}
+	descriptor := projection.byName[name].descriptor
+	if descriptor == nil {
+		t.Fatalf("projection has no descriptor for %q", name)
+	}
+	descriptorRaw, err := json.Marshal(descriptor.InputSchema)
+	if err != nil {
+		t.Fatalf("marshal descriptor input: %v", err)
+	}
+	if string(descriptorRaw) != raw {
+		t.Fatalf("descriptor input = %s; want original bytes unchanged %s", descriptorRaw, raw)
+	}
+	if string(binding.Def.InputSchema) != raw {
+		t.Fatalf("stored definition mutated: %s", binding.Def.InputSchema)
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("debug fallback went to stderr: %s", stderr.String())
+	}
+	var record map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(stdout.Bytes()), &record); err != nil {
+		t.Fatalf("decode fallback record %q: %v", stdout.String(), err)
+	}
+	if record["event"] != "schema_normalization_fallback" || record["level"] != "debug" ||
+		record["operation"] != "tools_list" || record["outcome"] != "degraded" || record["failure"] != "cycle" {
+		t.Fatalf("record = %#v; want debug schema_normalization_fallback/tools_list/degraded/cycle", record)
+	}
+	if len(hooked) != 1 || hooked[0] != "tools_list/cycle" {
+		t.Fatalf("counter hook calls = %v; want [tools_list/cycle]", hooked)
+	}
+}
+
 func TestSDKToolDescriptorPresentsNormalizedSchemaAndKeepsOriginal(t *testing.T) {
 	def := core.ToolDefinition{
 		RawName:     "read",
