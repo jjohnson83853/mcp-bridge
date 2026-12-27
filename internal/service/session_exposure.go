@@ -103,6 +103,17 @@ func (t *ToolSurface) receivingMiddleware(next mcp.MethodHandler) mcp.MethodHand
 			}
 			return result, nil
 		}
+		if method == "resources/list" {
+			principal, _ := t.resolvePrincipal(ctx, request)
+			result, err := next(ctx, method, request)
+			if err != nil || result == nil {
+				return result, err
+			}
+			if list, ok := result.(*mcp.ListResourcesResult); ok && list != nil {
+				list.Resources = t.filterResourceList(principal, list.Resources)
+			}
+			return result, nil
+		}
 		relevant, isList, directTool := t.requiresExposure(method, request)
 		if !relevant {
 			return next(ctx, method, request)

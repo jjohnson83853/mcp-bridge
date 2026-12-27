@@ -194,16 +194,17 @@ type Metrics struct {
 	servers  *serverSet
 	registry *prometheus.Registry
 
-	requestsTotal   *prometheus.CounterVec
-	requestDuration *prometheus.HistogramVec
-	searchDuration  *prometheus.HistogramVec
-	errorsTotal     *prometheus.CounterVec
-	catalogTools    *prometheus.GaugeVec
-	catalogPrompts  prometheus.Gauge
-	catalogAge      *prometheus.GaugeVec
-	refreshTotal    *prometheus.CounterVec
-	reloadTotal     *prometheus.CounterVec
-	readiness       *prometheus.GaugeVec
+	requestsTotal    *prometheus.CounterVec
+	requestDuration  *prometheus.HistogramVec
+	searchDuration   *prometheus.HistogramVec
+	errorsTotal      *prometheus.CounterVec
+	catalogTools     *prometheus.GaugeVec
+	catalogPrompts   prometheus.Gauge
+	catalogResources *prometheus.GaugeVec
+	catalogAge       *prometheus.GaugeVec
+	refreshTotal     *prometheus.CounterVec
+	reloadTotal      *prometheus.CounterVec
+	readiness        *prometheus.GaugeVec
 
 	retentionRejections            *prometheus.CounterVec
 	projectionTotal                *prometheus.CounterVec
@@ -408,6 +409,10 @@ func NewMetrics(serverIDs []string) *Metrics {
 			Name: "bridge_catalog_prompts",
 			Help: "Prompt definitions currently published to inbound clients, across all configured servers.",
 		}),
+		catalogResources: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "bridge_catalog_resources",
+			Help: "Published resource count of each server's current catalog by closed kind (static, template).",
+		}, []string{"server", "kind"}),
 		catalogAge: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "bridge_catalog_age_seconds",
 			Help: "Seconds since the server's complete catalog was last refreshed.",
@@ -522,6 +527,7 @@ func NewMetrics(serverIDs []string) *Metrics {
 		m.errorsTotal,
 		m.catalogTools,
 		m.catalogPrompts,
+		m.catalogResources,
 		m.catalogAge,
 		m.refreshTotal,
 		m.reloadTotal,
@@ -690,6 +696,26 @@ func (m *Metrics) SetCatalogTools(server string, tools int) bool {
 		return false
 	}
 	m.catalogTools.WithLabelValues(server).Set(float64(tools))
+	return true
+}
+
+// resourceKinds is the closed kind vocabulary of bridge_catalog_resources.
+var resourceKinds = [2]string{"static", "template"}
+
+// SetCatalogResources publishes one server's static/template resource counts
+// on the same refresh publication lifecycle as bridge_catalog_tools (R8/
+// AC31-AC35). It rejects an unknown server or a negative count and always
+// writes both kind series, so an empty or cleared server reports 0
+// explicitly. Nil-safe: a nil Metrics records nothing.
+func (m *Metrics) SetCatalogResources(server string, static, template int) bool {
+	if m == nil {
+		return false
+	}
+	if !m.servers.valid(server) || static < 0 || template < 0 {
+		return false
+	}
+	m.catalogResources.WithLabelValues(server, resourceKinds[0]).Set(float64(static))
+	m.catalogResources.WithLabelValues(server, resourceKinds[1]).Set(float64(template))
 	return true
 }
 

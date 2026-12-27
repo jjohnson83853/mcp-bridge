@@ -287,6 +287,68 @@ func (r *upstreamRegistry) discoverPrompts(server config.Server) ([]storage.Prom
 
 }
 
+// discoverResources converts one server's discovered static resources into
+// durable rows, preserving every metadata field byte-semantically (icons and
+// annotations marshal to JSON) and validating the derived bridge URI
+// round-trips through core.
+func (r *upstreamRegistry) discoverResources(server config.Server) ([]storage.Resource, error) {
+	r.mu.Lock()
+	client, ok := r.clients[server.ID]
+	r.mu.Unlock()
+	if !ok {
+		return nil, fmt.Errorf("bridge: no dedicated client for server %q", server.ID)
+	}
+
+	timeout := r.holder.stagedSettings().RefreshTimeout
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	settings := r.holder.stagedSettings()
+	limits := upstream.ResolveResourceLimits(upstream.ResourceLimits{
+		MaxPages:     settings.MaxResourcePages,
+		MaxResources: settings.MaxResourcesPerServer,
+	})
+	definitions, err := client.DiscoverResources(ctx, limits)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]storage.Resource, 0, len(definitions))
+	for _, definition := range definitions {
+		if definition == nil {
+			return nil, errors.New("bridge: upstream returned an invalid resource definition")
+		}
+		bridgeURI := core.BridgeResourceURI(server.ID, definition.URI)
+		if decodedServer, decodedRaw, ok := core.ParseBridgeResourceURI(bridgeURI); !ok || decodedServer != server.ID || decodedRaw != definition.URI {
+			return nil, fmt.Errorf("bridge: bridge resource URI does not round-trip for server %q", server.ID)
+		}
+		row := storage.Resource{
+			ServerID:    server.ID,
+			RawURI:      definition.URI,
+			Name:        definition.Name,
+			Title:       definition.Title,
+			Description: definition.Description,
+			MIMEType:    definition.MIMEType,
+			Size:        definition.Size,
+		}
+		if len(definition.Icons) > 0 {
+			icons, err := json.Marshal(definition.Icons)
+			if err != nil {
+				return nil, fmt.Errorf("bridge: encode resource icons for server %q: %w", server.ID, err)
+			}
+			row.Icons = icons
+		}
+		if definition.Annotations != nil {
+			annotations, err := json.Marshal(definition.Annotations)
+			if err != nil {
+				return nil, fmt.Errorf("bridge: encode resource annotations for server %q: %w", server.ID, err)
+			}
+			row.Annotations = annotations
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
 // close releases one dedicated runtime and drops it when it is still current.
 func (r *upstreamRegistry) close(client core.Upstream) error {
 	dedicated, ok := client.(*upstream.Dedicated)
@@ -461,6 +523,10 @@ func publishObserver(holder *configHolder, checks *localChecks, state *service.R
 			connected := health.Availability == service.AvailabilityAvailable
 			state.SetServer(serverID, connected, complete, health.Reason)
 			metrics.SetCatalogTools(serverID, tools[serverID])
+			if counts := assembly.ResourceCounts(); counts != nil {
+				count := counts[serverID]
+				metrics.SetCatalogResources(serverID, count.Static, count.Template)
+			}
 			if complete && !health.LastSuccessAt.IsZero() {
 				metrics.SetCatalogAge(serverID, now.Sub(health.LastSuccessAt).Seconds())
 			}
@@ -629,6 +695,18 @@ func durableLoader(store *storage.Store) func() (*storage.Snapshot, error) {
 func promptLoader(store *storage.Store) func() (*storage.PromptSnapshot, error) {
 	return func() (*storage.PromptSnapshot, error) {
 		snapshot, err := store.LoadPrompts()
+		if errors.Is(err, storage.ErrNoSnapshot) {
+			return nil, nil
+		}
+		return snapshot, err
+	}
+}
+
+// resourceLoader reads the durable resource snapshot. A missing file is not
+// an error: a bridge that has never persisted a resource simply has none.
+func resourceLoader(store *storage.Store) func() (*storage.ResourceSnapshot, error) {
+	return func() (*storage.ResourceSnapshot, error) {
+		snapshot, err := store.LoadResources()
 		if errors.Is(err, storage.ErrNoSnapshot) {
 			return nil, nil
 		}

@@ -36,15 +36,16 @@ type publicProjection struct {
 }
 
 type projectedServer struct {
-	ID              string              `json:"id"`
-	Endpoint        string              `json:"endpoint"`
-	Limits          map[string]any      `json:"limits,omitempty"`
-	PromptsDisabled bool                `json:"prompts_disabled"`
-	Stateless       bool                `json:"stateless"`
-	Credentials     map[string]any      `json:"credentials,omitempty"`
-	ToolMetadata    *ToolMetadataConfig `json:"tool_metadata,omitempty"`
-	Tags            []string            `json:"tags,omitempty"`
-	Aliases         []string            `json:"aliases,omitempty"`
+	ID                string              `json:"id"`
+	Endpoint          string              `json:"endpoint"`
+	Limits            map[string]any      `json:"limits,omitempty"`
+	PromptsDisabled   bool                `json:"prompts_disabled"`
+	ResourcesDisabled bool                `json:"resources_disabled"`
+	Stateless         bool                `json:"stateless"`
+	Credentials       map[string]any      `json:"credentials,omitempty"`
+	ToolMetadata      *ToolMetadataConfig `json:"tool_metadata,omitempty"`
+	Tags              []string            `json:"tags,omitempty"`
+	Aliases           []string            `json:"aliases,omitempty"`
 }
 
 // Fingerprint returns the stable public identity of the configuration: a
@@ -68,15 +69,16 @@ func (c Config) Fingerprint() string {
 	}
 	for _, server := range c.Servers {
 		projection.Servers = append(projection.Servers, projectedServer{
-			ID:              server.ID,
-			Endpoint:        server.Endpoint,
-			PromptsDisabled: server.PromptsDisabled,
-			Stateless:       server.ServerStateless(),
-			Limits:          server.Limits,
-			Credentials:     server.Credentials,
-			ToolMetadata:    server.ToolMetadata,
-			Tags:            NormalizeVocabulary(server.Tags),
-			Aliases:         NormalizeVocabulary(server.Aliases),
+			ID:                server.ID,
+			Endpoint:          server.Endpoint,
+			PromptsDisabled:   server.PromptsDisabled,
+			ResourcesDisabled: server.ResourcesDisabled,
+			Stateless:         server.ServerStateless(),
+			Limits:            server.Limits,
+			Credentials:       server.Credentials,
+			ToolMetadata:      server.ToolMetadata,
+			Tags:              NormalizeVocabulary(server.Tags),
+			Aliases:           NormalizeVocabulary(server.Aliases),
 		})
 	}
 	if projection.Servers == nil {

@@ -41,6 +41,9 @@ catalog:
   max_tools_per_server: 10000
   max_tools_total: 20000
   max_pages_per_server: 1000
+  # max_resources_per_server bounds the total static resources discovered per
+  # server per refresh (1..10000). Absent applies the 1000-resource default.
+  # max_resources_per_server: 1000
   max_schema_bytes: 262144
   max_description_bytes: 32768
 search:
@@ -109,6 +112,10 @@ servers:
     # Native prompt pass-through is enabled per server by default; set this to
     # true to exclude one server from prompt discovery and exposure.
     prompts_disabled: false
+    # Native resource pass-through is enabled per server by default; set this
+    # to true to exclude one server from resource discovery, exposure, and
+    # persistence.
+    resources_disabled: false
     credentials:
       bearer: {env: PORTAINER_UPSTREAM_TOKEN}
     limits:

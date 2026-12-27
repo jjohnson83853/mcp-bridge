@@ -36,13 +36,14 @@ var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 var pinToolNamePattern = regexp.MustCompile("^[a-zA-Z0-9_-]+$")
 
 type Server struct {
-	ID              string              `yaml:"id"`
-	Endpoint        string              `yaml:"endpoint"`
-	Stateless       *bool               `yaml:"stateless,omitempty"`
-	PromptsDisabled bool                `yaml:"prompts_disabled"`
-	Credentials     map[string]any      `yaml:"credentials,omitempty"`
-	Limits          map[string]any      `yaml:"limits,omitempty"`
-	ToolMetadata    *ToolMetadataConfig `yaml:"tool_metadata,omitempty"`
+	ID                string              `yaml:"id"`
+	Endpoint          string              `yaml:"endpoint"`
+	Stateless         *bool               `yaml:"stateless,omitempty"`
+	PromptsDisabled   bool                `yaml:"prompts_disabled"`
+	ResourcesDisabled bool                `yaml:"resources_disabled"`
+	Credentials       map[string]any      `yaml:"credentials,omitempty"`
+	Limits            map[string]any      `yaml:"limits,omitempty"`
+	ToolMetadata      *ToolMetadataConfig `yaml:"tool_metadata,omitempty"`
 	// Tags and Aliases are the per-server search vocabulary (lowercase-
 	// normalized at Parse). They feed indexed text only and are never
 	// client-visible as vocabulary.
@@ -702,12 +703,12 @@ var fields = map[string]map[string]bool{
 	"http":              set("listen allowed_hosts allowed_origins max_request_bytes requests_per_second burst max_sessions session_idle_timeout"),
 	"operations":        set("listen requests_per_second burst"),
 	"storage":           set("directory max_snapshot_bytes"),
-	"catalog":           set("refresh_interval stale_after max_tools_per_server max_tools_total max_pages_per_server max_schema_bytes max_description_bytes"),
+	"catalog":           set("refresh_interval stale_after max_tools_per_server max_tools_total max_pages_per_server max_resources_per_server max_schema_bytes max_description_bytes"),
 	"search":            set("default_top_k max_top_k timeout query_cache_entries query_cache_ttl keyword_weight embedding_weight rrf_constant indexed_text_max_chars"),
 	"embedding":         set("provider model model_revision base_url dimensions api_key timeout max_concurrency batch_size max_response_bytes"),
 	"client_auth":       set("bearer_tokens session_admission_enabled"),
 	"upstream_defaults": set("connect_timeout call_timeout refresh_timeout max_concurrent_calls max_event_bytes max_response_bytes breaker"),
-	"server":            set("id endpoint prompts_disabled credentials limits tool_metadata stateless tags aliases"), "credentials": set("bearer headers"),
+	"server":            set("id endpoint prompts_disabled resources_disabled credentials limits tool_metadata stateless tags aliases"), "credentials": set("bearer headers"),
 	"retained_results": set("delivery_ceiling_bytes preview_ceiling_bytes max_retained_result_bytes max_bytes_per_namespace max_entries_per_namespace max_bytes_aggregate handle_ttl tombstone_ttl max_upstream_code_bytes max_markers_per_namespace"),
 	"tool_metadata":    set("defaults tools"),
 	"defaults":         set("description title icons annotations _meta tags aliases"),
@@ -993,13 +994,15 @@ func (v *docValidator) validateScalarType(path, section, key string, node *yaml.
 	if section == "server" && (key == "tags" || key == "aliases") {
 		return v.validateVocabularyNode(path, key, node, server)
 	}
-	if section == "server" && key == "prompts_disabled" && (node.Kind != yaml.ScalarNode || node.Tag != "!!bool") {
-		return v.fail(Diagnostic{
-			Key: path, Server: server, Code: "yaml_type", Property: "type", Shape: shapeOf(node),
-			Reason: "prompts_disabled must be a boolean",
-		})
+	if section == "server" && (key == "prompts_disabled" || key == "resources_disabled") {
+		if node.Kind != yaml.ScalarNode || node.Tag != "!!bool" {
+			return v.fail(Diagnostic{
+				Key: path, Server: server, Code: "yaml_type", Property: "type", Shape: shapeOf(node),
+				Reason: key + " must be a boolean",
+			})
+		}
 	}
-	integerFields := set("schema_version max_request_bytes requests_per_second burst max_sessions max_snapshot_bytes max_tools_per_server max_tools_total max_pages_per_server max_schema_bytes max_description_bytes default_top_k max_top_k query_cache_entries rrf_constant dimensions max_concurrency batch_size max_response_bytes max_concurrent_calls max_event_bytes consecutive_failures half_open_probes indexed_text_max_chars")
+	integerFields := set("schema_version max_request_bytes requests_per_second burst max_sessions max_snapshot_bytes max_tools_per_server max_tools_total max_pages_per_server max_resources_per_server max_schema_bytes max_description_bytes default_top_k max_top_k query_cache_entries rrf_constant dimensions max_concurrency batch_size max_response_bytes max_concurrent_calls max_event_bytes consecutive_failures half_open_probes indexed_text_max_chars")
 	sequenceFields := set("allowed_hosts allowed_origins bearer_tokens")
 	if (section == "credentials" && key == "bearer" || section == "embedding" && key == "api_key" || section == "client_auth" && key == "bearer_tokens" || section == "secret" && (key == "env" || key == "file")) && node.Kind == yaml.MappingNode || section == "client_auth" && key == "bearer_tokens" && node.Kind == yaml.SequenceNode {
 		return nil

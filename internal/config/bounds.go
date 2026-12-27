@@ -119,7 +119,8 @@ func validateBoundsAt(node *yaml.Node, path, server, configPath string) *Diagnos
 	bounds := map[string][2]float64{
 		"max_top_k": {1, 50}, "default_top_k": {1, 50}, "max_sessions": {1, 4096}, "max_concurrent_calls": {1, 128},
 		"max_tools_per_server": {1, 10000}, "max_tools_total": {1, 20000}, "max_pages_per_server": {1, 1000},
-		"max_schema_bytes": {1, 262144}, "max_description_bytes": {1, 32768}, "max_snapshot_bytes": {1, 268435456},
+		"max_resources_per_server": {1, 10000},
+		"max_schema_bytes":         {1, 262144}, "max_description_bytes": {1, 32768}, "max_snapshot_bytes": {1, 268435456},
 		"max_request_bytes": {1, 1048576}, "max_event_bytes": {1, 4194304}, "max_response_bytes": {1, 8388608},
 		"dimensions": {1, 4096}, "batch_size": {1, 128}, "max_concurrency": {1, 32}, "query_cache_entries": {0, 4096},
 		"rrf_constant": {1, 1e9}, "slots": {1, 128}, "indexed_text_max_chars": {256, 16384},

@@ -26,8 +26,15 @@ type ReloadDeps struct {
 	// exposes. A failure rejects the whole candidate reload.
 	Discover        func(server config.Server) ([]core.ToolDefinition, error)
 	DiscoverPrompts func(server config.Server) ([]storage.Prompt, error)
-	LoadPrompts     func() (*storage.PromptSnapshot, error)
-	PersistPrompts  func(snapshot *storage.PromptSnapshot) error
+	// DiscoverResources discovers one server's static resources for this
+	// generation (R1). Nil keeps resource handling dormant.
+	DiscoverResources func(server config.Server) ([]storage.Resource, error)
+	LoadPrompts       func() (*storage.PromptSnapshot, error)
+	PersistPrompts    func(snapshot *storage.PromptSnapshot) error
+	// LoadResources restores the previous run's durable resource rows at
+	// startup; PersistResources persists this generation's rows.
+	LoadResources    func() (*storage.ResourceSnapshot, error)
+	PersistResources func(snapshot *storage.ResourceSnapshot) error
 	// Logger receives structured warnings for prompt persistence fallbacks.
 	Logger *observe.Logger
 	// NewClient builds one dedicated upstream client for a server whose
@@ -94,6 +101,9 @@ type Assembly struct {
 	pins        []core.ResolvedPin
 	snapshot    *storage.Snapshot
 	prompts     []storage.Prompt
+	// resources are this generation's published static resource rows. They
+	// are immutable after publication like prompts; Resources returns a copy.
+	resources []storage.Resource
 	// promptEmbeddings are this generation's digest-filtered prompt vectors,
 	// keyed by storage.PromptIdentity. Immutable after publication, like
 	// prompts; PromptEmbeddings returns a deep copy.
@@ -243,6 +253,30 @@ func DormantGrants(policy auth.Policy, bindings []core.Binding) []DormantGrant {
 // Snapshot is the reconciled durable snapshot this generation published.
 func (a *Assembly) Snapshot() *storage.Snapshot { return a.snapshot }
 func (a *Assembly) Prompts() []storage.Prompt   { return append([]storage.Prompt(nil), a.prompts...) }
+
+// Resources returns a deep copy of this generation's published resource rows.
+func (a *Assembly) Resources() []storage.Resource {
+	return append([]storage.Resource(nil), a.resources...)
+}
+
+// ResourceCounts reports this generation's per-server static/template counts
+// for the publication lifecycle gauge (R9/T14). Servers without rows count
+// zero, which publication writes explicitly.
+func (a *Assembly) ResourceCounts() map[string]ResourceCounts {
+	counts := make(map[string]ResourceCounts, len(a.servers))
+	for serverID := range a.servers {
+		counts[serverID] = ResourceCounts{}
+	}
+	for _, row := range a.resources {
+		count, ok := counts[row.ServerID]
+		if !ok {
+			count = ResourceCounts{}
+		}
+		count.Static++
+		counts[row.ServerID] = count
+	}
+	return counts
+}
 
 // PromptEmbeddings returns a deep copy of this generation's prompt vectors,
 // beside Prompts. Callers may mutate the result freely; the generation's own
@@ -802,6 +836,46 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 	next.prompts = promptsForServers(next.prompts, in.candidate.Servers)
 	next.promptEmbeddings = promptEmbeddingsForPrompts(next.promptEmbeddings, next.prompts)
 
+	// Resource seeding (pinned, R4/R6): a non-startup build seeds from the
+	// previous generation; startup restores the durable rows before the
+	// first refresh. Both then filter membership/disabled, and startup
+	// additionally drops rows whose endpoint fingerprint no longer matches.
+	if previous != nil {
+		next.resources = previous.Resources()
+	}
+	if in.mode == buildStartup && in.deps.LoadResources != nil {
+		loaded, err := in.deps.LoadResources()
+		switch {
+		case err == nil && loaded != nil:
+			next.resources = append([]storage.Resource(nil), loaded.Resources...)
+		case err != nil && !errors.Is(err, storage.ErrNoSnapshot):
+			// Corrupt or untrusted rows degrade to empty, never fatal
+			// (spec §8 mirrors the prompt load path).
+			if in.deps.Logger != nil {
+				in.deps.Logger.Log(observe.Entry{
+					Level:     "warn",
+					Event:     "internal_warning",
+					Operation: "resource_load",
+					Outcome:   "degraded",
+					Error:     observe.RuntimeErrorInfo("internal_error"),
+				})
+			}
+		}
+	}
+	next.resources = resourcesForServers(next.resources, in.candidate.Servers)
+	if in.mode == buildStartup {
+		for _, server := range in.candidate.Servers {
+			fingerprint := endpointFingerprint(server.Endpoint)
+			kept := make([]storage.Resource, 0, len(next.resources))
+			for _, row := range next.resources {
+				if row.ServerID != server.ID || row.EndpointFingerprint == fingerprint {
+					kept = append(kept, row)
+				}
+			}
+			next.resources = kept
+		}
+	}
+
 	var created []core.Upstream
 	published := false
 	defer func() {
@@ -853,6 +927,11 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 				next.prompts = replaceServerPrompts(next.prompts, server.ID, discovered)
 			}
 		}
+		if server.ResourcesDisabled {
+			// R7: an opted-out server contributes no rows in any generation,
+			// so stale rows are purged across list, persistence, and lookup.
+			next.resources = replaceServerResources(next.resources, server.ID, nil)
+		}
 		var defs []core.ToolDefinition
 		if in.mode == buildStartup {
 			// No upstream is contacted: the local generation serves whatever
@@ -884,9 +963,32 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 				}
 				outcomes = append(outcomes, serverOutcome{id: server.ID, failed: true, reason: reason})
 			}
+			// R4/R5 (spec auto-decision): a server whose tool discovery
+			// failed contributes no resource rows this generation, so peers
+			// keep serving while the failed server clears.
+			if !server.ResourcesDisabled && in.deps.DiscoverResources != nil {
+				next.resources = replaceServerResources(next.resources, server.ID, nil)
+				in.warnResourceDegraded()
+			}
 		}
 		if err := next.catalog.Register(server.ID, server.Endpoint, defs); err != nil {
 			return nil, fmt.Errorf("service: %s catalog for server %q: %w", in.mode, server.ID, err)
+		}
+		if in.mode != buildStartup && !server.ResourcesDisabled && in.deps.DiscoverResources != nil && runtime.available {
+			rows, err := in.deps.DiscoverResources(server)
+			if err != nil {
+				// R5: a bound exceedance or malformed listing affects only
+				// this server; the refresh still publishes its peers.
+				next.resources = replaceServerResources(next.resources, server.ID, nil)
+				in.warnResourceDegraded()
+			} else {
+				for i := range rows {
+					rows[i].ServerID = server.ID
+					rows[i].EndpointFingerprint = endpointFingerprint(server.Endpoint)
+				}
+				rows = storage.SortResourceRows(rows)
+				next.resources = replaceServerResources(next.resources, server.ID, rows)
+			}
 		}
 		definitions[server.ID] = defs
 		next.servers[server.ID] = runtime
@@ -901,6 +1003,7 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 		}
 		return next.prompts[i].RawName < next.prompts[j].RawName
 	})
+	next.resources = storage.SortResourceRows(next.resources)
 	next.revision = next.catalog.Revision()
 	dormantNow := DormantGrants(frozenPolicy, next.catalog.Bindings())
 	next.dormantGrants = make(map[string]bool, len(dormantNow))
@@ -938,6 +1041,7 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 	}
 	for _, serverID := range reinstated {
 		next.prompts = replaceServerPrompts(next.prompts, serverID, nil)
+		next.resources = replaceServerResources(next.resources, serverID, nil)
 	}
 	for _, outcome := range outcomes {
 		switch {
@@ -1043,6 +1147,23 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 		return nil, fmt.Errorf("service: %s accept runtime: %w", in.mode, err)
 	}
 	if pending {
+		if in.deps.PersistResources != nil {
+			if err := in.deps.PersistResources(&storage.ResourceSnapshot{
+				SchemaVersion: storage.ResourceSchemaVersion,
+				Resources:     storage.SortResourceRows(next.resources),
+			}); err != nil {
+				if in.deps.Logger != nil {
+					in.deps.Logger.Log(observe.Entry{
+						Level:     "warn",
+						Event:     "internal_warning",
+						Operation: "resource_persist",
+						Outcome:   "degraded",
+						Error:     observe.RuntimeErrorInfo("internal_error"),
+					})
+				}
+				return nil, fmt.Errorf("service: %s persist resources: %w", in.mode, err)
+			}
+		}
 		candidatePrompts := &storage.PromptSnapshot{SchemaVersion: storage.PromptSchemaVersion, Prompts: append([]storage.Prompt(nil), next.prompts...), Embeddings: next.PromptEmbeddings()}
 		if err := in.deps.PersistPrompts(candidatePrompts); err != nil {
 			if in.deps.Logger != nil {
@@ -1080,6 +1201,28 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 				if previous != nil {
 					next.prompts = previous.Prompts()
 					next.promptEmbeddings = previous.PromptEmbeddings()
+				}
+			}
+		}
+		if in.mode != buildStartup && in.deps.PersistResources != nil {
+			if err := in.deps.PersistResources(&storage.ResourceSnapshot{
+				SchemaVersion: storage.ResourceSchemaVersion,
+				Resources:     storage.SortResourceRows(next.resources),
+			}); err != nil {
+				if in.deps.Logger != nil {
+					in.deps.Logger.Log(observe.Entry{
+						Level:     "warn",
+						Event:     "internal_warning",
+						Operation: "resource_persist",
+						Outcome:   "degraded",
+						Error:     observe.RuntimeErrorInfo("internal_error"),
+					})
+				}
+				if previous != nil {
+					// A persistence fallback restores the previous
+					// generation's rows, so serving stays consistent with
+					// what resources.json last durably held.
+					next.resources = previous.Resources()
 				}
 			}
 		}
@@ -1224,6 +1367,56 @@ func replaceServerPrompts(current []storage.Prompt, serverID string, replacement
 		}
 	}
 	return updated
+}
+
+// resourcesForServers filters resource rows to the configured, non-opted-out
+// membership of this build (R1/R7).
+func resourcesForServers(resources []storage.Resource, servers []config.Server) []storage.Resource {
+	allowed := make(map[string]bool, len(servers))
+	for _, server := range servers {
+		if !server.ResourcesDisabled {
+			allowed[server.ID] = true
+		}
+	}
+	filtered := make([]storage.Resource, 0, len(resources))
+	for _, row := range resources {
+		if allowed[row.ServerID] {
+			filtered = append(filtered, row)
+		}
+	}
+	return filtered
+}
+
+// replaceServerResources swaps one server's rows for the replacement,
+// returning a new slice; the input is never mutated.
+func replaceServerResources(current []storage.Resource, serverID string, replacement []storage.Resource) []storage.Resource {
+	updated := make([]storage.Resource, 0, len(current)+len(replacement))
+	for _, row := range current {
+		if row.ServerID != serverID {
+			updated = append(updated, row)
+		}
+	}
+	for _, row := range replacement {
+		if row.ServerID == serverID {
+			updated = append(updated, row)
+		}
+	}
+	return updated
+}
+
+// warnResourceDegraded emits the bounded per-server resource-discovery
+// degradation record: operation refresh, outcome degraded, no URI, name,
+// or title (spec §7).
+func (in buildInput) warnResourceDegraded() {
+	if in.deps.Logger != nil {
+		in.deps.Logger.Log(observe.Entry{
+			Level:     "warn",
+			Event:     "internal_warning",
+			Operation: "refresh",
+			Outcome:   "degraded",
+			Error:     observe.RuntimeErrorInfo("internal_error"),
+		})
+	}
 }
 
 // reconcileBase is the durable snapshot a build reconciles its membership

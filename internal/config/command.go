@@ -27,6 +27,13 @@ type Command struct {
 	RefreshInterval time.Duration
 	StaleAfter      time.Duration
 
+	// MaxResourcePages and MaxResourcesPerServer bound per-server resource
+	// discovery (optional catalog settings). A zero value means the operator
+	// did not configure the cap; discovery applies the upstream defaults
+	// (1000 pages, 1000 resources).
+	MaxResourcePages      int
+	MaxResourcesPerServer int
+
 	ConnectTimeout      time.Duration
 	CallTimeout         time.Duration
 	RefreshTimeout      time.Duration
@@ -129,6 +136,15 @@ func (c Config) Command() (Command, error) {
 	// (the search layer applies its default); present must be correctly typed.
 	if err == nil {
 		err = readOptionalSetting(c, "search", "indexed_text_max_chars", &settings.Search.IndexedTextMaxChars)
+	}
+	// Resource discovery caps are OPTIONAL (plan §4.6/R5): absent leaves the
+	// raw zero, which discovery maps onto the upstream defaults; present
+	// values must be integers within the documented bounds.
+	if err == nil {
+		err = readOptionalSetting(c, "catalog", "max_pages_per_server", &settings.MaxResourcePages)
+	}
+	if err == nil {
+		err = readOptionalSetting(c, "catalog", "max_resources_per_server", &settings.MaxResourcesPerServer)
 	}
 	// The host/origin lists are OPTIONAL: an absent key leaves the slice nil
 	// and disables the check (plan §4.5/§4.6), unlike every other value above.

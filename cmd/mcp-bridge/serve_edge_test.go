@@ -378,6 +378,7 @@ func TestPublishedFailureKeepsAcceptedAdmissionBounds(t *testing.T) {
 	err = publishAcceptedAssembly(
 		accepted,
 		func(*service.Assembly) {},
+		func(*service.Assembly) {},
 		func(*service.Assembly) error { return projectionErr },
 		func(*service.Assembly) { holder.commit() },
 	)

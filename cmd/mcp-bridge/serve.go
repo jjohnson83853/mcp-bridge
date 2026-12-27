@@ -37,16 +37,18 @@ var serveListenerFn = serveListener
 // ReloadDeps construction in serve, plus the settings whose raw
 // indexed-text budget the durable rows render at.
 type serveReloadDepsInput struct {
-	registry       *upstreamRegistry
-	persist        func(snapshot *storage.Snapshot) error
-	loadPrompts    func() (*storage.PromptSnapshot, error)
-	persistPrompts func(snapshot *storage.PromptSnapshot) error
-	embed          func(documents []search.Document) ([]storage.Embedding, error)
-	modelDigest    string
-	systemScope    string
-	logger         *observe.Logger
-	settings       config.Command
-	metrics        *observe.Metrics
+	registry         *upstreamRegistry
+	persist          func(snapshot *storage.Snapshot) error
+	loadPrompts      func() (*storage.PromptSnapshot, error)
+	persistPrompts   func(snapshot *storage.PromptSnapshot) error
+	loadResources    func() (*storage.ResourceSnapshot, error)
+	persistResources func(snapshot *storage.ResourceSnapshot) error
+	embed            func(documents []search.Document) ([]storage.Embedding, error)
+	modelDigest      string
+	systemScope      string
+	logger           *observe.Logger
+	settings         config.Command
+	metrics          *observe.Metrics
 }
 
 // newServeReloadDeps is the sole production service.ReloadDeps construction
@@ -57,10 +59,13 @@ func newServeReloadDeps(input serveReloadDepsInput) service.ReloadDeps {
 	return service.ReloadDeps{
 		Discover:            input.registry.discover,
 		DiscoverPrompts:     input.registry.discoverPrompts,
+		DiscoverResources:   input.registry.discoverResources,
 		NewClient:           input.registry.newClient,
 		Persist:             input.persist,
 		LoadPrompts:         input.loadPrompts,
 		PersistPrompts:      input.persistPrompts,
+		LoadResources:       input.loadResources,
+		PersistResources:    input.persistResources,
 		Embed:               input.embed,
 		Close:               input.registry.close,
 		Now:                 time.Now,
@@ -223,6 +228,7 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 	// PromptSurface is created BEFORE NewToolSurface and injected as the
 	// prompt-definition source; its SetMetrics/Register order is unchanged.
 	promptSurface := service.NewPromptSurface(runtime, func(message string) { operatorLogf("prompt publication rejected: %s", message) })
+	resourceSurface := service.NewResourceSurface(runtime, func(message string) { operatorLogf("resource publication rejected: %s", message) })
 	resolverCell := &principalResolverCell{}
 	denialRecorder := observe.NewAuthorizationDenialRecorder(logger, metrics)
 	surface, err := service.NewToolSurface(runtime, service.ToolSurfaceConfig{
@@ -237,6 +243,7 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 		Resolver:        resolverCell,
 		DenialRecorder:  denialRecorder,
 		PromptSource:    promptSurface,
+		ResourceSource:  resourceSurface,
 		TransitionStore: store,
 	})
 	if err != nil {
@@ -248,6 +255,7 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 	}
 	promptSurface.SetMetrics(metrics)
 	promptSurface.Register(server)
+	resourceSurface.Register(server)
 
 	registry := newUpstreamRegistry(holder, logger)
 	published := publishObserver(holder, checks, readiness, metrics)
@@ -261,6 +269,14 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 	}
 	persistPrompts := func(snapshot *storage.PromptSnapshot) error {
 		if err := store.SavePrompts(snapshot); err != nil {
+			checks.storage(false)
+			return err
+		}
+		checks.storage(true)
+		return nil
+	}
+	persistResources := func(snapshot *storage.ResourceSnapshot) error {
+		if err := store.SaveResources(snapshot); err != nil {
 			checks.storage(false)
 			return err
 		}
@@ -351,23 +367,25 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 				published(nil)
 			},
 			ReloadDeps: newServeReloadDeps(serveReloadDepsInput{
-				registry:       registry,
-				persist:        persist,
-				loadPrompts:    promptLoader(store),
-				persistPrompts: persistPrompts,
-				embed:          embedder(provider, model, settings.Embedding, settings.Search.IndexedTextMaxChars),
-				modelDigest:    model.Digest(),
-				systemScope:    authCfg.SystemScope,
-				logger:         logger,
-				settings:       settings,
-				metrics:        metrics,
+				registry:         registry,
+				persist:          persist,
+				loadPrompts:      promptLoader(store),
+				persistPrompts:   persistPrompts,
+				loadResources:    resourceLoader(store),
+				persistResources: persistResources,
+				embed:            embedder(provider, model, settings.Embedding, settings.Search.IndexedTextMaxChars),
+				modelDigest:      model.Digest(),
+				systemScope:      authCfg.SystemScope,
+				logger:           logger,
+				settings:         settings,
+				metrics:          metrics,
 			})},
 		Interval:      settings.RefreshInterval,
 		Signals:       reloads,
 		Metrics:       func(serverID, status, reason string) { metrics.RecordRefresh(serverID, status, reason) },
 		ReloadMetrics: func(outcome, reason string) { metrics.RecordReload(outcome, orNone(reason)) },
 		Published: func(assembly *service.Assembly) error {
-			return publishAcceptedAssembly(assembly, promptSurface.Published, surface.Published, published)
+			return publishAcceptedAssembly(assembly, promptSurface.Published, resourceSurface.Published, surface.Published, published)
 		},
 		Logf:   operatorLogf,
 		Logger: logger,
@@ -498,10 +516,12 @@ func firstError(first, second error) error {
 func publishAcceptedAssembly(
 	assembly *service.Assembly,
 	publishPrompts func(*service.Assembly),
+	publishResources func(*service.Assembly),
 	publishProjection func(*service.Assembly) error,
 	publishObserver func(*service.Assembly),
 ) error {
 	publishPrompts(assembly)
+	publishResources(assembly)
 	err := publishProjection(assembly)
 	publishObserver(assembly)
 	return err

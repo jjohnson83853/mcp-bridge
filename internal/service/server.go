@@ -20,8 +20,9 @@ func NewMCPServerWithPageSize(pageSize int) *mcp.Server {
 		pageSize = 0
 	}
 	return mcp.NewServer(&mcp.Implementation{Name: "mcp-bridge", Version: "1"}, &mcp.ServerOptions{
-		HasPrompts: true,
-		PageSize:   pageSize,
+		HasPrompts:   true,
+		HasResources: true,
+		PageSize:     pageSize,
 		SetCacheable: func(_ context.Context, req mcp.Request, c *mcp.Cacheable) {
 			if req == nil || c == nil {
 				return

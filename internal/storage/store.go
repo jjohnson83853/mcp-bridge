@@ -16,11 +16,12 @@ import (
 
 // Store layout constants (plan §4.9).
 const (
-	SnapshotFile       = "snapshot.json"
-	lockFile           = ".writer.lock"
-	PromptSnapshotFile = "prompts.json"
-	directoryMode      = 0o700
-	fileMode           = 0o600
+	SnapshotFile         = "snapshot.json"
+	lockFile             = ".writer.lock"
+	PromptSnapshotFile   = "prompts.json"
+	ResourceSnapshotFile = "resources.json"
+	directoryMode        = 0o700
+	fileMode             = 0o600
 )
 
 // Sentinel errors the bridge maps onto its own failure vocabulary.
@@ -32,12 +33,13 @@ var (
 
 // Store owns one private state directory with a single exclusive writer.
 type Store struct {
-	directory     string
-	lock          *os.File
-	sequence      uint64
-	trusted       bool
-	closed        bool
-	promptTrusted bool
+	directory       string
+	lock            *os.File
+	sequence        uint64
+	trusted         bool
+	closed          bool
+	promptTrusted   bool
+	resourceTrusted bool
 
 	// publishMu serializes sequence allocation across every publish path
 	// (snapshot publish and publishFile for prompts/transitions), so temp
@@ -109,8 +111,76 @@ func (s *Store) SetMetrics(m *observe.Metrics) {
 }
 
 // Path is the published snapshot path.
-func (s *Store) Path() string       { return filepath.Join(s.directory, SnapshotFile) }
-func (s *Store) PromptPath() string { return filepath.Join(s.directory, PromptSnapshotFile) }
+func (s *Store) Path() string         { return filepath.Join(s.directory, SnapshotFile) }
+func (s *Store) PromptPath() string   { return filepath.Join(s.directory, PromptSnapshotFile) }
+func (s *Store) ResourcePath() string { return filepath.Join(s.directory, ResourceSnapshotFile) }
+
+func (s *Store) LoadResources() (*ResourceSnapshot, error) {
+	raw, err := os.ReadFile(s.ResourcePath())
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, ErrNoSnapshot
+		}
+		return nil, fmt.Errorf("storage: read resource snapshot: %w", err)
+	}
+	resources, _, err := decodeResourceSnapshot(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
+	}
+	s.resourceTrusted = true
+	return resources, nil
+}
+
+func (s *Store) SaveResources(resources *ResourceSnapshot) error {
+	if s == nil || s.closed {
+		return errors.New("storage: store is closed")
+	}
+	if resources == nil {
+		return errors.New("storage: nil resource snapshot")
+	}
+	if err := resources.Validate(); err != nil {
+		return err
+	}
+	if !s.resourceTrusted {
+		if _, err := s.LoadResources(); err != nil && !errors.Is(err, ErrNoSnapshot) {
+			return fmt.Errorf("storage: refusing to overwrite untrusted resource snapshot: %w", err)
+		}
+	}
+	checksum, err := resources.ChecksumValue()
+	if err != nil {
+		return err
+	}
+	resources.Checksum = checksum
+	encoded, err := json.Marshal(resources)
+	if err != nil {
+		return fmt.Errorf("storage: encode resource snapshot: %w", err)
+	}
+	if err := s.publishFile(ResourceSnapshotFile, encoded); err != nil {
+		return err
+	}
+	s.resourceTrusted = true
+	return nil
+}
+
+func decodeResourceSnapshot(raw []byte) (*ResourceSnapshot, Reason, error) {
+	resources := &ResourceSnapshot{}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(resources); err != nil {
+		return nil, ReasonCorruptJSON, fmt.Errorf("decode resource snapshot: %v", err)
+	}
+	if err := decoder.Decode(new(struct{})); !errors.Is(err, io.EOF) {
+		return nil, ReasonCorruptJSON, errors.New("trailing resource snapshot data")
+	}
+	if err := resources.Validate(); err != nil {
+		return nil, ReasonValidationFailure, err
+	}
+	checksum, err := resources.ChecksumValue()
+	if err != nil || resources.Checksum != checksum {
+		return nil, ReasonChecksumMismatch, errors.New("resource checksum mismatch")
+	}
+	return resources, "", nil
+}
 
 func (s *Store) LoadPrompts() (*PromptSnapshot, error) {
 	raw, err := os.ReadFile(s.PromptPath())

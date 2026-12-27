@@ -55,6 +55,9 @@ type ToolSurfaceConfig struct {
 	// PromptSource supplies prompt name -> server definitions for the
 	// prompts/list server filter. Nil fails closed when Enabled.
 	PromptSource PromptDefinitionSource
+	// ResourceSource supplies bridge resource URI -> server definitions for
+	// the resources/list server filter. Nil fails closed when Enabled.
+	ResourceSource ResourceDefinitionSource
 
 	// TransitionStore is the injected durable store carrying co-occurrence
 	// transitions (DC-19: the already-open production store, never a
@@ -299,6 +302,34 @@ func (t *ToolSurface) filterPromptList(p *auth.Principal, prompts []*mcp.Prompt)
 		}
 		filtered = append(filtered, prompt)
 	}
+	return filtered
+}
+
+// filterResourceList drops resources whose owning server the principal may
+// not use and sorts the remainder deterministically by bridge URI. When
+// Enabled, a nil source or unknown URI fails closed (hidden).
+func (t *ToolSurface) filterResourceList(p *auth.Principal, resources []*mcp.Resource) []*mcp.Resource {
+	defs := ResourceDefinitions(nil)
+	if t.cfg.Policy.Enabled {
+		if t.cfg.ResourceSource == nil {
+			return nil
+		}
+		defs = t.cfg.ResourceSource.Definitions()
+	}
+	filtered := make([]*mcp.Resource, 0, len(resources))
+	for _, resource := range resources {
+		if resource == nil {
+			continue
+		}
+		if t.cfg.Policy.Enabled {
+			serverID, ok := defs[resource.URI]
+			if !ok || !t.allowsServer(p, serverID) {
+				continue
+			}
+		}
+		filtered = append(filtered, resource)
+	}
+	sort.Slice(filtered, func(i, j int) bool { return filtered[i].URI < filtered[j].URI })
 	return filtered
 }
 

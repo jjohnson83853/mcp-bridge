@@ -488,6 +488,91 @@ func discoverPromptPages(ctx context.Context, serverID string, list func(context
 	return prompts, nil
 }
 
+// ResourceLimits bound one server's per-refresh resource discovery. A
+// non-positive limit is treated as its upstream default (1000).
+type ResourceLimits struct {
+	MaxPages     int
+	MaxResources int
+}
+
+// defaultResourcePages and defaultResourceResources are the upstream defaults
+// applied when the optional catalog caps are not configured (spec §4).
+const (
+	defaultResourcePages     = 1000
+	defaultResourceResources = 1000
+)
+
+// ErrResourceLimitExceeded is the typed bound-exceedance error (R5): a page
+// cap or total cap breach aborts only that server's discovery.
+var ErrResourceLimitExceeded = errors.New("upstream: resource discovery bound exceeded")
+
+// ResolveResourceLimits maps zero caps onto the upstream defaults.
+func ResolveResourceLimits(limits ResourceLimits) ResourceLimits {
+	if limits.MaxPages <= 0 {
+		limits.MaxPages = defaultResourcePages
+	}
+	if limits.MaxResources <= 0 {
+		limits.MaxResources = defaultResourceResources
+	}
+	return limits
+}
+
+// DiscoverResources returns the complete static resource list only when the
+// initialized upstream advertises resource support. Discovery is bounded by
+// the page cap and the total-resource cap: exceeding either returns the typed
+// bound error without truncation (R5). Exact duplicate raw URIs are
+// deduplicated keeping the first occurrence; rows stay in transported order.
+func (d *Dedicated) DiscoverResources(ctx context.Context, limits ResourceLimits) ([]*mcp.Resource, error) {
+	session, err := d.sessionFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	initialized := session.InitializeResult()
+	if initialized == nil || initialized.Capabilities == nil || initialized.Capabilities.Resources == nil {
+		return nil, nil
+	}
+	return discoverResourcePages(ctx, d.client.ID, ResolveResourceLimits(limits), func(ctx context.Context, cursor string) (*mcp.ListResourcesResult, error) {
+		return session.ListResources(ctx, &mcp.ListResourcesParams{Cursor: cursor})
+	})
+}
+
+func discoverResourcePages(ctx context.Context, serverID string, limits ResourceLimits, list func(context.Context, string) (*mcp.ListResourcesResult, error)) ([]*mcp.Resource, error) {
+	var resources []*mcp.Resource
+	seen := make(map[string]bool, limits.MaxResources)
+	cursor := ""
+	for page := 0; page < limits.MaxPages; page++ {
+		result, err := list(ctx, cursor)
+		if err != nil {
+			return nil, fmt.Errorf("upstream: discover resources %s: %w", serverID, err)
+		}
+		if result == nil {
+			return nil, fmt.Errorf("upstream: discover resources %s: empty page", serverID)
+		}
+		for _, resource := range result.Resources {
+			if resource == nil || resource.URI == "" || resource.Name == "" {
+				return nil, fmt.Errorf("upstream: discover resources %s: resource without a URI or name", serverID)
+			}
+			if seen[resource.URI] {
+				continue
+			}
+			if len(resources) >= limits.MaxResources {
+				return nil, fmt.Errorf("upstream: discover resources %s: total bound %d exceeded: %w", serverID, limits.MaxResources, ErrResourceLimitExceeded)
+			}
+			seen[resource.URI] = true
+			resources = append(resources, resource)
+		}
+		if result.NextCursor == "" {
+			return resources, nil
+		}
+		if result.NextCursor == cursor {
+			return nil, fmt.Errorf("upstream: discover resources %s: pagination cursor did not advance", serverID)
+		}
+		cursor = result.NextCursor
+	}
+	// One more page was still pending when the page cap was reached.
+	return nil, fmt.Errorf("upstream: discover resources %s: page bound %d exceeded: %w", serverID, limits.MaxPages, ErrResourceLimitExceeded)
+}
+
 // CallTool implements core.Upstream. pub is carried for provenance only; the
 // exact raw args bytes reach upstream unchanged. It performs at most one
 // upstream execution and reports failures as safe, payload-free outcomes.
