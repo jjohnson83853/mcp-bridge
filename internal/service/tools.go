@@ -1032,12 +1032,16 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 			filtered.Results = append(filtered.Results, result)
 		}
 	}
+	if !request.IncludeServers {
+		filtered.Backends = nil
+	}
 	if t.cfg.Policy.Enabled {
 		// Intersect the servers block and upstream degraded entries with
 		// the principal-visible set: a server grant, or an allowed
 		// published binding or get-able prompt (absent servers have none,
 		// so they are visible only via a server grant). Global reasons
-		// are unchanged.
+		// are unchanged. Backends are copied only for the opt-in branch;
+		// the default path allocates no server rows.
 		allowedBinding := map[string]bool{}
 		if catalogBridge := assembly.Catalog(); catalogBridge != nil {
 			for _, binding := range catalogBridge.Bindings() {
@@ -1054,10 +1058,12 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 		visible := func(serverID string) bool {
 			return t.allowsServer(principal, serverID) || allowedBinding[serverID]
 		}
-		filtered.Backends = make([]search.Backend, 0, len(response.Backends))
-		for _, backend := range response.Backends {
-			if visible(backend.Server) {
-				filtered.Backends = append(filtered.Backends, backend)
+		if request.IncludeServers {
+			filtered.Backends = make([]search.Backend, 0, len(response.Backends))
+			for _, backend := range response.Backends {
+				if visible(backend.Server) {
+					filtered.Backends = append(filtered.Backends, backend)
+				}
 			}
 		}
 		filtered.DegradedReasons = make([]string, 0, len(response.DegradedReasons))
@@ -1071,7 +1077,7 @@ func (t *ToolSurface) searchTools(ctx context.Context, req *mcp.CallToolRequest)
 			filtered.DegradedReasons = append(filtered.DegradedReasons, reason)
 		}
 	}
-	payload := searchPayloadForCaller(filtered, response, t.cfg.Policy.Enabled)
+	payload := searchPayloadForCaller(filtered, response, t.cfg.Policy.Enabled, request.IncludeServers)
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return errorResult(codeInternalError, "failed to marshal search response", core.ExecutionNotStarted), nil
@@ -2089,15 +2095,12 @@ func searchDescriptionJSONRuneBytes(r rune) int {
 	return utf8.RuneLen(r)
 }
 
-// searchPayload renders one search response with the §4.4 field names.
-func searchPayload(response search.Response) map[string]any {
-	return searchPayloadForCaller(response, response, false)
-}
-
 // searchPayloadForCaller renders the (possibly filtered) results; when
 // Enabled, match_count is omitted and truncated reflects the PRE-filter
-// page (pre.MatchCount > len(pre.Results)).
-func searchPayloadForCaller(response, preFilter search.Response, enabled bool) map[string]any {
+// page (pre.MatchCount > len(pre.Results)). Root servers rows are rendered
+// only when includeServers is true, and the shared backend slice is never
+// sorted in place.
+func searchPayloadForCaller(response, preFilter search.Response, enabled bool, includeServers bool) map[string]any {
 	results := make([]map[string]any, 0, len(response.Results))
 	for _, result := range response.Results {
 		description := boundSearchDescription(normalizeSearchDescription(result.Description))
@@ -2130,25 +2133,27 @@ func searchPayloadForCaller(response, preFilter search.Response, enabled bool) m
 	}
 	reasons := make([]string, 0, len(response.DegradedReasons))
 	reasons = append(reasons, response.DegradedReasons...)
-	backends := make([]search.Backend, len(response.Backends))
-	copy(backends, response.Backends)
-	sort.Slice(backends, func(i, j int) bool { return backends[i].Server < backends[j].Server })
-	servers := make([]map[string]any, 0, len(backends))
-	for _, backend := range backends {
-		servers = append(servers, map[string]any{
-			"server":       backend.Server,
-			"status":       backend.Status,
-			"availability": backend.Availability,
-			"reason":       backend.Reason,
-			"tools":        backend.Tools,
-		})
-	}
 	payload := map[string]any{
 		"catalog_revision": response.CatalogRevision,
 		"mode":             response.Mode,
 		"degraded_reasons": reasons,
 		"results":          results,
-		"servers":          servers,
+	}
+	if includeServers {
+		backends := make([]search.Backend, len(response.Backends))
+		copy(backends, response.Backends)
+		sort.Slice(backends, func(i, j int) bool { return backends[i].Server < backends[j].Server })
+		servers := make([]map[string]any, 0, len(backends))
+		for _, backend := range backends {
+			servers = append(servers, map[string]any{
+				"server":       backend.Server,
+				"status":       backend.Status,
+				"availability": backend.Availability,
+				"reason":       backend.Reason,
+				"tools":        backend.Tools,
+			})
+		}
+		payload["servers"] = servers
 	}
 	if enabled {
 		if preFilter.MatchCount > len(preFilter.Results) {

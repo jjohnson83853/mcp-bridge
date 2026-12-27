@@ -382,8 +382,37 @@ func TestAuthorizationSearchFiltersSilently(t *testing.T) {
 func TestAuthorizationSearchBackfillsAuthorizedPage(t *testing.T) {
 	h := newAuthzBackfillHarness(t)
 	before := h.authzLines()
-	res, err := h.client.CallTool(context.Background(), &mcp.CallToolParams{
+	defaultRes, err := h.client.CallTool(context.Background(), &mcp.CallToolParams{
 		Name: catalog.ToolSearchTools, Arguments: json.RawMessage(`{"query":"apple","top_k":2}`),
+	})
+	if err != nil || defaultRes == nil || defaultRes.IsError {
+		t.Fatalf("search_tools default: err=%v res=%#v", err, structuredResult(defaultRes))
+	}
+	var defaultSC map[string]any
+	if sc, ok := defaultRes.StructuredContent.(map[string]any); ok {
+		defaultSC = sc
+	} else {
+		raw, _ := json.Marshal(defaultRes.StructuredContent)
+		if err := json.Unmarshal(raw, &defaultSC); err != nil {
+			t.Fatalf("decode default search structured content: %v", err)
+		}
+	}
+	if _, present := defaultSC["servers"]; present {
+		t.Fatalf("default policy-enabled search emitted servers block: %#v", defaultSC["servers"])
+	}
+	defaultResults := authzDecodeRows(t, defaultSC["results"])
+	if len(defaultResults) != 2 {
+		t.Fatalf("default search results = %#v; want a full authorized page of 2", defaultSC["results"])
+	}
+	for _, r := range defaultResults {
+		name, _ := r["tool_name"].(string)
+		if name != effectiveWireName("alpha", "zza_allowed") && name != effectiveWireName("alpha", "zzb_allowed") {
+			t.Fatalf("default search result %q leaked an unauthorized row: %#v", name, defaultResults)
+		}
+	}
+
+	res, err := h.client.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: catalog.ToolSearchTools, Arguments: json.RawMessage(`{"query":"apple","top_k":2,"include_servers":true}`),
 	})
 	if err != nil || res == nil || res.IsError {
 		t.Fatalf("search_tools: err=%v res=%#v", err, structuredResult(res))
@@ -415,6 +444,11 @@ func TestAuthorizationSearchBackfillsAuthorizedPage(t *testing.T) {
 			t.Fatalf("search result kind = %v; want tool", r["kind"])
 		}
 	}
+	defaultResultsJSON, _ := json.Marshal(defaultSC["results"])
+	optInResultsJSON, _ := json.Marshal(sc["results"])
+	if string(defaultResultsJSON) != string(optInResultsJSON) {
+		t.Fatalf("opt-in changed results:\ndefault = %s\nopt-in  = %s", defaultResultsJSON, optInResultsJSON)
+	}
 	// A visible server row keeps its full-snapshot tools count under policy.
 	servers := authzDecodeRows(t, sc["servers"])
 	found := false
@@ -424,6 +458,9 @@ func TestAuthorizationSearchBackfillsAuthorizedPage(t *testing.T) {
 			if row["tools"] != float64(4) {
 				t.Fatalf("visible alpha row tools = %v; want full-snapshot count 4", row["tools"])
 			}
+		}
+		if row["server"] == "beta" {
+			t.Fatalf("opt-in servers leaked hidden beta: %#v", servers)
 		}
 	}
 	if !found {
@@ -546,7 +583,7 @@ func newPromptAuthzHarness(t *testing.T, opts promptAuthzOptions) *authzHarness 
 
 func promptAuthzSearch(t *testing.T, h *authzHarness, query string) (map[string]any, []map[string]any) {
 	t.Helper()
-	args, _ := json.Marshal(map[string]any{"query": query})
+	args, _ := json.Marshal(map[string]any{"query": query, "include_servers": true})
 	res, err := h.client.CallTool(context.Background(), &mcp.CallToolParams{Name: catalog.ToolSearchTools, Arguments: json.RawMessage(args)})
 	if err != nil {
 		t.Fatalf("search_tools: %v", err)

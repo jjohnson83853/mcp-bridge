@@ -716,9 +716,9 @@ func TestLoggingContractDocumentsR8EventsAndSchemaEvolution(t *testing.T) {
 func TestLoggingContractDocumentsBindingReinstatedAndWarningVariants(t *testing.T) {
 	document := readLoggingContract(t)
 	for _, row := range []string{
-		"| `internal_warning` | `reload`, `prompt_load`, `prompt_persist` | `warn` / `failure` or `degraded` |",
+		"| `internal_warning` | `reload`, `prompt_load`, `prompt_persist`, `resource_load`, `resource_persist`, `refresh` | `warn` / `failure` or `degraded` |",
 		"| `binding_reinstated` | `startup`, `reload` | `warn` / `degraded` |",
-		"| `internal_warning` | `warn` | `prompt_load` or `prompt_persist` | `degraded` | `internal_error` | `internal` | `false` | `inspect the bridge logs and configuration` | `bridge encountered an internal warning` |",
+		"| `internal_warning` | `warn` | `prompt_load`, `prompt_persist`, `resource_load`, `resource_persist`, or `refresh` | `degraded` | `internal_error` | `internal` | `false` | `inspect the bridge logs and configuration` | `bridge encountered an internal warning` |",
 		"| `binding_reinstated` | `warn` | `startup`, `reload` | `degraded` | — | — | — | — | `configured server binding reinstated` |",
 	} {
 		if !strings.Contains(document, row) {

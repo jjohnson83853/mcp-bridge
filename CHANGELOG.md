@@ -6,9 +6,33 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Static resource listings and catalog resource gauge (#74/T8).** Configured
+  servers' static resources are discovered, published through `resources/list`
+  under stable lossless `mcp-bridge://resource/<server_id>/<base64url(rawURI)>`
+  bridge URIs with authorization filtering and deterministic order, persisted
+  in `resources.json`, and counted by per-server
+  `bridge_catalog_resources{server,kind}` (`static`/`template`) with explicit
+  zero series. Per-server discovery failures or bound exceedance clear only that
+  server; `resources_disabled` opts a server out. `resources/read` remains
+  not-found until #76 and resource templates are not exposed until #75.
 - **Per-server/per-tool OAuth authorization.** Optional `authorization` block in config: OAuth scopes and static credentials (`id` + `servers`/`tools`) grant additive server/tool access, deny-by-default when enabled; Docker-configurable system scope (`MCP_SYSTEM_SCOPE`, default `mcp-system`) grants everything. Unauthorized tools are hidden from listings/search and refused pre-dispatch with `insufficient_scope`; grant changes are restart-only. See README "Per-server / per-tool authorization (scopes)".
 
+### Changed
+- **`search_tools` root server diagnostics are opt-in (#207).** By default
+  `search_tools` omits the root `servers` array entirely while preserving the
+  input `servers` filter, ranking, hit shapes, degradation reasons, counts, and
+  authorization filtering. Callers may pass `include_servers: true` to receive
+  the authorized, server-sorted rows; omitted, `false`, and JSON `null` mean
+  false, and wrong types return `invalid_arguments`. Opt-in responses are
+  bounded and paged through `retrieve_result` rather than promising the default
+  2048-byte compact target.
+
 ### Fixed
+- **Resource load/persist warning operations.** `resource_load` and
+  `resource_persist` are now accepted logging operations alongside
+  `prompt_load` and `prompt_persist`, so resource load and persistence degraded
+  `internal_warning` records are emitted instead of being replaced by
+  `log_vocabulary_violation`.
 - **Pinned `describe_tool` effective metadata.** In resolved-pin generations, pinned `describe_tool` now reports the effective description and metadata (source, server defaults, then exact-tool exception) matching the direct descriptor, with uncorrected pins reporting an explicit empty `metadata_override_fields` list instead of omitting it; the pre-first-refresh startup window (`pins=nil`) keeps its existing delayed-startup exposure.
 - **Published tool names and failure attribution.** Published names now conform to the advertised grammar, and failure responses carry bounded optional tool, server, and single-owner argument-path attribution without changing the existing error fields.
 - **Failure text rendering.** Bridge-constructed failures now serialize the same error object into `content[0].text`; successful upstream text remains unchanged.

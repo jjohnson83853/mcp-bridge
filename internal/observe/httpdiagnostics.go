@@ -662,6 +662,7 @@ var operationVocabulary = []string{
 	"tools_call", "call_tool", "resources_list", "resources_read", "ping",
 	"sse_stream", "search", "describe", "health", "describe_tool",
 	"prompts_list", "prompts_get", "refresh", "prompt_load", "prompt_persist",
+	"resource_load", "resource_persist",
 	"startup", "handshake", "reload", "cli", "search_tools", "retrieve_result",
 	"load_config", "check_config", "publish", "logging", "expose_tools", "list_catalog",
 }

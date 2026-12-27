@@ -107,21 +107,7 @@ func newPagingTestObservation(t *testing.T, surfaceName string, logger *observe.
 		sessionID := harness.initialize(t)
 		if surfaceName == "search_tools" {
 			response := harness.send(t, http.MethodPost, sessionID, pagingToolCallBody(catalog.ToolSearchTools, `{"query":"needle","top_k":4}`), nil)
-			hits := make([]string, 0, 4)
-			// Equal BM25 scores tie-break on stable core.PublicName hashes, not wire-name order.
-			suffixes := []string{"c", "a", "d", "b"}
-			scores := []string{"0.00819672131147541", "0.008064516129032258", "0.007936507936507936", "0.0078125"}
-			for index, suffix := range suffixes {
-				rawName := strings.Repeat("x", 56) + suffix
-				hits = append(hits, fmt.Sprintf(`{"already_exposed":false,"description":%q,"kind":"tool","read_only":null,"score":%s,"tool_name":%q}`, searchDescription,
-					scores[index], "alpha__"+rawName))
-			}
-			payload := fmt.Sprintf(`{"catalog_revision":%q,"degraded_reasons":["embed_provider_unavailable"],"mode":"keyword","results":[%s],"servers":[{"availability":"available","reason":"","server":"alpha","status":"fresh","tools":5}]}`,
-				assembly.CatalogRevision(), strings.Join(hits, ","))
-			golden := pagingTextResultGolden(payload)
-			if len(golden) <= 1024 {
-				t.Fatalf("search paging fixture bytes = %d; want more than the 1024-byte test ceiling", len(golden))
-			}
+			golden := searchPagingGolden(t, assembly.CatalogRevision(), false)
 			return harness, sessionID, decodePagingToolResult(t, response), golden
 		}
 
@@ -192,6 +178,75 @@ func retrievePagingTestPage(t *testing.T, harness *progressiveSessionHarness, se
 	arguments := fmt.Sprintf(`{"handle":%q,"page":%d}`, handle, page)
 	response := harness.send(t, http.MethodPost, sessionID, pagingToolCallBody(catalog.ToolRetrieveResult, arguments), nil)
 	return decodePagingToolResult(t, response)
+}
+
+func searchPagingGolden(t *testing.T, revision string, includeServers bool) string {
+	t.Helper()
+	searchDescription := "needle " + strings.Repeat("d", 29)
+	hits := make([]string, 0, 4)
+	// Equal BM25 scores tie-break on stable core.PublicName hashes, not wire-name order.
+	suffixes := []string{"c", "a", "d", "b"}
+	scores := []string{"0.00819672131147541", "0.008064516129032258", "0.007936507936507936", "0.0078125"}
+	for index, suffix := range suffixes {
+		rawName := strings.Repeat("x", 56) + suffix
+		hits = append(hits, fmt.Sprintf(`{"already_exposed":false,"description":%q,"kind":"tool","read_only":null,"score":%s,"tool_name":%q}`, searchDescription,
+			scores[index], "alpha__"+rawName))
+	}
+	payload := fmt.Sprintf(`{"catalog_revision":%q,"degraded_reasons":["embed_provider_unavailable"],"mode":"keyword","results":[%s]`,
+		revision, strings.Join(hits, ","))
+	if includeServers {
+		payload += `,"servers":[{"availability":"available","reason":"","server":"alpha","status":"fresh","tools":5}]`
+	}
+	payload += "}"
+	golden := pagingTextResultGolden(payload)
+	if len(golden) <= 1024 {
+		t.Fatalf("search paging fixture bytes = %d; want more than the 1024-byte test ceiling", len(golden))
+	}
+	return golden
+}
+
+func TestSearchOptInServersPagingRoundTrip(t *testing.T) {
+	harness, sessionID, preview, defaultGolden := newPagingTestObservation(t, "search_tools", nil)
+	if preview == nil || defaultGolden == "" {
+		t.Fatalf("default search paging fixture returned preview=%#v golden length=%d", preview, len(defaultGolden))
+	}
+	optInGolden := searchPagingGolden(t, harness.assembly.CatalogRevision(), true)
+	response := harness.send(t, http.MethodPost, sessionID,
+		pagingToolCallBody(catalog.ToolSearchTools, `{"query":"needle","top_k":4,"include_servers":true}`), nil)
+	optInPreview := decodePagingToolResult(t, response)
+	if optInPreview == nil || optInPreview.IsError {
+		t.Fatalf("opt-in search preview = %#v; want bounded preview", optInPreview)
+	}
+	handle, ok := pagingMeta(optInPreview)["handle"].(string)
+	if !ok || handle == "" {
+		t.Fatalf("opt-in search preview handle = %#v; want retained handle", pagingMeta(optInPreview)["handle"])
+	}
+	var joined strings.Builder
+	totalPages := 0
+	for page := 1; ; page++ {
+		result := retrievePagingTestPage(t, harness, sessionID, handle, page)
+		metadata := pagingMeta(result)
+		if page == 1 {
+			value, ok := metadata["total_pages"].(float64)
+			if !ok {
+				t.Fatalf("opt-in search total_pages = %#v", metadata["total_pages"])
+			}
+			totalPages = int(value)
+		}
+		joined.WriteString(pagingTextContent(t, result))
+		if metadata["remaining_pages"] == float64(0) {
+			break
+		}
+	}
+	if totalPages < 2 {
+		t.Fatalf("opt-in search total_pages = %d; want multiple pages", totalPages)
+	}
+	if joined.String() != optInGolden {
+		t.Fatalf("opt-in search pages did not reconstruct full payload\n got: %s\nwant: %s", joined.String(), optInGolden)
+	}
+	if strings.Contains(joined.String(), `"servers"`) == false {
+		t.Fatalf("opt-in reconstructed payload omitted servers: %s", joined.String())
+	}
 }
 
 func TestPagingAllSurfaces(t *testing.T) {

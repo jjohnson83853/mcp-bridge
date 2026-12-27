@@ -566,6 +566,7 @@ func TestLogLabelEnumeration(t *testing.T) {
 		"tools_call", "call_tool", "resources_list", "resources_read", "ping",
 		"sse_stream", "search", "describe", "health", "describe_tool",
 		"prompts_list", "prompts_get", "refresh", "prompt_load", "prompt_persist",
+		"resource_load", "resource_persist",
 		"startup", "handshake", "reload", "cli", "search_tools", "retrieve_result",
 		"load_config", "check_config", "publish", "logging", "expose_tools", "list_catalog",
 	}
@@ -623,9 +624,35 @@ func TestLogLabelEnumeration(t *testing.T) {
 	assertViolation("Logger.Log event", stderr.Bytes())
 	direct.Reset()
 	if err := WriteJSONLine(&direct, NewEnvelope("info", "unlisted_event", "ignored", "logging", "success")); err != nil {
-		t.Fatalf("WriteJSONLine event injection: %v", err)
+		t.Fatalf("NewEnvelope/WriteJSONLine event injection: %v", err)
 	}
 	assertViolation("NewEnvelope/WriteJSONLine event", direct.Bytes())
+}
+
+func TestInternalWarningResourceOperationsAccepted(t *testing.T) {
+	for _, operation := range []string{"resource_load", "resource_persist"} {
+		t.Run(operation, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			NewLogger(&stdout, &stderr).Log(Entry{
+				Level: "warn", Event: "internal_warning", Operation: operation, Outcome: "degraded",
+				Error: RuntimeErrorInfo("internal_error"),
+			})
+			if stdout.Len() != 0 || strings.Count(stderr.String(), "\n") != 1 {
+				t.Fatalf("streams stdout=%q stderr=%q; want one warning record", stdout.String(), stderr.String())
+			}
+			var record map[string]any
+			if err := json.Unmarshal(bytes.TrimSpace(stderr.Bytes()), &record); err != nil {
+				t.Fatalf("invalid JSON: %v: %q", err, stderr.String())
+			}
+			if record["level"] != "warn" || record["event"] != "internal_warning" ||
+				record["operation"] != operation || record["outcome"] != "degraded" {
+				t.Fatalf("record = %#v; want internal_warning/%s degraded", record, operation)
+			}
+			if record["event"] == "log_vocabulary_violation" {
+				t.Fatalf("resource warning became a vocabulary violation: %s", stderr.String())
+			}
+		})
+	}
 }
 func TestProjectionEventsRenderEnumeratedReasons(t *testing.T) {
 	tests := []struct {

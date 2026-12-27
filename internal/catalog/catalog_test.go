@@ -70,6 +70,10 @@ func TestSearchToolsSchemaMatchesContract(t *testing.T) {
 	if !ok || readOnlyOnly["type"] != "boolean" {
 		t.Fatalf("search_tools read_only_only = %v; want boolean property", properties["read_only_only"])
 	}
+	includeServers, ok := properties["include_servers"].(map[string]any)
+	if !ok || includeServers["type"] != "boolean" || len(includeServers) != 1 {
+		t.Fatalf("search_tools include_servers = %v; want boolean-only property", properties["include_servers"])
+	}
 	excludeServers, ok := properties["exclude_servers"].(map[string]any)
 	if !ok || excludeServers["type"] != "array" || excludeServers["uniqueItems"] != true || excludeServers["maxItems"] != 32 {
 		t.Fatalf("search_tools exclude_servers = %v; want unique array with maxItems 32", properties["exclude_servers"])

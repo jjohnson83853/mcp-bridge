@@ -535,11 +535,15 @@ func TestDuplicateBridgeGeneratedSurfaceReuse(t *testing.T) {
 		harness, sessionID, _, _, _, _ := newCountedPagingHarness(t)
 		invoke := func() *mcp.CallToolResult {
 			response := harness.send(t, http.MethodPost, sessionID,
-				pagingToolCallBody(catalog.ToolSearchTools, `{"query":"old","top_k":4}`), nil)
+				pagingToolCallBody(catalog.ToolSearchTools, `{"query":"old","top_k":4,"include_servers":true}`), nil)
 			return decodePagingToolResult(t, response)
 		}
-		assertFullPayload(t, "search_tools", invoke(), "results")
-		assertFullPayload(t, "search_tools", invoke(), "results")
+		first := invoke()
+		assertFullPayload(t, "search_tools", first, "results")
+		if _, exists := structuredResult(first)["servers"]; !exists {
+			t.Fatalf("opt-in search full payload omitted servers: %#v", structuredResult(first))
+		}
+		assertFullPayload(t, "search_tools", invoke(), "servers")
 	})
 
 	t.Run("describe_tool", func(t *testing.T) {

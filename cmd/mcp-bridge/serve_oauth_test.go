@@ -1804,6 +1804,10 @@ func TestOpenAIToolSchemaCompatibilityWire(t *testing.T) {
 			t.Errorf("search_tools servers schema unexpectedly contains %s", bound)
 		}
 	}
+	includeServers, ok := searchProperties["include_servers"].(map[string]any)
+	if !ok || includeServers["type"] != "boolean" {
+		t.Errorf("search_tools include_servers schema = %#v; want boolean property", searchProperties["include_servers"])
+	}
 
 	callProperties, ok := inputSchemas["call_tool"]["properties"].(map[string]any)
 	if !ok {

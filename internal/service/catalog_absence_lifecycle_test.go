@@ -72,6 +72,15 @@ func catalogAbsenceRefresher(h *reloadHarness, cfg *config.Config, logger *obser
 
 func catalogAbsenceSearch(t *testing.T, th *toolHarness) map[string]any {
 	t.Helper()
+	result := th.call(t, catalog.ToolSearchTools, map[string]any{"query": "alpha read", "include_servers": true})
+	if result.IsError {
+		t.Fatalf("search_tools error: %s", canonical(t, structured(t, result)))
+	}
+	return structured(t, result)
+}
+
+func catalogAbsenceDefaultSearch(t *testing.T, th *toolHarness) map[string]any {
+	t.Helper()
 	result := th.call(t, catalog.ToolSearchTools, map[string]any{"query": "alpha read"})
 	if result.IsError {
 		t.Fatalf("search_tools error: %s", canonical(t, structured(t, result)))
@@ -231,6 +240,13 @@ func TestCatalogAbsenceLifecycle(t *testing.T) {
 			t.Fatalf("publish asserted pass: %v", err)
 		}
 		payload := catalogAbsenceSearch(t, th)
+		defaultPayload := catalogAbsenceDefaultSearch(t, th)
+		if _, present := defaultPayload["servers"]; present {
+			t.Fatalf("default lifecycle search emitted servers block: %v", defaultPayload["servers"])
+		}
+		if !strings.Contains(strings.Join(searchPayloadReasons(defaultPayload), ","), "upstream_unavailable:beta") {
+			t.Fatalf("default lifecycle degraded_reasons = %v; want upstream_unavailable:beta", searchPayloadReasons(defaultPayload))
+		}
 		lookup := catalogAbsenceLookup(t, th, current.CatalogRevision())
 		entry := assertCatalogAbsenceConjunction(t, payload, lookup, true)
 		if entry["status"] != string(storage.StatusStale) || entry["reason"] != "upstream_unavailable" {

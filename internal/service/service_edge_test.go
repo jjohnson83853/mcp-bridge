@@ -701,6 +701,13 @@ func TestSearchToolsRejectsInvalidAndUnpublishedRequests(t *testing.T) {
 	if invalid.StructuredContent.(map[string]any)["code"] != search.CodeInvalidArguments {
 		t.Fatalf("invalid search request = %#v", invalid.StructuredContent)
 	}
+	wrongType, err := empty.searchTools(context.Background(), request(`{"query":"term","include_servers":"true"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wrongType.StructuredContent.(map[string]any)["code"] != search.CodeInvalidArguments {
+		t.Fatalf("wrong-type include_servers = %#v; want invalid_arguments", wrongType.StructuredContent)
+	}
 	unpublished, err := empty.searchTools(context.Background(), request("{\"query\":\"term\"}"))
 	if err != nil {
 		t.Fatal(err)

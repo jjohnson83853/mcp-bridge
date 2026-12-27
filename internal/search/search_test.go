@@ -264,6 +264,51 @@ func TestDecodeRequestRejectsNamespaceAndUnknownFields(t *testing.T) {
 	}
 }
 
+func TestDecodeRequestIncludeServers(t *testing.T) {
+	cfg := testConfig()
+	cases := []struct {
+		raw  string
+		want bool
+	}{
+		{raw: `{"query":"x"}`, want: false},
+		{raw: `{"query":"x","include_servers":false}`, want: false},
+		{raw: `{"query":"x","include_servers":null}`, want: false},
+		{raw: `{"query":"x","include_servers":true}`, want: true},
+	}
+	for _, tc := range cases {
+		request, err := search.DecodeRequest(json.RawMessage(tc.raw), cfg)
+		if err != nil {
+			t.Fatalf("DecodeRequest(%s) error = %v; want success", tc.raw, err)
+		}
+		if request.IncludeServers != tc.want {
+			t.Fatalf("DecodeRequest(%s).IncludeServers = %v; want %v", tc.raw, request.IncludeServers, tc.want)
+		}
+	}
+	for _, raw := range []string{
+		`{"query":"x","include_servers":"true"}`,
+		`{"query":"x","include_servers":1}`,
+		`{"query":"x","include_servers":{}}`,
+		`{"query":"x","include_servers":[]}`,
+		`{"query":"x","include_servers":"false"}`,
+	} {
+		_, err := search.DecodeRequest(json.RawMessage(raw), cfg)
+		failure, ok := err.(*search.Failure)
+		if !ok || failure.Code != search.CodeInvalidArguments {
+			t.Fatalf("DecodeRequest(%s) error = %v; want invalid_arguments", raw, err)
+		}
+	}
+	if _, err := search.DecodeRequest(json.RawMessage(`{"query":"x","include_servers":true,"unknown":1}`), cfg); err == nil {
+		t.Fatal("unknown field with include_servers accepted; want rejection")
+	}
+	request, err := search.DecodeRequest(json.RawMessage(`{"query":"x","include_servers":true,"servers":["developer"]}`), cfg)
+	if err != nil {
+		t.Fatalf("include_servers with servers filter rejected: %v", err)
+	}
+	if !request.IncludeServers || len(request.Servers) != 1 || request.Servers[0] != "developer" {
+		t.Fatalf("decoded request = %+v; want include_servers true and servers [developer]", request)
+	}
+}
+
 func TestDecodeRequestServerBounds(t *testing.T) {
 	cfg := testConfig()
 	request, err := search.DecodeRequest(json.RawMessage(`{"query":"x","servers":[]}`), cfg)

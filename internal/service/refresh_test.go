@@ -559,7 +559,14 @@ func TestRefreshRecoveryBranchANeverAdmittedBetaStaleToFresh(t *testing.T) {
 	})
 	searchPayload := func() map[string]any {
 		t.Helper()
-		result := th.call(t, catalog.ToolSearchTools, map[string]any{"query": "alpha read"})
+		defaultResult := th.call(t, catalog.ToolSearchTools, map[string]any{"query": "alpha read"})
+		if defaultResult.IsError {
+			t.Fatalf("default search_tools error: %s", canonical(t, structured(t, defaultResult)))
+		}
+		if _, present := structured(t, defaultResult)["servers"]; present {
+			t.Fatalf("default refresh search emitted servers block")
+		}
+		result := th.call(t, catalog.ToolSearchTools, map[string]any{"query": "alpha read", "include_servers": true})
 		if result.IsError {
 			t.Fatalf("search_tools error: %s", canonical(t, structured(t, result)))
 		}

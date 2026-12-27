@@ -238,6 +238,9 @@ type Request struct {
 	ReadOnlyOnly   *bool
 	ExcludeServers []string
 	Kinds          []string
+	// IncludeServers is a presentation flag: Search itself ignores it; the
+	// tool layer renders root server diagnostics only when it is true.
+	IncludeServers bool
 }
 
 // DecodeRequest strictly decodes the search_tools arguments: unknown fields
@@ -256,6 +259,7 @@ func DecodeRequest(raw json.RawMessage, cfg Config) (Request, error) {
 		ReadOnlyOnly   *bool     `json:"read_only_only"`
 		ExcludeServers *[]string `json:"exclude_servers"`
 		Kind           *[]string `json:"kind"`
+		IncludeServers *bool     `json:"include_servers"`
 	}
 	decoder := json.NewDecoder(strings.NewReader(string(raw)))
 	decoder.DisallowUnknownFields()
@@ -317,6 +321,8 @@ func DecodeRequest(raw json.RawMessage, cfg Config) (Request, error) {
 	// JSON null and absent both decode to nil: unfiltered.
 	request.ReadOnly = wire.ReadOnly
 	request.ReadOnlyOnly = wire.ReadOnlyOnly
+	// JSON null and absent both decode to nil: omitted from the response.
+	request.IncludeServers = wire.IncludeServers != nil && *wire.IncludeServers
 	return request, nil
 }
 

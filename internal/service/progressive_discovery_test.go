@@ -405,6 +405,42 @@ func TestSearchNoImplicitExposure(t *testing.T) {
 	if !foundMatch {
 		t.Fatalf("search response did not include expected match alpha__new: %#v", response.Results)
 	}
+	optInResult, err := client.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "search_tools",
+		Arguments: json.RawMessage(`{"query":"new","include_servers":true}`),
+	})
+	if err != nil || optInResult == nil || optInResult.IsError {
+		t.Fatalf("admitted opt-in search failed: result=%#v err=%v", optInResult, err)
+	}
+	optInText, ok := optInResult.Content[0].(*mcp.TextContent)
+	if !ok {
+		t.Fatalf("opt-in search response content type = %T; want text", optInResult.Content[0])
+	}
+	var optInResponse struct {
+		Results []struct {
+			ToolName string `json:"tool_name"`
+		} `json:"results"`
+		Servers []map[string]any `json:"servers"`
+	}
+	if err := json.Unmarshal([]byte(optInText.Text), &optInResponse); err != nil {
+		t.Fatalf("decode opt-in search response: %v", err)
+	}
+	optInMatch := false
+	for _, match := range optInResponse.Results {
+		if match.ToolName == "alpha__new" {
+			optInMatch = true
+			break
+		}
+	}
+	if !optInMatch {
+		t.Fatalf("opt-in search response did not include expected match alpha__new: %#v", optInResponse.Results)
+	}
+	if len(optInResponse.Servers) != 1 || optInResponse.Servers[0]["server"] != "alpha" {
+		t.Fatalf("opt-in servers = %#v; want alpha row", optInResponse.Servers)
+	}
+	if strings.Contains(text.Text, `"servers"`) {
+		t.Fatalf("default search response emitted servers field: %s", text.Text)
+	}
 
 	toolsAfter := snapshotProgressiveClientTools(t, client)
 	if !reflect.DeepEqual(toolsAfter, toolsBefore) {

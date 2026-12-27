@@ -1,8 +1,9 @@
 # mcp-bridge
 
 A headless bridge that fronts several MCP upstream servers behind exactly one
-Streamable HTTP endpoint, `/mcp`. It discovers each configured server's tools
-and prompts, serves them under stable server-derived names, answers tool
+Streamable HTTP endpoint, `/mcp`. It discovers each configured server's tools,
+prompts, and static resource listings, serves tools and prompts under stable
+server-derived names and resources under stable bridge URIs, answers tool
 discovery through hybrid keyword/vector search, and forwards tool executions and
 prompt reads to the owning upstream with provenance attached.
 
@@ -208,6 +209,10 @@ Rules:
 **What callers see.** Unauthorized tools are silently hidden from
 `tools/list`, `search_tools` results (including counts), `list_catalog`
 (including its post-filter `total_count`), and `prompts/list`.
+`search_tools` omits its root `servers` diagnostics by default; with
+`include_servers: true`, only the principal-visible server rows (and
+authorized `upstream_unavailable` degradation entries) are returned, so opt-in
+never enumerates hidden servers.
 Direct operations on an unauthorized target — `call_tool`, a pinned/direct
 call, `describe_tool`, `expose_tools`, `prompts/get` — are refused *before*
 dispatch (the upstream tool is never invoked) with an `insufficient_scope`
@@ -245,7 +250,9 @@ schema_version: 1
 http: { ... }            # one inbound listener, host/origin allowlists, bounds
 operations: { ... }      # liveness/readiness/metrics listener + its rate limit
 storage: { ... }         # private state directory and snapshot ceiling
-catalog: { ... }         # refresh interval, staleness horizon, catalog ceilings
+catalog:
+  max_resources_per_server: 1000  # per-server static resource discovery bound (optional)
+  ...                    # refresh interval, staleness horizon, catalog ceilings
 search: { ... }          # top-k bounds, hybrid weights, query cache, timeouts
 embedding: { ... }       # OpenAI-compatible provider and model identity
 client_auth: { ... }     # optional static bearer tokens (dual-mode fallback)
@@ -254,6 +261,7 @@ servers:
   - id: developer-api
     endpoint: "https://developer-upstream.invalid/mcp"
     prompts_disabled: false  # optional per-server prompt opt-out (default false)
+    resources_disabled: false  # optional per-server resource opt-out (default false)
     credentials:
       bearer: {env: DEVELOPER_UPSTREAM_TOKEN}
       headers:
@@ -364,7 +372,7 @@ One MCP server, six tools:
 
 | Tool | Purpose |
 | --- | --- |
-| `search_tools` | hybrid keyword/vector search over current catalogs; optionally narrowed with `servers: []` and filtered with boolean `read_only` |
+| `search_tools` | hybrid keyword/vector search over current catalogs; optionally narrowed with `servers: []`, filtered with boolean `read_only`, and root server diagnostics only with boolean `include_servers` |
 | `describe_tool` | exact schema for a tool name; `catalog_revision` is optional |
 | `call_tool` | one forwarded execution; `catalog_revision` is optional |
 | `retrieve_result` | page through a retained over-ceiling result by handle; reports `total_pages` |
@@ -481,8 +489,21 @@ results are clipped, the root adds
 `min(default_top_k, 3)` and its caller-visible maximum is `min(max_top_k, 4)`;
 existing valid operator configurations remain valid. Descriptions are
 normalized to one line and bounded to 36 JSON-encoded bytes, with `…` appended
-if truncated. The serialized `CallToolResult` target is at most 2048 bytes,
-including the structured payload and duplicated text block. `describe_tool`
+if truncated. The root `servers` diagnostic array is omitted by default (no
+`servers` key and no server-row work), so the serialized default
+`CallToolResult` target is at most 2048 bytes, including the structured payload
+and duplicated text block, independent of configured server count. The
+optional boolean `include_servers` opts in to the authorized root `servers`
+rows: omitted, `false`, or JSON `null` mean false, only `true` includes the
+sorted `{server, status, availability, reason, tools}` array, wrong JSON types
+return `invalid_arguments`, and unknown fields remain rejected. This output
+flag is distinct from the input `servers` array filter (which narrows which
+servers are searched); it never grants visibility, and under authorization only
+principal-visible servers appear. Opt-in responses are bounded through the same
+delivery rules and over-ceiling results return a preview plus a
+`retrieve_result` handle whose pages reconstruct the complete payload including
+all server rows; the 2048-byte target is not promised for opt-in responses.
+`describe_tool`
 is the only path that returns input/output schemas. It retains `availability`
 while omitting `last_success_at` and `catalog_status`. `call_tool` keeps its
 outer provenance envelope and prunes discovery-health fields; an over-ceiling
@@ -709,6 +730,46 @@ last-known-good prompts and is marked stale exactly like its tools, and a
 prompt-only change never moves the tool catalog revision, so a client holding a
 current revision keeps using it. `GET /metrics` exposes the published count as
 the unlabelled `bridge_catalog_prompts` gauge.
+
+## Resource surface
+
+Configured servers' native static resource listings are discovered and passed
+through the same endpoint on `resources/list`; the bridge does not synthesize
+resource metadata or translate upstream URIs.
+
+Resource discovery is opt-out per server: everything is discovered unless that
+server sets `resources_disabled: true`, which excludes it from resource
+discovery, exposure, and persistence without touching its tools or prompts.
+The key is reload-safe. `catalog.max_resources_per_server` bounds each server's
+static resource discovery per refresh (default 1000, configured range 1–10000).
+A per-server discovery failure or bound exceedance clears only that server's
+resource rows and logs a degraded refresh warning, while peer servers continue.
+
+Every published resource is addressed by the stable bridge URI
+`mcp-bridge://resource/<server_id>/<base64url(rawURI)>`, where the payload is
+unpadded base64url of the exact raw upstream URI. The mapping round-trips
+percent-encoded, Unicode, multi-segment, and query/fragment-bearing raw URIs
+losslessly, so the same raw URI published by two different servers remains two
+distinct bridge URIs. Stored resource metadata fields are copied unchanged.
+
+`resources/list` returns the union of all published servers' static resources
+with authorization filtering: an unauthorized server's resources are hidden,
+and when authorization is enabled an unknown or unowned URI fails closed. The
+remaining resources are returned in deterministic ascending bridge-URI order.
+
+Published resource rows survive a restart in `resources.json` beside the tool
+snapshot in the state directory. Startup filters restored rows to configured,
+non-opted-out servers and drops rows whose endpoint fingerprint no longer
+matches, so a server whose endpoint changed starts empty.
+
+Current limits: `resources/read` is not implemented yet (#76), so every
+published bridge resource answers not-found; resource templates are not
+exposed until #75, so `resources/templates/list` is not served.
+
+`GET /metrics` exposes per-server published counts as
+`bridge_catalog_resources{server,kind}` with the closed `kind` vocabulary
+`static` and `template`. Both series are always written explicitly, including
+zero counts for cleared or empty servers.
 
 ## Operations
 

@@ -939,12 +939,19 @@ func TestToolSurfaceSearchToolsReturnsRankedProvenance(t *testing.T) {
 	if match["already_exposed"] != false {
 		t.Fatalf("first result already_exposed = %v; want false for the unexposed write", match["already_exposed"])
 	}
-	for _, key := range []string{"catalog_revision", "mode", "degraded_reasons", "results", "servers"} {
+	if _, present := payload["servers"]; present {
+		t.Fatalf("default search payload contains servers key: %v", payload["servers"])
+	}
+	if strings.Contains(textContent.Text, `"servers"`) {
+		t.Fatalf("default search text contains servers field: %s", textContent.Text)
+	}
+	for _, key := range []string{"catalog_revision", "mode", "degraded_reasons", "results"} {
 		if _, ok := payload[key]; !ok {
 			t.Fatalf("search payload is missing required field %q: %v", key, payload)
 		}
 	}
-	servers := searchPayloadServers(t, payload)
+	optIn := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "read row", "include_servers": true}))
+	servers := searchPayloadServers(t, optIn)
 	if len(servers) != 1 || servers[0]["server"] != "alpha" {
 		t.Fatalf("servers = %v; want the single alpha backend", servers)
 	}
@@ -955,6 +962,11 @@ func TestToolSurfaceSearchToolsReturnsRankedProvenance(t *testing.T) {
 	}
 	if servers[0]["tools"] != float64(2) {
 		t.Fatalf("servers[0].tools = %v; want published count 2", servers[0]["tools"])
+	}
+	for _, key := range []string{"catalog_revision", "mode", "degraded_reasons", "results"} {
+		if !reflect.DeepEqual(payload[key], optIn[key]) {
+			t.Fatalf("opt-in changed field %q: default=%v opt-in=%v", key, payload[key], optIn[key])
+		}
 	}
 	if _, ok := payload["backends"]; ok {
 		t.Fatalf("search payload unexpectedly contains backends: %v", payload["backends"])
@@ -1060,6 +1072,9 @@ func TestSearchToolsPromptResultShape(t *testing.T) {
 		t.Fatalf("search_tools reported an error: %s", canonical(t, structured(t, result)))
 	}
 	payload := structured(t, result)
+	if _, present := payload["servers"]; present {
+		t.Fatalf("default prompt search payload contains servers key: %v", payload["servers"])
+	}
 	rows := promptSearchRows(t, payload)
 	promptRow, ok := promptRowByName(rows, prompt.PublicName)
 	if !ok {
@@ -1103,7 +1118,8 @@ func TestSearchToolsPromptResultShape(t *testing.T) {
 	if strings.Contains(canonical(t, payload), "secretrawgreet") {
 		t.Fatalf("payload exposes the raw upstream prompt name: %v", payload)
 	}
-	servers := searchPayloadServers(t, payload)
+	optIn := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "salute", "include_servers": true}))
+	servers := searchPayloadServers(t, optIn)
 	if len(servers) != 1 || servers[0]["tools"] != float64(2) {
 		t.Fatalf("servers = %v; want alpha counting tool+prompt documents (2)", servers)
 	}
@@ -1177,7 +1193,11 @@ func TestPromptSearchExcludesUnpublishableArguments(t *testing.T) {
 			}
 		}
 	}
-	payload := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "sharedtoken"}))
+	defaultPayload := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "sharedtoken"}))
+	if _, present := defaultPayload["servers"]; present {
+		t.Fatalf("default search payload contains servers key: %v", defaultPayload["servers"])
+	}
+	payload := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "sharedtoken", "include_servers": true}))
 	servers := searchPayloadServers(t, payload)
 	if len(servers) != 1 || servers[0]["tools"] != float64(2) {
 		t.Fatalf("servers = %v; want one tool + publishable control only (2 documents)", servers)
@@ -1296,7 +1316,14 @@ func TestToolSurfaceSearchToolsServersBlock(t *testing.T) {
 
 	t.Run("policy disabled mirrors eligible backends and servers filter narrows together", func(t *testing.T) {
 		h := newServersBlockHarness(t, nil, auth.Policy{}, nil)
-		payload := search(t, h, map[string]any{"query": "row"})
+		defaultPayload := search(t, h, map[string]any{"query": "row"})
+		if _, present := defaultPayload["servers"]; present {
+			t.Fatalf("default payload contains servers key: %v", defaultPayload["servers"])
+		}
+		if !strings.Contains(strings.Join(searchPayloadReasons(defaultPayload), ","), "upstream_unavailable:beta") {
+			t.Fatalf("default degraded_reasons = %v; want upstream_unavailable:beta", searchPayloadReasons(defaultPayload))
+		}
+		payload := search(t, h, map[string]any{"query": "row", "include_servers": true})
 		servers := searchPayloadServers(t, payload)
 		if len(servers) != 2 || servers[0]["server"] != "alpha" || servers[1]["server"] != "beta" {
 			t.Fatalf("servers = %v; want sorted [alpha beta]", servers)
@@ -1307,14 +1334,14 @@ func TestToolSurfaceSearchToolsServersBlock(t *testing.T) {
 		if !strings.Contains(strings.Join(searchPayloadReasons(payload), ","), "upstream_unavailable:beta") {
 			t.Fatalf("degraded_reasons = %v; want upstream_unavailable:beta for absent beta", searchPayloadReasons(payload))
 		}
-		alphaOnly := search(t, h, map[string]any{"query": "row", "servers": []string{"alpha"}})
+		alphaOnly := search(t, h, map[string]any{"query": "row", "servers": []string{"alpha"}, "include_servers": true})
 		if got := searchPayloadServers(t, alphaOnly); len(got) != 1 || got[0]["server"] != "alpha" {
 			t.Fatalf("servers filter alpha: servers = %v; want [alpha]", got)
 		}
 		if strings.Contains(strings.Join(searchPayloadReasons(alphaOnly), ","), "upstream_unavailable:beta") {
 			t.Fatalf("servers filter alpha: degraded_reasons = %v; want no beta upstream entry", searchPayloadReasons(alphaOnly))
 		}
-		betaOnly := search(t, h, map[string]any{"query": "row", "servers": []string{"beta"}})
+		betaOnly := search(t, h, map[string]any{"query": "row", "servers": []string{"beta"}, "include_servers": true})
 		if got := searchPayloadServers(t, betaOnly); len(got) != 1 || got[0]["server"] != "beta" || got[0]["tools"] != float64(0) {
 			t.Fatalf("servers filter beta: servers = %v; want absent beta only", got)
 		}
@@ -1325,7 +1352,11 @@ func TestToolSurfaceSearchToolsServersBlock(t *testing.T) {
 
 	t.Run("policy enabled without beta grant hides absent beta everywhere", func(t *testing.T) {
 		h := newServersBlockHarness(t, nil, alphaOnlyPolicy, alphaPrincipal)
-		payload := search(t, h, map[string]any{"query": "row"})
+		defaultPayload := search(t, h, map[string]any{"query": "row"})
+		if _, present := defaultPayload["servers"]; present {
+			t.Fatalf("default payload contains servers key: %v", defaultPayload["servers"])
+		}
+		payload := search(t, h, map[string]any{"query": "row", "include_servers": true})
 		servers := searchPayloadServers(t, payload)
 		if _, present := serverByName(servers, "beta"); present {
 			t.Fatalf("servers = %v; want beta hidden without server grant or allowed binding", servers)
@@ -1339,11 +1370,14 @@ func TestToolSurfaceSearchToolsServersBlock(t *testing.T) {
 		if len(searchPayloadReasons(payload)) == 0 {
 			t.Fatalf("degraded_reasons = %v; want global reasons unchanged", searchPayloadReasons(payload))
 		}
+		if got := searchPayloadReasons(defaultPayload); len(got) != len(searchPayloadReasons(payload)) {
+			t.Fatalf("default degraded_reasons = %v; want same as opt-in %v", got, searchPayloadReasons(payload))
+		}
 	})
 
 	t.Run("policy enabled per-tool grant on present beta shows published count", func(t *testing.T) {
 		h := newServersBlockHarness(t, betaPresent, betaToolPolicy, betaPrincipal)
-		payload := search(t, h, map[string]any{"query": "row"})
+		payload := search(t, h, map[string]any{"query": "row", "include_servers": true})
 		servers := searchPayloadServers(t, payload)
 		entry, present := serverByName(servers, "beta")
 		if !present {
@@ -1356,7 +1390,7 @@ func TestToolSurfaceSearchToolsServersBlock(t *testing.T) {
 
 	t.Run("policy enabled per-tool grant on absent beta hides it", func(t *testing.T) {
 		h := newServersBlockHarness(t, nil, betaToolPolicy, betaPrincipal)
-		payload := search(t, h, map[string]any{"query": "row"})
+		payload := search(t, h, map[string]any{"query": "row", "include_servers": true})
 		servers := searchPayloadServers(t, payload)
 		if _, present := serverByName(servers, "beta"); present {
 			t.Fatalf("servers = %v; want absent beta hidden (no published binding to grant)", servers)
@@ -1365,6 +1399,120 @@ func TestToolSurfaceSearchToolsServersBlock(t *testing.T) {
 			t.Fatalf("degraded_reasons = %v; want no upstream_unavailable:beta leak", searchPayloadReasons(payload))
 		}
 	})
+}
+
+func TestToolSurfaceSearchToolsIncludeServersContract(t *testing.T) {
+	h := newCompactSearchHarness(t, matchingSearchDefinitions("needle", 4), search.Config{TopKDefault: 3, TopKMax: 4})
+
+	defaultResult := h.call(t, catalog.ToolSearchTools, map[string]any{"query": "needle"})
+	defaultPayload := structured(t, defaultResult)
+	if _, present := defaultPayload["servers"]; present {
+		t.Fatalf("default search payload contains servers key: %v", defaultPayload["servers"])
+	}
+	text, ok := defaultResult.Content[0].(*mcp.TextContent)
+	if !ok || strings.Contains(text.Text, `"servers"`) {
+		t.Fatalf("default search text content = %v; want no servers field", defaultResult.Content[0])
+	}
+
+	for _, args := range []map[string]any{
+		{"query": "needle", "include_servers": false},
+		{"query": "needle", "include_servers": nil},
+	} {
+		result := h.call(t, catalog.ToolSearchTools, args)
+		if result.IsError {
+			t.Fatalf("search_tools %v reported an error: %s", args, canonical(t, structured(t, result)))
+		}
+		payload := structured(t, result)
+		if _, present := payload["servers"]; present {
+			t.Fatalf("search_tools %v emitted servers key: %v", args, payload["servers"])
+		}
+		for _, key := range []string{"catalog_revision", "mode", "degraded_reasons", "results"} {
+			if !reflect.DeepEqual(defaultPayload[key], payload[key]) {
+				t.Fatalf("search_tools %v changed field %q: %v vs %v", args, key, payload[key], defaultPayload[key])
+			}
+		}
+	}
+
+	for _, value := range []any{"true", 1, map[string]any{}, []string{}} {
+		result := h.call(t, catalog.ToolSearchTools, map[string]any{"query": "needle", "include_servers": value})
+		if !result.IsError {
+			t.Fatalf("include_servers %#v accepted; want invalid_arguments", value)
+		}
+		if code := structured(t, result)["code"]; code != string(search.CodeInvalidArguments) {
+			t.Fatalf("include_servers %#v error code = %v; want invalid_arguments", value, code)
+		}
+	}
+	if result := h.call(t, catalog.ToolSearchTools, map[string]any{"query": "needle", "unknown": true}); !result.IsError {
+		t.Fatal("unknown search field accepted; want rejection")
+	}
+
+	optInResult := h.call(t, catalog.ToolSearchTools, map[string]any{"query": "needle", "include_servers": true})
+	optIn := structured(t, optInResult)
+	rows := searchPayloadServers(t, optIn)
+	if len(rows) != 1 || rows[0]["server"] != "alpha" || rows[0]["tools"] != float64(5) {
+		t.Fatalf("opt-in servers = %v; want alpha with 5 published documents", rows)
+	}
+	delete(optIn, "servers")
+	if !reflect.DeepEqual(defaultPayload, optIn) {
+		t.Fatalf("opt-in changed fields beyond servers:\ndefault = %#v\nopt-in  = %#v", defaultPayload, optIn)
+	}
+
+	filtered := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "needle", "servers": []string{"alpha"}, "include_servers": true}))
+	if rows := searchPayloadServers(t, filtered); len(rows) != 1 || rows[0]["server"] != "alpha" {
+		t.Fatalf("servers input filter with opt-in = %v; want alpha", rows)
+	}
+
+	empty := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "nomatchterm", "include_servers": true}))
+	if results, ok := empty["results"].([]any); !ok || len(results) != 0 {
+		t.Fatalf("empty-hit results = %v; want empty array", empty["results"])
+	}
+	if rows := searchPayloadServers(t, empty); len(rows) != 1 || rows[0]["server"] != "alpha" {
+		t.Fatalf("empty-hit opt-in servers = %v; want alpha row", rows)
+	}
+}
+
+func TestToolSurfaceSearchToolsManyServerByteBudget(t *testing.T) {
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	const serverCount = 48
+	var cfg strings.Builder
+	cfg.WriteString("schema_version: 1\nservers:\n")
+	for index := range serverCount {
+		fmt.Fprintf(&cfg, "  - id: server-%02d\n    endpoint: https://server-%02d.invalid/mcp\n", index, index)
+	}
+	cfg.WriteString("client_auth:\n  bearer_tokens:\n    - {env: TOOLS_CLIENT_TOKEN}\npins: []\n")
+	h := newToolHarnessWithDefinitions(t, parseReloadConfig(t, cfg.String()), service.ToolSurfaceConfig{
+		Model: search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+	}, []core.ToolDefinition{
+		{RawName: "read", Description: "needle read row", InputSchema: json.RawMessage(toolReadSchema)},
+	})
+
+	result := h.call(t, catalog.ToolSearchTools, map[string]any{"query": "needle"})
+	if result.IsError {
+		t.Fatalf("search_tools reported an error: %s", canonical(t, structured(t, result)))
+	}
+	payload := structured(t, result)
+	if _, present := payload["servers"]; present {
+		t.Fatalf("many-server default payload contains servers key")
+	}
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		t.Fatalf("marshal many-server search result: %v", err)
+	}
+	if len(encoded) > 2048 {
+		t.Fatalf("many-server default serialized CallToolResult = %d bytes; want <= 2048", len(encoded))
+	}
+	if strings.Contains(string(encoded), `"servers"`) {
+		t.Fatalf("many-server default wire contains servers field: %s", encoded)
+	}
+
+	optIn := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "needle", "include_servers": true}))
+	rows := searchPayloadServers(t, optIn)
+	if len(rows) != serverCount {
+		t.Fatalf("many-server opt-in rows = %d; want %d", len(rows), serverCount)
+	}
+	if rows[0]["server"] != "server-00" || rows[serverCount-1]["server"] != "server-47" {
+		t.Fatalf("many-server opt-in rows not sorted: first=%v last=%v", rows[0]["server"], rows[serverCount-1]["server"])
+	}
 }
 
 func TestToolSurfaceSearchToolsUsesWireBoundaryAndFallbackNames(t *testing.T) {
@@ -2347,7 +2495,7 @@ func TestSearchDegradesVisiblyWhenVectorsInvalidAndEmbedFails(t *testing.T) {
 		t.Fatalf("Reload with failing embedder: %v", err)
 	}
 
-	payload := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "logqltoken"}))
+	payload := structured(t, h.call(t, catalog.ToolSearchTools, map[string]any{"query": "logqltoken", "include_servers": true}))
 	for _, key := range []string{"catalog_revision", "mode", "results", "servers", "degraded_reasons"} {
 		if _, present := payload[key]; !present {
 			t.Fatalf("search envelope missing key %q: %v", key, payload)
