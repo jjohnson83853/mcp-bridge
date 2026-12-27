@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sync"
 	"syscall"
+
+	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 )
 
 // Store layout constants (plan §4.9).
@@ -41,6 +43,9 @@ type Store struct {
 	// (snapshot publish and publishFile for prompts/transitions), so temp
 	// names can never collide between competing writers (DC-35).
 	publishMu sync.Mutex
+	// metrics, when non-nil, receives catalog snapshot publish counting
+	// (R9/AC42). Nil-safe: a store without a recorder behaves identically.
+	metrics *observe.Metrics
 	// dirSyncHook, when set, replaces the post-rename directory sync
 	// (test seam for the uncertain-commit oracle).
 	dirSyncHook func(directory string) error
@@ -92,6 +97,16 @@ func (s *Store) Close() error {
 
 // Dir is the private state directory.
 func (s *Store) Dir() string { return s.directory }
+
+// SetMetrics binds the observability recorder for catalog snapshot publish
+// counting (R9/AC42). Idempotent and nil-safe: a nil store is a no-op, and a
+// nil recorder unbinds without changing store behavior.
+func (s *Store) SetMetrics(m *observe.Metrics) {
+	if s == nil {
+		return
+	}
+	s.metrics = m
+}
 
 // Path is the published snapshot path.
 func (s *Store) Path() string       { return filepath.Join(s.directory, SnapshotFile) }
@@ -308,6 +323,19 @@ func (s *Store) publishFile(name string, encoded []byte) error {
 
 func (s *Store) publish(encoded []byte) error {
 	err := s.publishFile(SnapshotFile, encoded)
+	// R9/AC42: counting happens here, on the catalog Snapshot publish path
+	// only — never inside the shared publishFile, which also serves prompt
+	// publishes. A returned error (partial write/sync/rename) counts failure
+	// and, once, the R4 storage/none error (AD8); the bytes gauge reflects
+	// only the last successful publish (AC43).
+	if s.metrics != nil {
+		if err != nil {
+			s.metrics.RecordSnapshotWrite(observe.SnapshotOutcomeFailure, 0)
+			s.metrics.RecordError(observe.BridgeServerID, observe.ErrorStageStorage, observe.ErrorReasonNone)
+		} else {
+			s.metrics.RecordSnapshotWrite(observe.SnapshotOutcomeSuccess, len(encoded))
+		}
+	}
 	if err == nil || errors.Is(err, errUncertainPublish) {
 		// The renamed snapshot is in place either way; an uncertain sync
 		// outcome does not make the published bytes untrusted.

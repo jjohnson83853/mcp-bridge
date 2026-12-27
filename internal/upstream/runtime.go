@@ -12,6 +12,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/jjohnson83853/mcp-bridge/internal/core"
+	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 )
 
 type ServerOptions struct {
@@ -104,7 +107,25 @@ type CallError struct {
 	Code           string
 	Retryable      bool
 	ExecutionState string
+	// Origin/OriginDetail carry the bounded failure-origin metadata of AD4
+	// set at the producing boundary. They never alter the public failure
+	// semantics above.
+	Origin       core.FailureOrigin
+	OriginDetail string
 }
+
+// originTaggedError attaches bounded failure-origin metadata to a raw error
+// without changing its identity: errors.Is/errors.As keep resolving through
+// Unwrap, so every existing classification (busy, unavailable, deadline,
+// canceled) is preserved while the origin becomes explicit.
+type originTaggedError struct {
+	err    error
+	origin core.FailureOrigin
+	detail string
+}
+
+func (e *originTaggedError) Error() string { return e.err.Error() }
+func (e *originTaggedError) Unwrap() error { return e.err }
 
 func (e *CallError) Error() string { return e.Code }
 
@@ -190,22 +211,24 @@ func (c *ServerClient) CallTool(parent context.Context, session *mcp.ClientSessi
 
 func (c *ServerClient) callToolPrepared(parent context.Context, session *mcp.ClientSession, params *mcp.CallToolParams, prepare func(context.Context) error) (*mcp.CallToolResult, error) {
 	if session == nil {
-		return nil, &CallError{Code: "backend_unavailable", ExecutionState: "not_started"}
+		return nil, &CallError{Code: "backend_unavailable", ExecutionState: "not_started", Origin: core.OriginAdmissionRefusal}
 	}
 	ctx, cancel := c.CallContext(parent)
 	defer cancel()
 	release, err := c.AdmitCall(ctx)
 	if err != nil {
 		if IsBusy(err) {
-			return nil, &CallError{Code: "backend_busy", ExecutionState: "not_started"}
+			return nil, &CallError{Code: "backend_busy", ExecutionState: "not_started", Origin: core.OriginAdmissionRefusal}
 		}
 		if IsUnavailable(err) {
-			return nil, &CallError{Code: "backend_unavailable", ExecutionState: "not_started"}
+			return nil, &CallError{Code: "backend_unavailable", ExecutionState: "not_started", Origin: core.OriginAdmissionRefusal}
 		}
 		if errors.Is(err, context.DeadlineExceeded) {
-			return nil, &CallError{Code: "deadline_exceeded", ExecutionState: "not_started"}
+			return nil, &CallError{Code: "deadline_exceeded", ExecutionState: "not_started", Origin: core.OriginPreAdmissionCancellation}
 		}
-		return nil, err
+		// A raw admission-time context error (typically context.Canceled):
+		// no CallTool attempt and no upstream communication happened.
+		return nil, &originTaggedError{err: err, origin: core.OriginPreAdmissionCancellation}
 	}
 	defer release()
 
@@ -214,32 +237,41 @@ func (c *ServerClient) callToolPrepared(parent context.Context, session *mcp.Cli
 			return nil, err
 		}
 	}
+	// R6/AD5: inflight is counted at this single leaf seam only, immediately
+	// before the upstream session call, after prepare succeeds. The defer
+	// decrements on every exit, including panic, cancel, and timeout.
+	// Ancestors (core dispatch, dedicated dispatch) are NOT instrumented:
+	// additional seams would triple-count one call and count pre-leaf
+	// refusals. The label values are the bounded server ID and the closed
+	// call-tool operation — never a client tool name (AC29).
+	observe.AdjustInflight(c.ID, observe.InflightOperationCallTool, 1)
+	defer observe.AdjustInflight(c.ID, observe.InflightOperationCallTool, -1)
 	result, err := session.CallTool(ctx, params)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			c.RecordFailure(FailureDeadline)
-			return nil, &CallError{Code: "deadline_exceeded", ExecutionState: "unknown"}
+			return nil, &CallError{Code: "deadline_exceeded", ExecutionState: "unknown", Origin: core.OriginCallToolExecution}
 		}
 		if errors.Is(err, context.Canceled) {
 			c.RecordFailure(FailureCancelled)
-			return nil, &CallError{Code: "internal_error", ExecutionState: "unknown"}
+			return nil, &CallError{Code: "internal_error", ExecutionState: "unknown", Origin: core.OriginDuringCallToolCancellation}
 		}
 		var rpcError *jsonrpc.Error
 		if errors.As(err, &rpcError) && !isTransportRejection(rpcError) {
 			if strings.HasSuffix(rpcError.Message, "client does not support elicitation") {
-				return nil, &CallError{Code: "unsupported_capability", ExecutionState: "unknown"}
+				return nil, &CallError{Code: "unsupported_capability", ExecutionState: "unknown", Origin: core.OriginCallToolExecution}
 			}
-			return nil, &CallError{Code: "upstream_protocol_error", ExecutionState: "unknown"}
+			return nil, &CallError{Code: "upstream_protocol_error", ExecutionState: "unknown", Origin: core.OriginCallToolExecution}
 		}
 		c.RecordFailure(FailureTransport)
-		return nil, &CallError{Code: "backend_unavailable", ExecutionState: "unknown"}
+		return nil, &CallError{Code: "backend_unavailable", ExecutionState: "unknown", Origin: core.OriginCallToolExecution}
 	}
 	if result == nil {
 		c.RecordFailure(FailureMalformed)
-		return nil, &CallError{Code: "upstream_protocol_error", ExecutionState: "unknown"}
+		return nil, &CallError{Code: "upstream_protocol_error", ExecutionState: "unknown", Origin: core.OriginCallToolExecution}
 	}
 	if result.NeedsInput() {
-		return nil, &CallError{Code: "unsupported_capability", ExecutionState: "unknown"}
+		return nil, &CallError{Code: "unsupported_capability", ExecutionState: "unknown", Origin: core.OriginCallToolExecution}
 	}
 	c.RecordSuccess()
 	return result, nil

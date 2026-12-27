@@ -780,7 +780,7 @@ func TestComposedOAuthSyntheticABSessionDiagnostics(t *testing.T) {
 	if createdCount != 2 || refB == "" || refB == refA {
 		t.Fatalf("B fresh session records created=%d refB=%q", createdCount, refB)
 	}
-	expired := byReason("jwt_invalid_other")
+	expired := byReason("jwt_expired")
 	if expired == nil || recString(expired, "failure_stage") != "outer_oauth" || recString(expired, "session_state") != "not_evaluated" {
 		t.Fatalf("expired record wrong: %+v", expired)
 	}

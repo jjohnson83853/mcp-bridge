@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1149,10 +1150,10 @@ func inboundOAuthTestMiddleware(t *testing.T) (func(http.Handler) http.Handler, 
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	token := jwt.New()
 	for name, value := range map[string]any{
-		jwt.SubjectKey:    "inbound-test-user",
-		jwt.IssuerKey:     "https://issuer.test",
-		jwt.AudienceKey:   []string{"https://resource.test"},
-		jwt.IssuedAtKey:   now,
+		jwt.SubjectKey:  "inbound-test-user",
+		jwt.IssuerKey:   "https://issuer.test",
+		jwt.AudienceKey: []string{"https://resource.test"},
+		jwt.IssuedAtKey: now,
 		// Far-future exp: these harnesses pin the 8h authDeadline bound, not
 		// token expiry (covered by TestPrincipalResolver).
 		jwt.ExpirationKey: now.AddDate(10, 0, 0),
@@ -1428,4 +1429,473 @@ func TestInboundReverseIndexRehydration(t *testing.T) {
 	if !ok || p.CredentialID != "cred-a" {
 		t.Fatalf("reverse Resolve(sdk-issued-9) = %+v ok=%v, want cred-a", p, ok)
 	}
+}
+
+// TestInboundRequestDurationHistogram pins the producer side of R1: the
+// measured interval spans the inbound-handler lifetime, a fast rejection and
+// a slow upstream call land in different buckets, and a timeout-shaped
+// failure is observed exactly once as outcome=failure.
+func TestInboundRequestDurationHistogram(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	handler := service.NewInboundHandler(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.ReadAll(r.Body)
+			time.Sleep(120 * time.Millisecond)
+			w.WriteHeader(http.StatusNoContent)
+		}),
+		tokenHash("client-token"),
+		service.InboundOptions{Metrics: metrics},
+	)
+	scrape := func() string {
+		rec := httptest.NewRecorder()
+		metrics.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+		return rec.Body.String()
+	}
+
+	// Slow successful tools_call: lands above the 0.05 bucket, below 1.
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"method":"tools/call"}`))
+	req.Header.Set("Authorization", "Bearer client-token")
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	exp := scrape()
+	if !strings.Contains(exp, `bridge_request_duration_seconds_bucket{operation="tools_call",outcome="success",server="_bridge",le="1"} 1`) {
+		t.Fatalf("slow tools_call observation missing from the le=1 bucket:\n%s", exp)
+	}
+	if !strings.Contains(exp, `bridge_request_duration_seconds_bucket{operation="tools_call",outcome="success",server="_bridge",le="0.05"} 0`) {
+		t.Fatalf("120ms handler wrongly counted in the 0.05 bucket:\n%s", exp)
+	}
+
+	// Fast auth rejection: distinct fast bucket, failure outcome.
+	fast := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"method":"tools/call"}`))
+	handler.ServeHTTP(httptest.NewRecorder(), fast)
+	exp = scrape()
+	if !strings.Contains(exp, `bridge_request_duration_seconds_bucket{operation="request",outcome="failure",server="_bridge",le="0.005"} 1`) {
+		t.Fatalf("fast rejection missing from the 0.005 bucket:\n%s", exp)
+	}
+}
+
+// TestInboundRequestDurationObservedExactlyOnceOnTimeout pins that a
+// timeout-shaped downstream failure produces exactly one failure observation
+// through the idempotent finish.
+func TestInboundRequestDurationObservedExactlyOnceOnTimeout(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	handler := service.NewInboundHandler(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.ReadAll(r.Body)
+			w.WriteHeader(http.StatusGatewayTimeout)
+		}),
+		tokenHash("client-token"),
+		service.InboundOptions{Metrics: metrics},
+	)
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"method":"tools/call"}`))
+	req.Header.Set("Authorization", "Bearer client-token")
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	exp := func() string {
+		rec := httptest.NewRecorder()
+		metrics.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+		return rec.Body.String()
+	}()
+	if !strings.Contains(exp, `bridge_request_duration_seconds_count{operation="tools_call",outcome="failure",server="_bridge"} 1`) {
+		t.Fatalf("timeout failure not observed exactly once:\n%s", exp)
+	}
+}
+
+// TestInboundFailureStagesRecordBridgeErrors pins the R4 stage producers at
+// the inbound session seams: session-capacity refusals record
+// admission/admission_failed and session fingerprint mismatches record
+// session/none, each exactly once under the aggregate label.
+func TestInboundFailureStagesRecordBridgeErrors(t *testing.T) {
+	t.Run("session_capacity_admission", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		handler := service.NewInboundHandler(
+			service.NewStreamableHandler(service.NewMCPServer()), tokenHash("client-token"),
+			service.InboundOptions{MaxSessions: 1, Metrics: metrics},
+		)
+		server := newInboundHTTPServer(t, handler)
+		sessionID := initializeInboundTestSession(t, server, "client-token")
+		admission := []string{`server="_bridge"`, `stage="admission"`, `reason="admission_failed"`}
+		before := inboundErrorCount(t, metrics, admission...)
+		atCapacity := requestInboundTest(t, server, http.MethodPost, "client-token", "another-session", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+		if atCapacity.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("at-capacity status=%d, want 503", atCapacity.StatusCode)
+		}
+		if got := inboundErrorCount(t, metrics, admission...) - before; got != 1 {
+			t.Fatalf("session-capacity refusal recorded %v admission series, want exactly 1", got)
+		}
+		_ = sessionID
+	})
+
+	t.Run("fingerprint_mismatch_session_stage", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		first := newInboundHTTPServer(t, service.NewInboundHandler(
+			service.NewStreamableHandler(service.NewMCPServer()), tokenHash("token-one", "token-two"),
+		))
+		sessionID := initializeInboundTestSession(t, first, "token-one")
+
+		sink := &bytes.Buffer{}
+		diag := observe.NewHTTPDiagnostics(observe.NewLogger(sink, sink), observe.HTTPDiagnosticsOptions{
+			NewID: func() string { return "0123456789abcdef0123456789abcdef" },
+		})
+		next := service.NewStreamableHandler(service.NewMCPServer())
+		inbound := service.NewInboundHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r)
+		}), tokenHash("token-one", "token-two"), service.InboundOptions{Diagnostics: diag, Metrics: metrics})
+		restarted := newInboundHTTPServer(t, diag.Wrap(inbound))
+
+		firstBearer := requestInboundTest(t, restarted, http.MethodPost, "token-one", sessionID, `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+		requireMCPResult(t, firstBearer, "1")
+		sessionStage := []string{`server="_bridge"`, `stage="session"`}
+		before := inboundErrorCount(t, metrics, sessionStage...)
+		secondBearer := requestInboundTest(t, restarted, http.MethodPost, "token-two", sessionID, `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+		if secondBearer.StatusCode != http.StatusNotFound {
+			t.Fatalf("mismatched bearer status=%d, want 404", secondBearer.StatusCode)
+		}
+		if got := inboundErrorCount(t, metrics, sessionStage...) - before; got != 1 {
+			t.Fatalf("fingerprint mismatch recorded %v session series, want exactly 1", got)
+		}
+	})
+}
+
+// inboundErrorCount sums bridge_errors_total series whose labels contain all
+// the given substrings.
+func inboundErrorCount(t *testing.T, metrics *observe.Metrics, labels ...string) float64 {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	metrics.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	value := 0.0
+	for _, line := range strings.Split(recorder.Body.String(), "\n") {
+		if !strings.HasPrefix(line, "bridge_errors_total{") {
+			continue
+		}
+		matched := true
+		for _, label := range labels {
+			if !strings.Contains(line, label) {
+				matched = false
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 2 {
+			if parsed, err := strconv.ParseFloat(fields[1], 64); err == nil {
+				value += parsed
+			}
+		}
+	}
+	return value
+}
+
+// counterFamilySum sums counter series of the given exposition family whose
+// line contains all the given label substrings.
+func counterFamilySum(t *testing.T, metrics *observe.Metrics, prefix string, labels ...string) float64 {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	metrics.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	value := 0.0
+	for _, line := range strings.Split(recorder.Body.String(), "\n") {
+		if !strings.HasPrefix(line, prefix+"{") {
+			continue
+		}
+		matched := true
+		for _, label := range labels {
+			if !strings.Contains(line, label) {
+				matched = false
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 2 {
+			if parsed, err := strconv.ParseFloat(fields[1], 64); err == nil {
+				value += parsed
+			}
+		}
+	}
+	return value
+}
+
+// authRejectionSum sums bridge_auth_rejections_total series for one reason.
+func authRejectionSum(t *testing.T, metrics *observe.Metrics, reason string) float64 {
+	t.Helper()
+	return counterFamilySum(t, metrics, "bridge_auth_rejections_total", `reason="`+reason+`"`)
+}
+
+// sessionEventSum sums bridge_session_events_total series for one event.
+func sessionEventSum(t *testing.T, metrics *observe.Metrics, event string) float64 {
+	t.Helper()
+	return counterFamilySum(t, metrics, "bridge_session_events_total", `event="`+event+`"`)
+}
+
+// inboundTestServer builds a streamable MCP inbound edge with metrics wired.
+func inboundTestServer(t *testing.T, metrics *observe.Metrics, options ...service.InboundOptions) *httptest.Server {
+	t.Helper()
+	opts := service.InboundOptions{Metrics: metrics}
+	for _, extra := range options {
+		if extra.MaxSessions != 0 {
+			opts.MaxSessions = extra.MaxSessions
+		}
+		if extra.Mode != "" {
+			opts.Mode = extra.Mode
+		}
+		if extra.SessionIdle != 0 {
+			opts.SessionIdle = extra.SessionIdle
+		}
+		if extra.Now != nil {
+			opts.Now = extra.Now
+		}
+		opts.AllowedHosts = append(opts.AllowedHosts, extra.AllowedHosts...)
+		opts.AllowedOrigins = append(opts.AllowedOrigins, extra.AllowedOrigins...)
+	}
+	return newInboundHTTPServer(t, service.NewInboundHandler(
+		service.NewStreamableHandler(service.NewMCPServer()), tokenHash("client-token"), opts))
+}
+
+// TestInboundAuthRejectionCounters pins the R5/AD3 producers at the inbound
+// HTTP-level gates: host/origin rejections record host_origin_rejected,
+// static-credential and missing-credential rejections record their distinct
+// reasons, and fingerprint mismatches record unknown_session, each exactly
+// once, without changing rejection behavior.
+func TestInboundAuthRejectionCounters(t *testing.T) {
+	t.Run("host_gate", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		server := inboundTestServer(t, metrics, service.InboundOptions{AllowedHosts: []string{"allowed.example"}})
+		rejected := requestInboundTest(t, server, http.MethodPost, "client-token", "", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+		if rejected.StatusCode != http.StatusForbidden {
+			t.Fatalf("host gate status=%d, want 403", rejected.StatusCode)
+		}
+		if got := authRejectionSum(t, metrics, "host_origin_rejected"); got != 1 {
+			t.Fatalf("host gate recorded %v host_origin_rejected series, want exactly 1", got)
+		}
+	})
+
+	t.Run("origin_gate", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		server := inboundTestServer(t, metrics, service.InboundOptions{AllowedOrigins: []string{"https://allowed.example"}})
+		request, err := http.NewRequest(http.MethodPost, server.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`))
+		if err != nil {
+			t.Fatalf("build MCP request: %v", err)
+		}
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Accept", "application/json, text/event-stream")
+		request.Header.Set("Authorization", "Bearer client-token")
+		request.Header.Set("Origin", "https://forbidden.example")
+		response, err := (&http.Client{Timeout: 5 * time.Second}).Do(request)
+		if err != nil {
+			t.Fatalf("send MCP request: %v", err)
+		}
+		defer response.Body.Close()
+		if response.StatusCode != http.StatusForbidden {
+			t.Fatalf("origin gate status=%d, want 403", response.StatusCode)
+		}
+		if got := authRejectionSum(t, metrics, "host_origin_rejected"); got != 1 {
+			t.Fatalf("origin gate recorded %v host_origin_rejected series, want exactly 1", got)
+		}
+	})
+
+	t.Run("static_credential_rejected", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		server := inboundTestServer(t, metrics)
+		rejected := requestInboundTest(t, server, http.MethodPost, "wrong-token", "", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+		if rejected.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("wrong credential status=%d, want 401", rejected.StatusCode)
+		}
+		if got := authRejectionSum(t, metrics, "jwt_invalid"); got != 1 {
+			t.Fatalf("static_invalid rejection recorded %v jwt_invalid series, want exactly 1", got)
+		}
+	})
+
+	t.Run("missing_credential_subcase", func(t *testing.T) {
+		// Reachable live path: a tokenless request whose supplied session was
+		// reaped at the sweep inside the session switch. The record was
+		// created by an earlier static bearer (credential id bound), so the
+		// tokenless leg still authenticated at the gate before the sweep.
+		clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		metrics := observe.NewMetrics(nil)
+		pair := service.CredentialPair{
+			Hashes:        tokenHash("client-token"),
+			CredentialIDs: map[[32]byte]string{hashOfToken("client-token"): "cred-a"},
+		}
+		server := newInboundHTTPServer(t, service.NewInboundHandler(
+			service.NewStreamableHandler(service.NewMCPServer()), pair.Hashes,
+			service.InboundOptions{Metrics: metrics, Credentials: func() service.CredentialPair { return pair }, SessionIdle: time.Minute, Now: func() time.Time { return clock }}))
+		sessionID := initializeInboundTestSession(t, server, "client-token")
+		clock = clock.Add(time.Minute + time.Second)
+		rejected := requestInboundTest(t, server, http.MethodPost, "", sessionID, `{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+		if rejected.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("tokenless reaped session status=%d, want 401", rejected.StatusCode)
+		}
+		if got := authRejectionSum(t, metrics, "missing_token"); got != 1 {
+			t.Fatalf("missing-credential subcase recorded %v missing_token series, want exactly 1", got)
+		}
+	})
+
+	t.Run("fingerprint_mismatch", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		server := newInboundHTTPServer(t, service.NewInboundHandler(
+			service.NewStreamableHandler(service.NewMCPServer()), tokenHash("token-one", "token-two"),
+			service.InboundOptions{Metrics: metrics}))
+		sessionID := initializeInboundTestSession(t, server, "token-one")
+		mismatched := requestInboundTest(t, server, http.MethodPost, "token-two", sessionID, `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+		if mismatched.StatusCode != http.StatusNotFound {
+			t.Fatalf("mismatched bearer status=%d, want 404", mismatched.StatusCode)
+		}
+		if got := authRejectionSum(t, metrics, "unknown_session"); got != 1 {
+			t.Fatalf("fingerprint mismatch recorded %v unknown_session series, want exactly 1", got)
+		}
+	})
+}
+
+// TestInboundSessionEventCounters pins the R5/AD12 session-event producers:
+// server-issued new sessions record created, supplied unknown-session
+// rehydration records rehydrated (never swapped, each exactly once), idle
+// expiry records expired, and BOTH capacity-refusal branches record rejected
+// exactly once while evicted stays zero (no eviction exists).
+func TestInboundSessionEventCounters(t *testing.T) {
+	t.Run("created_once", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		server := inboundTestServer(t, metrics)
+		sessionID := initializeInboundTestSession(t, server, "client-token")
+		if sessionID == "" {
+			t.Fatal("no session issued")
+		}
+		if got := sessionEventSum(t, metrics, "created"); got != 1 {
+			t.Fatalf("server-issued session recorded %v created events, want exactly 1", got)
+		}
+		if got := sessionEventSum(t, metrics, "rehydrated"); got != 0 {
+			t.Fatalf("server-issued session wrongly recorded rehydrated (%v)", got)
+		}
+	})
+
+	t.Run("rehydrated_once", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		first := inboundTestServer(t, metrics)
+		sessionID := initializeInboundTestSession(t, first, "client-token")
+
+		restartedMetrics := observe.NewMetrics(nil)
+		restarted := inboundTestServer(t, restartedMetrics)
+		response := requestInboundTest(t, restarted, http.MethodPost, "client-token", sessionID, `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+		requireMCPResult(t, response, "1")
+		if got := sessionEventSum(t, restartedMetrics, "rehydrated"); got != 1 {
+			t.Fatalf("supplied unknown session recorded %v rehydrated events, want exactly 1", got)
+		}
+		if got := sessionEventSum(t, restartedMetrics, "created"); got != 0 {
+			t.Fatalf("rehydration wrongly recorded created events (%v)", got)
+		}
+	})
+
+	t.Run("capacity_rejected_both_branches_never_evicted", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		server := inboundTestServer(t, metrics, service.InboundOptions{MaxSessions: 1})
+		sessionID := initializeInboundTestSession(t, server, "client-token")
+		_ = sessionID
+
+		// Supplied-session capacity branch.
+		supplied := requestInboundTest(t, server, http.MethodPost, "client-token", "another-session", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+		if supplied.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("supplied-session at capacity status=%d, want 503", supplied.StatusCode)
+		}
+		// No-supplied-session capacity branch.
+		nosupplied := requestInboundTest(t, server, http.MethodPost, "client-token", "", `{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"inbound-test","version":"1"}}}`)
+		if nosupplied.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("no-supplied-session at capacity status=%d, want 503", nosupplied.StatusCode)
+		}
+		if got := sessionEventSum(t, metrics, "rejected"); got != 2 {
+			t.Fatalf("capacity refusals recorded %v rejected events, want exactly 2 (one per branch)", got)
+		}
+		if got := sessionEventSum(t, metrics, "evicted"); got != 0 {
+			t.Fatalf("capacity refusals wrongly recorded evicted events (%v)", got)
+		}
+	})
+
+	t.Run("idle_expiry", func(t *testing.T) {
+		clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		metrics := observe.NewMetrics(nil)
+		server := inboundTestServer(t, metrics, service.InboundOptions{
+			SessionIdle: time.Minute, Now: func() time.Time { return clock },
+		})
+		sessionID := initializeInboundTestSession(t, server, "client-token")
+		clock = clock.Add(time.Minute + time.Second)
+		response := requestInboundTest(t, server, http.MethodPost, "client-token", sessionID, `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+		requireMCPResult(t, response, "1")
+		if got := sessionEventSum(t, metrics, "expired"); got != 1 {
+			t.Fatalf("idle expiry recorded %v expired events, want exactly 1", got)
+		}
+		if got := sessionEventSum(t, metrics, "created"); got != 1 {
+			t.Fatalf("idle expiry sweep wrongly recorded extra created events (%v)", got)
+		}
+	})
+}
+
+// TestInboundActiveSessionsGaugeByMode pins R6/AC27: the gauge is set from the
+// authoritative store count under the handler's stored explicit mode on
+// create, idle expiry, and DELETE; there is no eviction decrement (consistent
+// with AC23).
+func TestInboundActiveSessionsGaugeByMode(t *testing.T) {
+	t.Run("default_stateful_create_delete", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		server := inboundTestServer(t, metrics)
+		sessionID := initializeInboundTestSession(t, server, "client-token")
+		if got := counterFamilySum(t, metrics, "bridge_active_sessions", `mode="stateful"`); got != 1 {
+			t.Fatalf("active sessions after create = %v, want 1", got)
+		}
+		response := requestInboundTest(t, server, http.MethodDelete, "client-token", sessionID, "")
+		if response.StatusCode != http.StatusNoContent {
+			t.Fatalf("DELETE status=%d", response.StatusCode)
+		}
+		if got := counterFamilySum(t, metrics, "bridge_active_sessions", `mode="stateful"`); got != 0 {
+			t.Fatalf("active sessions after DELETE = %v, want 0", got)
+		}
+	})
+
+	t.Run("idle_expiry", func(t *testing.T) {
+		clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		metrics := observe.NewMetrics(nil)
+		server := inboundTestServer(t, metrics, service.InboundOptions{
+			SessionIdle: time.Minute, Now: func() time.Time { return clock },
+		})
+		sessionID := initializeInboundTestSession(t, server, "client-token")
+		if got := counterFamilySum(t, metrics, "bridge_active_sessions", `mode="stateful"`); got != 1 {
+			t.Fatalf("active sessions after create = %v, want 1", got)
+		}
+		clock = clock.Add(time.Minute + time.Second)
+		// A supplied-session DELETE sweeps the expired record before the
+		// (then-unknown) DELETE, so the expiry decrement is observable
+		// without a replacement session being created.
+		response := requestInboundTest(t, server, http.MethodDelete, "client-token", sessionID, "")
+		if response.StatusCode != http.StatusNoContent {
+			t.Fatalf("post-expiry DELETE status=%d", response.StatusCode)
+		}
+		if got := sessionEventSum(t, metrics, "expired"); got != 1 {
+			t.Fatalf("expiry recorded %v expired events, want exactly 1", got)
+		}
+		if got := counterFamilySum(t, metrics, "bridge_active_sessions", `mode="stateful"`); got != 0 {
+			t.Fatalf("active sessions after expiry = %v, want 0", got)
+		}
+	})
+
+	t.Run("explicit_stateless_mode", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		server := inboundTestServer(t, metrics, service.InboundOptions{Mode: observe.SessionModeStateless})
+		// A DELETE of a supplied unknown session mutates the store and
+		// publishes the stateless-mode series at value 0.
+		response := requestInboundTest(t, server, http.MethodDelete, "client-token", "unknown-session", "")
+		if response.StatusCode != http.StatusNoContent {
+			t.Fatalf("unknown-session DELETE status=%d", response.StatusCode)
+		}
+		if got := counterFamilySum(t, metrics, "bridge_active_sessions", `mode="stateless"`); got != 0 {
+			t.Fatalf("stateless gauge = %v, want 0", got)
+		}
+		if counterFamilySum(t, metrics, "bridge_active_sessions", `mode="stateful"`) != 0 {
+			t.Fatal("stateless handler published a stateful-mode series")
+		}
+		// A created session is counted under the stored stateless mode.
+		if sessionID := initializeInboundTestSession(t, server, "client-token"); sessionID != "" {
+			if got := counterFamilySum(t, metrics, "bridge_active_sessions", `mode="stateless"`); got != 1 {
+				t.Fatalf("stateless active sessions after create = %v, want 1", got)
+			}
+		}
+	})
 }

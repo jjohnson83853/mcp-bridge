@@ -377,8 +377,9 @@ func newEmbeddingProvider(cfg *config.Config, settings config.EmbeddingSettings)
 // searchSettings maps the operator's search document onto the search layer's
 // configuration; fields the document does not express keep that layer's own
 // defaults.
-func searchSettings(settings config.SearchSettings) search.Config {
+func searchSettings(settings config.SearchSettings, metrics *observe.Metrics) search.Config {
 	return search.Config{
+		Metrics:             metrics,
 		TopKDefault:         settings.DefaultTopK,
 		TopKMax:             settings.MaxTopK,
 		KeywordWeight:       settings.KeywordWeight,

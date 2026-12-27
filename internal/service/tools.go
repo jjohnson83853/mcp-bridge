@@ -828,7 +828,9 @@ func (t *ToolSurface) searcher(assembly *Assembly) (*search.Searcher, error) {
 		return cached, nil
 	}
 	t.mu.Unlock()
-	searcher, err := search.NewSearcher(t.snapshot(assembly), t.cfg.Provider, t.cfg.Search)
+	cfg := t.cfg.Search
+	cfg.Metrics = t.cfg.Metrics
+	searcher, err := search.NewSearcher(t.snapshot(assembly), t.cfg.Provider, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -1783,6 +1785,7 @@ func (t *ToolSurface) callTool(ctx context.Context, req *mcp.CallToolRequest) (*
 			})
 		}
 		t.contributeOperation(requestID, operationID, upstreamStateFromDispatchCode(dispatchErr.Code))
+		recordDispatchError(t.cfg.Metrics, binding.ServerID, dispatchErr)
 		return errorResultWithAttribution(dispatchErr.Code, dispatchMessage(dispatchErr.Code), dispatchErr.ExecutionState, attribution), nil
 	}
 	upstream := decodeUpstreamResult(envelope.UpstreamResult)
@@ -2665,4 +2668,86 @@ func multiplexerUpstreamResult(raw json.RawMessage, transformed mcp.CallToolResu
 		return nil, err
 	}
 	return rawValue(encoded), nil
+}
+
+// classifyFailureStage maps one classified dispatch failure to its closed
+// bridge_errors_total stage/reason tuple (R4/AD4), keyed PRIMARILY by the
+// explicit bounded failure-origin metadata set at the producing boundary;
+// the code only refines producer-established subclasses within an origin and
+// ExecutionState determines no stage. ok=false means no series: the
+// (origin, code-class) pair is outside the closed table (inventoried BLOCKED
+// sub-case — e.g. admission_refusal+unknown_tool/catalog_changed, the U1
+// residual) or the origin is empty/unknown. Nothing is guessed from
+// (code, ExecutionState) alone.
+func classifyFailureStage(origin core.FailureOrigin, detail, code string) (stage, reason string, ok bool) {
+	switch origin {
+	case core.OriginAdmissionRefusal:
+		switch code {
+		case "backend_busy", "backend_unavailable":
+			// Local admission refusal (slot saturation, breaker-open/half-open,
+			// nil session, closed dedicated runtime): no CallTool attempt, no
+			// upstream communication — never transport.
+			return observe.ErrorStageAdmission, observe.ErrorReasonAdmissionFailed, true
+		}
+		return "", "", false
+	case core.OriginPreAdmissionCancellation:
+		// Context already done at AdmitCall entry: no CallTool attempt. The
+		// converted public code/state (incl. internal_error+unknown) never
+		// reclassifies this as transport.
+		return observe.ErrorStageAdmission, observe.ErrorReasonAdmissionFailed, true
+	case core.OriginConnectionHandshake:
+		// SDK Connect failure before preparation: an upstream endpoint attempt
+		// initiated and failed — the same public backend_unavailable+not_started
+		// pair as breaker refusal, opposite stage proven by origin alone.
+		return observe.ErrorStageUpstreamTransport, observe.ErrorReasonNone, true
+	case core.OriginPreparation:
+		switch detail {
+		case core.OriginDetailBeforeWork, core.OriginDetailCancelled:
+			// The internal before-work subclass (carrier/classifier-only
+			// oracle, never production-reachable without an unauthorized
+			// pre-prepare ctx short-circuit) and production-reachable
+			// warm-prepare cancellation: cancelled before CallTool.
+			return observe.ErrorStageAdmission, observe.ErrorReasonAdmissionFailed, true
+		}
+		switch code {
+		case "invalid_arguments":
+			return observe.ErrorStageSchemaValidation, observe.ErrorReasonInvalidConfiguration, true
+		case "parameter_header_unsupported":
+			return observe.ErrorStageUpstreamProtocol, observe.ErrorReasonNone, true
+		}
+		// Deadline during the invoked upstream ListTools and every other
+		// non-cancel warm-prepare failure: upstream communication occurred.
+		return observe.ErrorStageUpstreamTransport, observe.ErrorReasonNone, true
+	case core.OriginCallToolExecution:
+		switch code {
+		case "upstream_protocol_error", "unsupported_capability":
+			return observe.ErrorStageUpstreamProtocol, observe.ErrorReasonNone, true
+		}
+		return observe.ErrorStageUpstreamTransport, observe.ErrorReasonNone, true
+	case core.OriginDuringCallToolCancellation:
+		// Context canceled inside session.CallTool: execution uncertainty, so
+		// transport — origin, not the shared public pair, distinguishes this
+		// from pre-admission cancellation.
+		return observe.ErrorStageUpstreamTransport, observe.ErrorReasonNone, true
+	}
+	return "", "", false
+}
+
+// recordDispatchError records exactly one bridge_errors_total series for one
+// classified dispatch failure, attributed to the upstream server when known
+// and the aggregate otherwise (AD1). Nil metrics and refused classifications
+// record nothing; the catalog and direct paths are mutually exclusive per
+// call, so recording cannot double-count.
+func recordDispatchError(metrics *observe.Metrics, server string, dispatchErr *core.DispatchError) {
+	if metrics == nil || dispatchErr == nil {
+		return
+	}
+	stage, reason, ok := classifyFailureStage(dispatchErr.Origin, dispatchErr.OriginDetail, dispatchErr.Code)
+	if !ok {
+		return
+	}
+	if server == "" {
+		server = observe.BridgeServerID
+	}
+	metrics.RecordError(server, stage, reason)
 }

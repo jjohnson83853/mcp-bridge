@@ -1006,3 +1006,87 @@ func TestReloadAuthorizationSameIDReturnAndStartupPair(t *testing.T) {
 		t.Fatalf("startup pair after rejected first reload = %v; want token-a->cred-a", pair.CredentialIDs)
 	}
 }
+
+// TestReloadPromptEmbeddingMetricsRecordDocumentFailure pins R8/AC36+AC39 at
+// the prompt-fill seam: one failed prompt indexing pass records exactly one
+// document failure per prompt server partition, and never records success.
+func TestReloadPromptEmbeddingMetricsRecordDocumentFailure(t *testing.T) {
+	reloadEnv(t)
+	harness := newReloadHarness(t)
+	store, err := storage.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	metrics := observe.NewMetrics([]string{"alpha", "beta"})
+	digest := strings.Repeat("a", 64)
+	promptsByServer := map[string][]storage.Prompt{
+		"alpha": {{ServerID: "alpha", RawName: "hello", PublicName: "p_hello", Description: "greet"}},
+		"beta":  {{ServerID: "beta", RawName: "bye", PublicName: "p_bye", Description: "farewell"}},
+	}
+	deps := harness.deps()
+	deps.Metrics = metrics
+	deps.ModelIdentityDigest = digest
+	deps.DiscoverPrompts = func(server config.Server) ([]storage.Prompt, error) {
+		return promptsByServer[server.ID], nil
+	}
+	deps.LoadPrompts = store.LoadPrompts
+	deps.PersistPrompts = store.SavePrompts
+	deps.Embed = func(documents []search.Document) ([]storage.Embedding, error) {
+		for _, document := range documents {
+			if document.Kind == search.KindPrompt {
+				return nil, errors.New("embedding provider unavailable")
+			}
+		}
+		return newIndexingEmbedder(digest).embedder()(documents)
+	}
+	if _, err := harness.runtime.Reload(parseReloadConfig(t, reloadTwoServers), deps); err != nil {
+		t.Fatalf("Reload with failing prompt fill: %v", err)
+	}
+	exp := metricsExposition(t, metrics)
+	for _, server := range []string{"alpha", "beta"} {
+		if count := embeddingSeries(t, exp, server, observe.EmbeddingKindDocument, observe.EmbeddingOutcomeFailure); count != 1 {
+			t.Fatalf("%s prompt document failure count = %v; want exactly 1", server, count)
+		}
+		if count := embeddingSeries(t, exp, server, observe.EmbeddingKindDocument, observe.EmbeddingOutcomeSuccess); count != 1 {
+			t.Fatalf("%s document success count = %v; want exactly 1 (the tool pass)", server, count)
+		}
+	}
+}
+
+// TestReloadPromptEmbeddingMetricsRecordDocumentSuccess pins R8/AC36: a
+// reload embedding both tool and prompt documents records one document
+// success per server per indexing pass (two passes: tools, then prompts).
+func TestReloadPromptEmbeddingMetricsRecordDocumentSuccess(t *testing.T) {
+	reloadEnv(t)
+	harness := newReloadHarness(t)
+	store, err := storage.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	metrics := observe.NewMetrics([]string{"alpha", "beta"})
+	digest := strings.Repeat("a", 64)
+	promptsByServer := map[string][]storage.Prompt{
+		"alpha": {{ServerID: "alpha", RawName: "hello", PublicName: "p_hello", Description: "greet"}},
+		"beta":  {{ServerID: "beta", RawName: "bye", PublicName: "p_bye", Description: "farewell"}},
+	}
+	deps := harness.deps()
+	deps.Metrics = metrics
+	deps.ModelIdentityDigest = digest
+	deps.DiscoverPrompts = func(server config.Server) ([]storage.Prompt, error) {
+		return promptsByServer[server.ID], nil
+	}
+	deps.LoadPrompts = store.LoadPrompts
+	deps.PersistPrompts = store.SavePrompts
+	deps.Embed = newIndexingEmbedder(digest).embedder()
+	if _, err := harness.runtime.Reload(parseReloadConfig(t, reloadTwoServers), deps); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	exp := metricsExposition(t, metrics)
+	for _, server := range []string{"alpha", "beta"} {
+		if count := embeddingSeries(t, exp, server, observe.EmbeddingKindDocument, observe.EmbeddingOutcomeSuccess); count != 2 {
+			t.Fatalf("%s document success count = %v; want exactly 2 (tool pass + prompt pass)", server, count)
+		}
+	}
+}

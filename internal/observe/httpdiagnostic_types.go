@@ -63,6 +63,7 @@ var (
 		"jwt_invalid_other", "scope_insufficient", "static_invalid",
 		"auth_mode_unavailable", "session_header_missing", "session_absent",
 		"session_fingerprint_mismatch", "host_denied", "origin_denied",
+		"host_rejected", "origin_rejected",
 		"request_too_large", "session_capacity", "route_not_found",
 		"protocol_rejected", "upstream_transport_failed", "upstream_auth_failed",
 		"tool_error", "unavailable",

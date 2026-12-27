@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1102,4 +1103,246 @@ func TestMiddlewareKeySetProviderError(t *testing.T) {
 	if rec.Header().Get("WWW-Authenticate") == "" {
 		t.Error("WWW-Authenticate header missing")
 	}
+}
+
+// TestMiddlewareFailureStagesRecordBridgeErrors pins the R4 stage producers
+// at the middleware: JWT/scope/static credential rejections before dispatch
+// record stage auth exactly once under the aggregate label, via the
+// process-scoped observe bind the bridge wiring installs. No rejection
+// behavior changes.
+func TestMiddlewareFailureStagesRecordBridgeErrors(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	authStage := []string{`server="_bridge"`, `stage="auth"`}
+	observe.BindHTTPFailureStageRecorder(func(stage, reason string) {
+		metrics.RecordError(observe.BridgeServerID, stage, reason)
+	})
+	t.Cleanup(func() { observe.BindHTTPFailureStageRecorder(nil) })
+
+	t.Run("missing_credentials", func(t *testing.T) {
+		mw, _ := newAuthTest(t)
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Error("next should not be called without auth")
+		})
+		before := middlewareErrorCount(t, metrics, authStage...)
+		rec := requestWithAuth(t, mw, next, "")
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+		if got := middlewareErrorCount(t, metrics, authStage...) - before; got != 1 {
+			t.Fatalf("missing credentials recorded %v auth series, want exactly 1", got)
+		}
+	})
+
+	t.Run("expired_bearer", func(t *testing.T) {
+		mw, keys := newAuthTest(t)
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Error("next should not be called with an expired bearer")
+		})
+		bearer := mustSignToken(t, keys.priv, mustBuildToken(t, func(b *jwt.Builder) {
+			_ = b.Issuer(testConfig.PocketIDIssuer)
+			_ = b.Audience([]string{testConfig.MCPResourceURL})
+			_ = b.IssuedAt(time.Now().Add(-2 * time.Hour))
+			_ = b.Expiration(time.Now().Add(-time.Hour))
+			_ = b.Claim("scope", "read write")
+		}))
+		before := middlewareErrorCount(t, metrics, authStage...)
+		rec := requestWithAuth(t, mw, next, "Bearer "+bearer)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+		if got := middlewareErrorCount(t, metrics, authStage...) - before; got != 1 {
+			t.Fatalf("expired bearer recorded %v auth series, want exactly 1", got)
+		}
+	})
+}
+
+// counterSeriesSumFor sums counter series of the given exposition family whose
+// line contains all the given label substrings.
+func counterSeriesSumFor(t *testing.T, metrics *observe.Metrics, prefix string, labels ...string) float64 {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	metrics.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	value := 0.0
+	for _, line := range strings.Split(recorder.Body.String(), "\n") {
+		if !strings.HasPrefix(line, prefix+"{") {
+			continue
+		}
+		matched := true
+		for _, label := range labels {
+			if !strings.Contains(line, label) {
+				matched = false
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 2 {
+			if parsed, err := strconv.ParseFloat(fields[1], 64); err == nil {
+				value += parsed
+			}
+		}
+	}
+	return value
+}
+
+// middlewareErrorCount sums bridge_errors_total series whose labels contain
+// all the given substrings.
+func middlewareErrorCount(t *testing.T, metrics *observe.Metrics, labels ...string) float64 {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	metrics.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	value := 0.0
+	for _, line := range strings.Split(recorder.Body.String(), "\n") {
+		if !strings.HasPrefix(line, "bridge_errors_total{") {
+			continue
+		}
+		matched := true
+		for _, label := range labels {
+			if !strings.Contains(line, label) {
+				matched = false
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 2 {
+			if parsed, err := strconv.ParseFloat(fields[1], 64); err == nil {
+				value += parsed
+			}
+		}
+	}
+	return value
+}
+
+// TestMiddlewareAuthRejectionCounters pins the R5/AD3 auth rejection producers
+// at the middleware: classified pre-dispatch rejections increment
+// bridge_auth_rejections_total exactly once under the closed reason, via the
+// process-scoped observe bind the bridge wiring installs. Excluded inputs
+// (jwt_key_unavailable) record nothing.
+func TestMiddlewareAuthRejectionCounters(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	observe.BindAuthRejectionRecorder(func(reason string) {
+		metrics.RecordAuthRejection(reason)
+	})
+	t.Cleanup(func() { observe.BindAuthRejectionRecorder(nil) })
+	authCount := func(reason string) float64 {
+		return counterSeriesSumFor(t, metrics, "bridge_auth_rejections_total", `reason="`+reason+`"`)
+	}
+
+	t.Run("expired_bearer_maps_jwt_expired_not_jwt_invalid", func(t *testing.T) {
+		mw, keys := newAuthTest(t)
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Error("next should not be called with an expired bearer")
+		})
+		bearer := mustSignToken(t, keys.priv, mustBuildToken(t, func(b *jwt.Builder) {
+			_ = b.Issuer(testConfig.PocketIDIssuer)
+			_ = b.Audience([]string{testConfig.MCPResourceURL})
+			_ = b.IssuedAt(time.Now().Add(-2 * time.Hour))
+			_ = b.Expiration(time.Now().Add(-time.Hour))
+			_ = b.Claim("scope", "read write")
+		}))
+		rec := requestWithAuth(t, mw, next, "Bearer "+bearer)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+		if got := authCount("jwt_expired"); got != 1 {
+			t.Fatalf("expired bearer recorded %v jwt_expired series, want exactly 1", got)
+		}
+		if got := authCount("jwt_invalid"); got != 0 {
+			t.Fatalf("expired bearer wrongly classified jwt_invalid (%v series)", got)
+		}
+	})
+
+	t.Run("invalid_bearer_maps_jwt_invalid", func(t *testing.T) {
+		mw, keys := newAuthTest(t)
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Error("next should not be called with an invalid bearer")
+		})
+		bearer := mustSignToken(t, keys.priv, mustBuildToken(t, func(b *jwt.Builder) {
+			_ = b.Issuer(testConfig.PocketIDIssuer)
+			_ = b.Audience([]string{"https://other.example.com"})
+			_ = b.IssuedAt(time.Now())
+			_ = b.Expiration(time.Now().Add(time.Hour))
+		}))
+		rec := requestWithAuth(t, mw, next, "Bearer "+bearer)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+		if got := authCount("jwt_invalid"); got != 1 {
+			t.Fatalf("invalid bearer recorded %v jwt_invalid series, want exactly 1", got)
+		}
+	})
+
+	t.Run("missing_credentials_maps_missing_token", func(t *testing.T) {
+		mw, _ := newAuthTest(t)
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Error("next should not be called without auth")
+		})
+		rec := requestWithAuth(t, mw, next, "")
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+		if got := authCount("missing_token"); got != 1 {
+			t.Fatalf("missing credentials recorded %v missing_token series, want exactly 1", got)
+		}
+	})
+
+	t.Run("insufficient_scope_maps_scope_denied", func(t *testing.T) {
+		mw, keys := newAuthTest(t)
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Error("next should not be called without required scope")
+		})
+		bearer := mustSignToken(t, keys.priv, mustBuildToken(t, func(b *jwt.Builder) {
+			_ = b.Issuer(testConfig.PocketIDIssuer)
+			_ = b.Audience([]string{testConfig.MCPResourceURL})
+			_ = b.IssuedAt(time.Now())
+			_ = b.Expiration(time.Now().Add(time.Hour))
+			_ = b.Claim("scope", "read write")
+		}))
+		rec := requestWithAuth(t, mw, next, "Bearer "+bearer)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+		if got := authCount("scope_denied"); got != 1 {
+			t.Fatalf("insufficient scope recorded %v scope_denied series, want exactly 1", got)
+		}
+	})
+
+	t.Run("unknown_session_maps_unknown_session", func(t *testing.T) {
+		mw, _ := newAuthTest(t, WithSessionAdmission(func(string) SessionAdmissionOutcome {
+			return SessionAdmissionOutcome{Reason: AdmissionNotFound}
+		}))
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Error("next should not be called with an unknown session")
+		})
+		request := httptest.NewRequest(http.MethodPost, "/mcp", nil)
+		request.Header.Set("Mcp-Session-Id", "unknown")
+		rec := httptest.NewRecorder()
+		mw(next).ServeHTTP(rec, request)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+		if got := authCount("unknown_session"); got != 1 {
+			t.Fatalf("unknown session recorded %v unknown_session series, want exactly 1", got)
+		}
+	})
+
+	t.Run("key_unavailable_excluded", func(t *testing.T) {
+		mw := NewAuthMiddleware(testConfig, StaticKeySet{})
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Error("next should not be called when keyset provider fails")
+		})
+		before := authCount("jwt_invalid") + authCount("jwt_expired") + authCount("missing_token")
+		rec := requestWithAuth(t, mw, next, "Bearer a.b.c")
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+		if after := authCount("jwt_invalid") + authCount("jwt_expired") + authCount("missing_token"); after != before {
+			t.Fatalf("jwt_key_unavailable wrongly counted as a presented-token rejection (%v -> %v)", before, after)
+		}
+	})
 }

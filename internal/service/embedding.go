@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
+	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 	"github.com/jjohnson83853/mcp-bridge/internal/search"
 	"github.com/jjohnson83853/mcp-bridge/internal/storage"
 )
@@ -22,10 +23,73 @@ func (in buildInput) fillVectors(snapshot *storage.Snapshot) *storage.Snapshot {
 		return snapshot
 	}
 	embedded, err := in.deps.Embed(documents)
+	in.recordDocumentEmbedding(documents, err, embedded)
 	if err != nil || len(embedded) == 0 {
 		return snapshot
 	}
 	return mergeVectors(snapshot, in.deps.ModelIdentityDigest, embedded)
+}
+
+// recordDocumentEmbedding counts one indexing embedding provider call per
+// server partition of the document batch (R8/AD7): each present document
+// ServerID records exactly one bridge_embedding_requests_total document
+// observation with the pass's outcome, the aggregate standing in only for a
+// document lacking a ServerID. A failed or unusable pass records failure and
+// never raises coverage; a nil embedder or empty batch makes no call and
+// records nothing. Recording is never fatal to the caller.
+func (in buildInput) recordDocumentEmbedding(documents []search.Document, err error, embedded []storage.Embedding) {
+	if in.deps.Metrics == nil || len(documents) == 0 {
+		return
+	}
+	outcome := observe.EmbeddingOutcomeSuccess
+	if err != nil || len(embedded) == 0 {
+		outcome = observe.EmbeddingOutcomeFailure
+	}
+	recorded := make(map[string]bool, len(documents))
+	for _, document := range documents {
+		server := document.ServerID
+		if server == "" {
+			server = observe.BridgeServerID
+		}
+		if recorded[server] {
+			continue
+		}
+		recorded[server] = true
+		in.deps.Metrics.RecordEmbeddingRequest(server, observe.EmbeddingKindDocument, outcome)
+	}
+}
+
+// embeddingCoverage computes, for every server present in the snapshot's
+// indexed tool rows, the fraction of rows holding a vector valid for the live
+// model identity digest (R8/AC37): the row's content hash matches the indexed
+// row's, its digest equals the live digest, and the vector is well-formed.
+// A server with zero indexed rows is absent (its gauge reports no series);
+// recomputation at the index-change/catalog-refresh/model-change hook makes a
+// model change drop stale coverage (AC38) and a failed pass never raise it.
+func embeddingCoverage(snapshot *storage.Snapshot, digest string) map[string]float64 {
+	if snapshot == nil {
+		return nil
+	}
+	rows := make(map[string]storage.Embedding, len(snapshot.Embeddings))
+	for _, row := range snapshot.Embeddings {
+		rows[row.ToolIdentity] = row
+	}
+	totals := make(map[string]int)
+	covered := make(map[string]int)
+	for _, tool := range snapshot.Tools {
+		totals[tool.ServerID]++
+		if row, ok := rows[storage.ToolIdentity(tool.ServerID, tool.RawName)]; ok &&
+			row.ContentHash == tool.EmbeddingContentHash &&
+			row.ModelIdentityDigest == digest &&
+			row.Dimensions > 0 && len(row.Vector) == row.Dimensions {
+			covered[tool.ServerID]++
+		}
+	}
+	ratios := make(map[string]float64, len(totals))
+	for server, total := range totals {
+		ratios[server] = float64(covered[server]) / float64(total)
+	}
+	return ratios
 }
 
 // vocabularyResolver resolves the effective vocabulary of the build being

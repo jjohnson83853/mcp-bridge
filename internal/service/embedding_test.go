@@ -5,6 +5,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +15,7 @@ import (
 
 	"github.com/jjohnson83853/mcp-bridge/internal/config"
 	"github.com/jjohnson83853/mcp-bridge/internal/core"
+	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 	"github.com/jjohnson83853/mcp-bridge/internal/search"
 	"github.com/jjohnson83853/mcp-bridge/internal/service"
 	"github.com/jjohnson83853/mcp-bridge/internal/storage"
@@ -739,4 +743,205 @@ func TestReloadVocabularyScopedInvalidation(t *testing.T) {
 		t.Fatal("sibling beta vector changed when only alpha tags changed")
 	}
 	assertVectorsMatchRows(t, after)
+}
+
+// metricsExposition renders one Metrics instance's Prometheus exposition.
+func metricsExposition(t *testing.T, metrics *observe.Metrics) string {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	metrics.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	return recorder.Body.String()
+}
+
+// embeddingSeries reads one bridge_embedding_requests_total series count;
+// a missing line means zero observations.
+func embeddingSeries(t *testing.T, exp, server, kind, outcome string) float64 {
+	t.Helper()
+	prefix := `bridge_embedding_requests_total{kind="` + kind + `",outcome="` + outcome + `",server="` + server + `"} `
+	for _, line := range strings.Split(exp, "\n") {
+		if strings.HasPrefix(line, prefix) {
+			value, err := strconv.ParseFloat(strings.TrimPrefix(line, prefix), 64)
+			if err != nil {
+				t.Fatalf("unparsable count line %q: %v", line, err)
+			}
+			return value
+		}
+	}
+	return 0
+}
+
+// coverageSeries reads one bridge_embedding_coverage_ratio value; -1 marks an
+// absent series.
+func coverageSeries(t *testing.T, exp, server string) float64 {
+	t.Helper()
+	prefix := `bridge_embedding_coverage_ratio{server="` + server + `"} `
+	for _, line := range strings.Split(exp, "\n") {
+		if strings.HasPrefix(line, prefix) {
+			value, err := strconv.ParseFloat(strings.TrimPrefix(line, prefix), 64)
+			if err != nil {
+				t.Fatalf("unparsable gauge line %q: %v", line, err)
+			}
+			return value
+		}
+	}
+	return -1
+}
+
+// TestReloadEmbeddingMetricsRecordDocumentSuccessPerServer pins R8/AC36:
+// one successful indexing pass records exactly one document success per
+// server partition, and the coverage gauge reports each server's fully
+// covered index (R8/AC37).
+func TestReloadEmbeddingMetricsRecordDocumentSuccessPerServer(t *testing.T) {
+	reloadEnv(t)
+	harness := newReloadHarness(t)
+	metrics := observe.NewMetrics([]string{"alpha", "beta"})
+	deps := harness.deps()
+	deps.Metrics = metrics
+	embed := newIndexingEmbedder(strings.Repeat("a", 64))
+	deps.Embed = embed.embedder()
+	if _, err := harness.runtime.Reload(parseReloadConfig(t, reloadTwoServers), deps); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	exp := metricsExposition(t, metrics)
+	for _, server := range []string{"alpha", "beta"} {
+		if count := embeddingSeries(t, exp, server, observe.EmbeddingKindDocument, observe.EmbeddingOutcomeSuccess); count != 1 {
+			t.Fatalf("%s document success count = %v; want exactly 1", server, count)
+		}
+		if count := embeddingSeries(t, exp, server, observe.EmbeddingKindDocument, observe.EmbeddingOutcomeFailure); count != 0 {
+			t.Fatalf("unexpected %s document failure count %v", server, count)
+		}
+		if got := coverageSeries(t, exp, server); got != 1 {
+			t.Fatalf("%s coverage = %v; want 1 after a fully covering pass", server, got)
+		}
+	}
+	if count := embeddingSeries(t, exp, "_bridge", observe.EmbeddingKindQuery, observe.EmbeddingOutcomeSuccess); count != 0 {
+		t.Fatalf("indexing must never record query observations, got %v", count)
+	}
+}
+
+// TestReloadEmbeddingFailureRecordsFailureAndNeverRaisesCoverage pins
+// R8/AC39: a failed pass records document failure for exactly the servers
+// whose rows entered the missing set, and coverage never rises.
+func TestReloadEmbeddingFailureRecordsFailureAndNeverRaisesCoverage(t *testing.T) {
+	reloadEnv(t)
+	harness := newReloadHarness(t)
+	metrics := observe.NewMetrics([]string{"alpha", "beta"})
+	digest := strings.Repeat("a", 64)
+
+	deps := harness.deps()
+	deps.Metrics = metrics
+	deps.Embed = newIndexingEmbedder(digest).embedder()
+	if _, err := harness.runtime.Reload(parseReloadConfig(t, reloadTwoServers), deps); err != nil {
+		t.Fatalf("first Reload: %v", err)
+	}
+
+	// Change alpha's effective vocabulary (re-embeds only alpha) and force
+	// the provider to fail.
+	deps = harness.deps()
+	deps.Metrics = metrics
+	failing := newIndexingEmbedder(digest)
+	failing.fail = errors.New("embedding provider unavailable")
+	deps.Embed = failing.embedder()
+	document := strings.Replace(reloadTwoServers, "    endpoint: https://alpha.invalid/mcp\n",
+		"    endpoint: https://alpha.invalid/mcp\n    tags: [othercluster]\n", 1)
+	if _, err := harness.runtime.Reload(parseReloadConfig(t, document), deps); err != nil {
+		t.Fatalf("failing Reload: %v", err)
+	}
+	exp := metricsExposition(t, metrics)
+	if count := embeddingSeries(t, exp, "alpha", observe.EmbeddingKindDocument, observe.EmbeddingOutcomeFailure); count != 1 {
+		t.Fatalf("alpha document failure count = %v; want exactly 1", count)
+	}
+	if count := embeddingSeries(t, exp, "beta", observe.EmbeddingKindDocument, observe.EmbeddingOutcomeFailure); count != 0 {
+		t.Fatalf("beta's unchanged rows must not record a failure, got %v", count)
+	}
+	if got := coverageSeries(t, exp, "alpha"); got != 0 {
+		t.Fatalf("alpha coverage after failed re-embed = %v; want 0", got)
+	}
+	if got := coverageSeries(t, exp, "beta"); got != 1 {
+		t.Fatalf("beta coverage after alpha's failed pass = %v; want unchanged 1", got)
+	}
+}
+
+// TestReloadModelChangeDropsStaleCoverage pins R8/AC38: a model-identity
+// change makes every stored row stale, so coverage drops to 0 until rows are
+// re-embedded; a failed re-embed leaves the dropped level (never raised).
+func TestReloadModelChangeDropsStaleCoverage(t *testing.T) {
+	reloadEnv(t)
+	harness := newReloadHarness(t)
+	metrics := observe.NewMetrics([]string{"alpha", "beta"})
+	digestA := strings.Repeat("a", 64)
+	deps := harness.deps()
+	deps.Metrics = metrics
+	deps.Embed = newIndexingEmbedder(digestA).embedder()
+	if _, err := harness.runtime.Reload(parseReloadConfig(t, reloadTwoServers), deps); err != nil {
+		t.Fatalf("first Reload: %v", err)
+	}
+	digestB := strings.Repeat("b", 64)
+	deps = harness.deps()
+	deps.Metrics = metrics
+	deps.ModelIdentityDigest = digestB
+	failing := newIndexingEmbedder(digestB)
+	failing.fail = errors.New("embedding provider unavailable")
+	deps.Embed = failing.embedder()
+	if _, err := harness.runtime.Reload(parseReloadConfig(t, reloadTwoServers), deps); err != nil {
+		t.Fatalf("model-change Reload: %v", err)
+	}
+	exp := metricsExposition(t, metrics)
+	for _, server := range []string{"alpha", "beta"} {
+		if got := coverageSeries(t, exp, server); got != 0 {
+			t.Fatalf("%s coverage after model change = %v; want 0 (stale coverage dropped)", server, got)
+		}
+		if count := embeddingSeries(t, exp, server, observe.EmbeddingKindDocument, observe.EmbeddingOutcomeFailure); count != 1 {
+			t.Fatalf("%s document failure count after model change = %v; want exactly 1", server, count)
+		}
+	}
+}
+
+// TestReloadEmbeddingNilEmbedderRecordsNothing pins R8/AD7: a nil embedder
+// makes no provider call, so no bridge_embedding_requests_total series is
+// created; the coverage gauge is still recomputed over the indexed rows.
+func TestReloadEmbeddingNilEmbedderRecordsNothing(t *testing.T) {
+	reloadEnv(t)
+	harness := newReloadHarness(t)
+	metrics := observe.NewMetrics([]string{"alpha", "beta"})
+	deps := harness.deps()
+	deps.Metrics = metrics
+	if _, err := harness.runtime.Reload(parseReloadConfig(t, reloadTwoServers), deps); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	exp := metricsExposition(t, metrics)
+	if strings.Contains(exp, "bridge_embedding_requests_total{") {
+		t.Fatal("nil embedder must not create embedding request series")
+	}
+	for _, server := range []string{"alpha", "beta"} {
+		if got := coverageSeries(t, exp, server); got != 0 {
+			t.Fatalf("%s coverage with no embedder = %v; want 0", server, got)
+		}
+	}
+}
+
+// TestReloadRepeatWithEmptyMissingSetRecordsNothing pins R8/AD7: a second
+// identical pass whose missing set is empty makes no provider call and adds
+// no observation.
+func TestReloadRepeatWithEmptyMissingSetRecordsNothing(t *testing.T) {
+	reloadEnv(t)
+	harness := newReloadHarness(t)
+	metrics := observe.NewMetrics([]string{"alpha", "beta"})
+	digest := strings.Repeat("a", 64)
+	deps := harness.deps()
+	deps.Metrics = metrics
+	deps.Embed = newIndexingEmbedder(digest).embedder()
+	cfg := parseReloadConfig(t, reloadTwoServers)
+	if _, err := harness.runtime.Reload(cfg, deps); err != nil {
+		t.Fatalf("first Reload: %v", err)
+	}
+	if _, err := harness.runtime.Reload(cfg, deps); err != nil {
+		t.Fatalf("second Reload: %v", err)
+	}
+	exp := metricsExposition(t, metrics)
+	for _, server := range []string{"alpha", "beta"} {
+		if count := embeddingSeries(t, exp, server, observe.EmbeddingKindDocument, observe.EmbeddingOutcomeSuccess); count != 1 {
+			t.Fatalf("%s document success count = %v; want still 1 (empty missing set made no call)", server, count)
+		}
+	}
 }

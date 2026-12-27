@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -2406,5 +2407,94 @@ func TestToolsListWireByteIdenticalV2(t *testing.T) {
 	const golden = `[{"description":"alpha read","inputSchema":{"properties":{"logqltoken":{"description":"schema only words","type":"string"}},"type":"object"},"name":"alpha__read"}]`
 	if string(raw) != golden {
 		t.Fatalf("tools/list bytes changed:\n got %s\nwant %s", raw, golden)
+	}
+}
+
+// searchToolsMetricExposition scrapes the harness metrics instance.
+func searchToolsMetricExposition(t *testing.T, metrics *observe.Metrics) string {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	metrics.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	return recorder.Body.String()
+}
+
+// searchToolsDurationCount reads one mode's search-duration count.
+func searchToolsDurationCount(t *testing.T, exp, mode string) float64 {
+	t.Helper()
+	prefix := `bridge_search_duration_seconds_count{mode="` + mode + `"} `
+	for _, line := range strings.Split(exp, "\n") {
+		if strings.HasPrefix(line, prefix) {
+			value, err := strconv.ParseFloat(strings.TrimPrefix(line, prefix), 64)
+			if err != nil {
+				t.Fatalf("unparsable count line %q: %v", line, err)
+			}
+			return value
+		}
+	}
+	return 0
+}
+
+// TestSearchToolsHandlerRecordsSearchDuration pins AC9 at the search_tools
+// handler: one observation per search call including degraded embed failures,
+// and none for requests rejected before search begins. The harness provider
+// is nil, so searches classify lexical-only (bm25_fallback).
+func TestSearchToolsHandlerRecordsSearchDuration(t *testing.T) {
+	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	metrics := observe.NewMetrics(nil)
+	h := newToolHarnessWithDefinitions(t, parseReloadConfig(t, toolSurfaceConfig), service.ToolSurfaceConfig{
+		Search:  search.Config{CacheEntries: 4, CacheTTL: time.Minute},
+		Model:   search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+		Metrics: metrics,
+	}, []core.ToolDefinition{
+		{RawName: "read", Description: "read one row", InputSchema: json.RawMessage(toolReadSchema)},
+	})
+	result := h.call(t, catalog.ToolSearchTools, map[string]any{"query": "read"})
+	if result.IsError {
+		t.Fatalf("search_tools reported an error: %s", canonical(t, structured(t, result)))
+	}
+	exp := searchToolsMetricExposition(t, metrics)
+	if count := searchToolsDurationCount(t, exp, observe.SearchModeBM25Fallback); count != 1 {
+		t.Fatalf("bm25_fallback count after one search = %v; want exactly 1", count)
+	}
+	// A request rejected before search begins (invalid arguments) records
+	// nothing further.
+	h.call(t, catalog.ToolSearchTools, map[string]any{"query": ""})
+	exp = searchToolsMetricExposition(t, metrics)
+	if count := searchToolsDurationCount(t, exp, observe.SearchModeBM25Fallback); count != 1 {
+		t.Fatalf("pre-search rejection changed count to %v; want still 1", count)
+	}
+	for _, mode := range []string{observe.SearchModeHybrid, observe.SearchModeCacheHit} {
+		if count := searchToolsDurationCount(t, exp, mode); count != 0 {
+			t.Fatalf("unexpected %s count %v", mode, count)
+		}
+	}
+}
+
+// TestSearchToolsHandlerRecordsNoEmbeddingWithoutProvider pins R8/AD7's
+// no-provider-call-no-observation rule at the wired search_tools handler: the
+// harness provider is nil, so the keyword path never reaches the query-vector
+// seam and records no embedding series.
+func TestSearchToolsHandlerRecordsNoEmbeddingWithoutProvider(t *testing.T) {
+	t.Setenv("TOOLS_ALPHA_SECRET", "alpha-secret")
+	t.Setenv("TOOLS_CLIENT_TOKEN", "client-token")
+	metrics := observe.NewMetrics(nil)
+	h := newToolHarnessWithDefinitions(t, parseReloadConfig(t, toolSurfaceConfig), service.ToolSurfaceConfig{
+		Search:  search.Config{CacheEntries: 4, CacheTTL: time.Minute},
+		Model:   search.ModelIdentity{Provider: "openai", Model: "embed-1", Dimensions: 4, FormatVersion: "v1"},
+		Metrics: metrics,
+	}, []core.ToolDefinition{
+		{RawName: "read", Description: "read one row", InputSchema: json.RawMessage(toolReadSchema)},
+	})
+	result := h.call(t, catalog.ToolSearchTools, map[string]any{"query": "read"})
+	if result.IsError {
+		t.Fatalf("search_tools reported an error: %s", canonical(t, structured(t, result)))
+	}
+	exp := searchToolsMetricExposition(t, metrics)
+	if strings.Contains(exp, "bridge_embedding_requests_total{") {
+		t.Fatal("provider-less search must not record embedding observations")
+	}
+	if strings.Contains(exp, "bridge_embedding_coverage_ratio{") {
+		t.Fatal("search must never move the coverage gauge")
 	}
 }

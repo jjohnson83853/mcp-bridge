@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -118,7 +119,6 @@ func resultAtSerializedSize(t *testing.T, size int, structured any) *mcp.CallToo
 	}
 	return result
 }
-
 
 func equalCallToolResults(a, b *mcp.CallToolResult) bool {
 	if a == nil || b == nil {
@@ -291,8 +291,8 @@ func TestBoundedFramesStructuredContentSchemaCompatible(t *testing.T) {
 	t.Run("built_in_payload_is_not_rewritten", func(t *testing.T) {
 		store, owner, resolve, bounds := newSchemaDeliveryOracle(t, 8192)
 		outer := map[string]any{
-			"server":    "fixture-server",
-			"tool_name": "call_tool",
+			"server":     "fixture-server",
+			"tool_name":  "call_tool",
 			"request_id": "request-1",
 			"upstream_result": map[string]any{
 				"structuredContent": reference,
@@ -1085,7 +1085,7 @@ func TestPagingMetricsDeltas(t *testing.T) {
 	}
 	after = scrape()
 	assertDeltas(before, after, map[string]float64{
-		"bridge_results_paged_total":      1,
+		"bridge_results_paged_total":       1,
 		"bridge_retention_evictions_total": 1,
 	})
 
@@ -1679,7 +1679,6 @@ func TestSubstitutionDuplicateUsesPersistedContract(t *testing.T) {
 	}
 }
 
-
 type substitutionEventCapture struct {
 	bytes.Buffer
 }
@@ -1722,5 +1721,138 @@ func assertSubstitutionMetricCount(t *testing.T, metrics *observe.Metrics, frame
 		if !strings.Contains(exposition, want) {
 			t.Fatalf("missing substitution metric sample %q: %s", want, exposition)
 		}
+	}
+}
+
+func errorStageCount(t *testing.T, metrics *observe.Metrics, labels ...string) float64 {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	metrics.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	value := 0.0
+	for _, line := range strings.Split(recorder.Body.String(), "\n") {
+		if !strings.HasPrefix(line, "bridge_errors_total{") {
+			continue
+		}
+		matched := true
+		for _, label := range labels {
+			if !strings.Contains(line, label) {
+				matched = false
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) == 2 {
+			if parsed, err := strconv.ParseFloat(fields[1], 64); err == nil {
+				value += parsed
+			}
+		}
+	}
+	return value
+}
+
+// TestBoundedDeliveryIsErrorRecordedExactlyOnce pins the shared
+// finalization's exactly-once semantics across the small-payload early
+// returns (identity-nil/publisher at the first guard), the over-ceiling
+// commit, and the duplicate-hit render return.
+func TestBoundedDeliveryIsErrorRecordedExactlyOnce(t *testing.T) {
+	t.Run("small_payload_publisher_early_return", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		store, owner, resolve, _ := newDeliveryOracle(t)
+		store.metrics = metrics
+		before := errorStageCount(t, metrics, `stage="tool_is_error"`)
+		deliverBuiltinBoundedResult(store, deliveryFixture("small", true, "code"), owner, resolve, "code")
+		if got := errorStageCount(t, metrics, `stage="tool_is_error"`) - before; got != 1 {
+			t.Fatalf("small-payload publisher isError recorded %v series, want exactly 1", got)
+		}
+		if got := errorStageCount(t, metrics, `stage="storage"`); got != 0 {
+			t.Fatalf("small-payload publisher isError created storage series: %v", got)
+		}
+	})
+
+	t.Run("over_ceiling_commit", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		store, owner, resolve, _ := newSessionDeliveryOracle(t)
+		store.metrics = metrics
+		result := deliveryFixture(strings.Repeat("over🦋-", 180), true, "over-code")
+		before := errorStageCount(t, metrics, `stage="tool_is_error"`)
+		deliverBuiltinBoundedResultWithIdentity(store, result, owner, resolve, "over-code", deliveryIdentityFor(t, result))
+		if got := errorStageCount(t, metrics, `stage="tool_is_error"`) - before; got != 1 {
+			t.Fatalf("over-ceiling isError recorded %v series, want exactly 1", got)
+		}
+	})
+
+	t.Run("duplicate_hit_is_error", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		store, owner, resolve, _ := newSessionDeliveryOracle(t)
+		store.metrics = metrics
+		original := deliveryFixture(strings.Repeat("under🙂-", 16), true, "under-code")
+		deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "under-code", deliveryIdentityFor(t, original))
+		before := errorStageCount(t, metrics, `stage="tool_is_error"`)
+		deliverBuiltinBoundedResultWithIdentity(store, original, owner, resolve, "under-code", deliveryIdentityFor(t, original))
+		if got := errorStageCount(t, metrics, `stage="tool_is_error"`) - before; got != 1 {
+			t.Fatalf("duplicate-hit isError recorded %v series, want exactly 1", got)
+		}
+	})
+
+	t.Run("retention_refusal_precedence", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		store, _, _, bounds := newSessionDeliveryOracle(t)
+		store.metrics = metrics
+		bounds.MaxRetainedResultBytes = 1
+		store.bounds = bounds
+		result := deliveryFixture(strings.Repeat("over🦋-", 180), true, "over-code")
+		retiredOwner := resultNamespace{sessionID: "retired-session", epoch: "1"}
+		retiredResolve := func(requested resultNamespace) (resultNamespace, bool) { return requested, false }
+		beforeStorage := errorStageCount(t, metrics, `stage="storage"`)
+		beforeToolIsError := errorStageCount(t, metrics, `stage="tool_is_error"`)
+		deliverBoundedResultWithIdentity(store, result, retiredOwner, retiredResolve, "over-code", nil, errorAttribution{}, emptyContract())
+		if got := errorStageCount(t, metrics, `stage="storage"`) - beforeStorage; got != 1 {
+			t.Fatalf("retention refusal recorded %v storage series, want exactly 1", got)
+		}
+		if got := errorStageCount(t, metrics, `stage="tool_is_error"`) - beforeToolIsError; got != 0 {
+			t.Fatalf("retention refusal leaked %v into tool_is_error, want 0", got)
+		}
+	})
+
+	t.Run("marshal_error_records_nothing", func(t *testing.T) {
+		metrics := observe.NewMetrics(nil)
+		store, owner, resolve, _ := newDeliveryOracle(t)
+		store.metrics = metrics
+		before := errorStageCount(t, metrics)
+		unmarshalable := &mcp.CallToolResult{StructuredContent: map[string]any{"bad": math.NaN()}, IsError: true}
+		deliverBuiltinBoundedResult(store, unmarshalable, owner, resolve, "code")
+		unmarshalableFalse := &mcp.CallToolResult{StructuredContent: map[string]any{"bad": math.NaN()}, IsError: false}
+		deliverBuiltinBoundedResult(store, unmarshalableFalse, owner, resolve, "code")
+		if got := errorStageCount(t, metrics) - before; got != 0 {
+			t.Fatalf("marshal-error return recorded %v bridge_errors_total series, want 0 regardless of input IsError", got)
+		}
+	})
+}
+
+// TestBoundedDeliveryWrapperAndAttribution pins the no-retained-store wrapper
+// return (records tool_is_error on its own early return) and the server
+// attribution: the attributable upstream server when known, the aggregate
+// otherwise.
+func TestBoundedDeliveryWrapperAndAttribution(t *testing.T) {
+	metrics := observe.NewMetrics([]string{"alpha"})
+	surface := &ToolSurface{cfg: ToolSurfaceConfig{Metrics: metrics}}
+	before := errorStageCount(t, metrics, `stage="tool_is_error"`)
+	surface.boundedCallToolResult(&mcp.ListToolsRequest{}, deliveryFixture("small", true, "code"), "code", errorAttribution{server: "alpha"}, emptyContract())
+	if got := errorStageCount(t, metrics, `server="alpha"`, `stage="tool_is_error"`) - before; got != 1 {
+		t.Fatalf("nil-retained-store wrapper isError recorded %v alpha series, want exactly 1", got)
+	}
+	if got := errorStageCount(t, metrics, `server="_bridge"`, `stage="tool_is_error"`); got != 0 {
+		t.Fatalf("attributable isError created an aggregate series: %v", got)
+	}
+
+	aggregate := observe.NewMetrics(nil)
+	surface = &ToolSurface{cfg: ToolSurfaceConfig{Metrics: aggregate}}
+	before = errorStageCount(t, aggregate, `stage="tool_is_error"`)
+	surface.boundedCallToolResult(&mcp.ListToolsRequest{}, deliveryFixture("small", true, "code"), "code", errorAttribution{}, emptyContract())
+	if got := errorStageCount(t, aggregate, `server="_bridge"`, `stage="tool_is_error"`) - before; got != 1 {
+		t.Fatalf("unattributable isError recorded %v aggregate series, want exactly 1", got)
 	}
 }

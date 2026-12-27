@@ -39,6 +39,7 @@ type InboundHandler struct {
 	lastSweep   time.Time
 	logger      *observe.Logger
 	metrics     *observe.Metrics
+	mode        string
 
 	// generator produces the server-owned correlation ID. Default is
 	// observe.CorrelationID(""), but tests may replace it per-instance
@@ -315,6 +316,13 @@ type InboundOptions struct {
 	// ToolSurface owns the process-local projection incarnation associated
 	// with each ordinary response-issued session.
 	ToolSurface *ToolSurface
+
+	// Mode is the explicit session mode for bridge_active_sessions
+	// (R6/AC27): the serve composition root evaluates MCP_STATELESS once and
+	// passes the same boolean decision here and to the streamable options.
+	// Empty means stateful. The handler stores it verbatim after
+	// normalization; it never infers the mode per request.
+	Mode string
 }
 
 // NewInboundHandler exposes exactly /mcp and authenticates every method. Tokens
@@ -334,12 +342,40 @@ func NewInboundHandler(next http.Handler, tokenHashes [][32]byte, options ...Inb
 		sdkFlights:  make(map[string]chan struct{}),
 		logger:      opts.Logger,
 		metrics:     opts.Metrics,
+		mode:        observe.SessionModeStateful,
 		generator: func() string {
 			return observe.CorrelationID("")
 		},
 	}
+	if opts.Mode != "" {
+		handler.mode = opts.Mode
+	}
 	if opts.ToolSurface != nil {
 		opts.ToolSurface.registerReceivingMiddleware()
+	}
+	if opts.Metrics != nil {
+		// R4/AD4: the bridge owns the auth/session stage recorder for the
+		// process-scoped HTTP-level failure hook (auth middleware stays free
+		// of metric dependencies). Last construction wins, mirroring the
+		// existing process-scoped bind pattern.
+		metrics := opts.Metrics
+		observe.BindHTTPFailureStageRecorder(func(stage, reason string) {
+			metrics.RecordError(observe.BridgeServerID, stage, reason)
+		})
+		// R5/AD3: the bridge owns the auth rejection recorder for the
+		// process-scoped HTTP-level hook in the auth middleware (middleware
+		// stays free of metric dependencies). Last construction wins,
+		// mirroring the existing process-scoped bind pattern.
+		observe.BindAuthRejectionRecorder(func(reason string) {
+			metrics.RecordAuthRejection(reason)
+		})
+		// R6/AD5: the bridge owns the process-scoped leaf-seam inflight
+		// recorder for the upstream runtime (runtime stays free of a Metrics
+		// dependency). Last construction wins, mirroring the existing
+		// process-scoped bind pattern.
+		observe.BindInflightRecorder(func(server, operation string, delta int) {
+			metrics.AdjustInflight(server, operation, delta)
+		})
 	}
 	return handler
 }
@@ -476,6 +512,19 @@ func (h *InboundHandler) bounds() InboundBounds {
 	}
 }
 
+// publishActiveSessionsLocked sets bridge_active_sessions for the stored
+// explicit mode from the authoritative session store count (R6/AC27). Caller
+// holds h.mu. Every mutation cluster that adds, removes, or retires a session
+// calls this on its way out of the lock, so create, expiry, DELETE, and
+// teardown all publish from the store — there is no eviction decrement
+// (blocked sub-case, consistent with AC23).
+func (h *InboundHandler) publishActiveSessionsLocked() {
+	if h.metrics == nil {
+		return
+	}
+	h.metrics.SetActiveSessions(h.mode, len(h.sessions))
+}
+
 // liveSessions reports the number of tracked sessions; tests use it to pin the
 // session bookkeeping.
 func (h *InboundHandler) liveSessions() int {
@@ -567,6 +616,12 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Owned failure state, set exactly at the boundary of failure.
 	counted := false // Track whether metrics should be recorded (not for early 404)
 
+	// Request-timing start captured immediately before the defer below is
+	// registered (AD1), so the measured interval spans the inbound-handler
+	// lifetime through completion, including the post-boundary pre-dispatch
+	// gates and the upstream call.
+	started := time.Now()
+
 	// The legacy summarisation defer is registered after claimant Finish so
 	// LIFO unwinding runs it first: it reads the SAME owner observation the
 	// body/delivery classifiers use, then contributes legacy evidence.
@@ -581,6 +636,10 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			operation := inboundOperation(r, captured)
 			h.metrics.RecordRequest(operation, outcome)
+			// One idempotent finish: the duration observation happens in the
+			// same single deferred body as the counter, so cancel, timeout and
+			// panic paths each observe exactly once, as failure when failed.
+			h.metrics.RecordRequestDuration(observe.BridgeServerID, operation, outcome, time.Since(started).Seconds())
 		}
 
 		if h.logger != nil {
@@ -613,6 +672,10 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	bounds := h.bounds()
 	if !hostAllowed(bounds.AllowedHosts, r.Host) {
 		rejection = legacyRejection{"host_admission", "host_rejected"}
+		if h.metrics != nil {
+			// R5/AD3: live host gate maps to host_origin_rejected.
+			h.metrics.RecordAuthRejection(observe.AuthRejectionReasonHostOriginRejected)
+		}
 		observe.ContributeHTTP(r.Context(), observe.HTTPDecision{
 			FailureStage: "host", FailureReason: "host_rejected",
 		})
@@ -621,6 +684,10 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if !originAllowed(bounds.AllowedOrigins, r.Header.Get("Origin")) {
 		rejection = legacyRejection{"origin_admission", "origin_rejected"}
+		if h.metrics != nil {
+			// R5/AD3: live origin gate maps to host_origin_rejected.
+			h.metrics.RecordAuthRejection(observe.AuthRejectionReasonHostOriginRejected)
+		}
 		observe.ContributeHTTP(r.Context(), observe.HTTPDecision{
 			FailureStage: "origin", FailureReason: "origin_rejected",
 		})
@@ -650,6 +717,12 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		writer.Header().Set("WWW-Authenticate", "Bearer")
 		rejection = legacyRejection{"client_auth", "client_auth_failed"}
+		if h.metrics != nil {
+			// R5/AD3: the rejected-credential static_invalid subcase is a
+			// presented-credential rejection (jwt_invalid); the distinct
+			// missing-credential subcase below records missing_token.
+			h.metrics.RecordAuthRejection(observe.AuthRejectionReasonJWTInvalid)
+		}
 		observe.ContributeHTTP(r.Context(), observe.HTTPDecision{
 			FailureStage: "inner_credential", FailureReason: "static_invalid",
 			AuthMode: "static", CredentialState: "rejected",
@@ -800,6 +873,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				rClone.Header.Set(exposureEpochHeaderName, strconv.FormatUint(bound.epoch, 10))
 			}
 		}
+		h.publishActiveSessionsLocked()
 		h.mu.Unlock()
 		if needsBootstrap {
 			var err error
@@ -864,6 +938,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				delete(h.sdkFlights, sessionID)
 				close(setupFlight)
 			}
+			h.publishActiveSessionsLocked()
 			h.mu.Unlock()
 			if retiredBootstrapOwner.epoch != 0 {
 				h.options.ToolSurface.cleanupRetiredOwner(retiredBootstrapOwner)
@@ -899,6 +974,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					setupFailed = true
 					bindingMatch = false
 				}
+				h.publishActiveSessionsLocked()
 				h.mu.Unlock()
 			case <-r.Context().Done():
 				setupFailed = true
@@ -921,6 +997,12 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if missingSessionCredential {
 			rejection = legacyRejection{"client_auth", "client_auth_failed"}
+			if h.metrics != nil {
+				h.metrics.RecordError(observe.BridgeServerID, observe.ErrorStageAuth, observe.ErrorReasonNone)
+				// R5/AD3: the CredentialState=missing static_invalid subcase
+				// is a missing-credential rejection, not an invalid token.
+				h.metrics.RecordAuthRejection(observe.AuthRejectionReasonMissingToken)
+			}
 			observe.ContributeHTTP(r.Context(), observe.HTTPDecision{
 				FailureStage: "inner_credential", FailureReason: "static_invalid",
 				AuthMode: "static", CredentialState: "missing",
@@ -932,6 +1014,12 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if atCapacity {
 			rejection = legacyRejection{"session_admission", "session_capacity"}
+			if h.metrics != nil {
+				h.metrics.RecordError(observe.BridgeServerID, observe.ErrorStageAdmission, observe.ErrorReasonAdmissionFailed)
+				// R5/AD12: capacity refusal of a supplied session; no session
+				// was created and nothing was evicted.
+				h.metrics.RecordSessionEvent(observe.SessionEventRejected)
+			}
 			observe.ContributeHTTP(r.Context(), observe.HTTPDecision{
 				FailureStage: "capacity", FailureReason: "session_capacity",
 			})
@@ -948,6 +1036,12 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if identityConflict {
+			if h.metrics != nil {
+				h.metrics.RecordError(observe.BridgeServerID, observe.ErrorStageSession, observe.ErrorReasonNone)
+				// R5/AD3: inbound session resolution rejecting a supplied
+				// session whose fingerprint mismatched, before dispatch.
+				h.metrics.RecordAuthRejection(observe.AuthRejectionReasonUnknownSession)
+			}
 			observe.ContributeHTTP(r.Context(), observe.HTTPDecision{
 				FailureStage: "session", FailureReason: "session_fingerprint_mismatch",
 				SessionState: "existing", BindingRelation: "mismatch",
@@ -965,6 +1059,12 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			// An existing entry bound to a different bearer: the comparator
 			// mismatched. The live reference appears in the server record
 			// only; it is never written to the response.
+			if h.metrics != nil {
+				h.metrics.RecordError(observe.BridgeServerID, observe.ErrorStageSession, observe.ErrorReasonNone)
+				// R5/AD3: inbound session resolution rejecting a supplied
+				// session whose fingerprint mismatched, before dispatch.
+				h.metrics.RecordAuthRejection(observe.AuthRejectionReasonUnknownSession)
+			}
 			observe.ContributeHTTP(r.Context(), observe.HTTPDecision{
 				FailureStage: "session", FailureReason: "session_fingerprint_mismatch",
 				SessionState: "existing", BindingRelation: "mismatch",
@@ -978,6 +1078,12 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if rehydrated {
+			if h.metrics != nil {
+				// R5/AD12: the emitted rehydrated SessionState maps verbatim
+				// to the rehydrated session event (supplied unknown-session
+				// rehydration, never the server-issued created path).
+				h.metrics.RecordSessionEvent(observe.SessionEventRehydrated)
+			}
 			observe.ContributeHTTP(r.Context(), observe.HTTPDecision{
 				SessionState: "rehydrated", BindingRelation: "not_evaluated",
 			})
@@ -1008,6 +1114,13 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			if atCapacity {
 				rejection = legacyRejection{"session_admission", "session_capacity"}
+				if h.metrics != nil {
+					h.metrics.RecordError(observe.BridgeServerID, observe.ErrorStageAdmission, observe.ErrorReasonAdmissionFailed)
+					// R5/AD12: capacity refusal with no supplied session;
+					// branches are mutually exclusive, no session was created
+					// and nothing was evicted.
+					h.metrics.RecordSessionEvent(observe.SessionEventRejected)
+				}
 				observe.ContributeHTTP(r.Context(), observe.HTTPDecision{
 					FailureStage: "capacity", FailureReason: "session_capacity",
 				})
@@ -1046,6 +1159,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				h.options.ToolSurface.retireLiveOwnerAtInboundLock(retiredOwner)
 			}
 		}
+		h.publishActiveSessionsLocked()
 		h.mu.Unlock()
 		if retiredOwner.epoch != 0 {
 			h.options.ToolSurface.cleanupRetiredOwner(retiredOwner)
@@ -1113,6 +1227,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			delete(h.sdkFlights, sessionID)
 			close(setupFlight)
 		}
+		h.publishActiveSessionsLocked()
 		h.mu.Unlock()
 		if cleanupSDKID != "" {
 			remove := httptest.NewRequest(http.MethodDelete, "/mcp", nil).WithContext(r.Context())
@@ -1165,10 +1280,16 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			record.epoch = owner.epoch
 		}
 		h.sessions[issuedID] = record
+		h.publishActiveSessionsLocked()
 		h.mu.Unlock()
 		if created && sessionID == "" {
 			// Terminal created evidence; no comparator ran, and the reference
 			// is the pseudonym recorded with the new session only.
+			if h.metrics != nil {
+				// R5/AD12: the emitted created SessionState maps verbatim to
+				// the created session event (server-issued new session only).
+				h.metrics.RecordSessionEvent(observe.SessionEventCreated)
+			}
 			observe.ContributeHTTP(r.Context(), observe.HTTPDecision{
 				SessionState: "created", BindingRelation: "not_evaluated",
 			})
@@ -1201,6 +1322,7 @@ func (h *InboundHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			retiredOwner = projectionOwner{kind: projectionSession, sessionID: sdkSessionID, epoch: record.epoch}
 			h.options.ToolSurface.retireLiveOwnerAtInboundLock(retiredOwner)
 		}
+		h.publishActiveSessionsLocked()
 		h.mu.Unlock()
 		if retiredOwner.epoch != 0 {
 			h.options.ToolSurface.cleanupRetiredOwner(retiredOwner)
@@ -1371,6 +1493,9 @@ func (h *InboundHandler) reapExpiredLocked(now time.Time) []projectionOwner {
 	for id, record := range h.sessions {
 		if now.Sub(record.lastSeen) > idle {
 			delete(h.sessions, id)
+			// R5/AD12: idle-expiry removal. The every-sweep idle config read
+			// above is not an expiry; this delete site is the expiry producer.
+			h.metrics.RecordSessionEvent(observe.SessionEventExpired)
 			sdkSessionID := h.sdkSessions[id]
 			h.deleteSDKSessionLocked(id)
 			if sdkSessionID == "" {
@@ -1386,6 +1511,10 @@ func (h *InboundHandler) reapExpiredLocked(now time.Time) []projectionOwner {
 			}
 			retired = append(retired, owner)
 		}
+	}
+	if len(retired) > 0 {
+		// R6/AC27: idle expiry publishes the authoritative store count.
+		h.publishActiveSessionsLocked()
 	}
 	return retired
 }

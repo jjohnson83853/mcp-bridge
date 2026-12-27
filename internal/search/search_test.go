@@ -8,7 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +20,7 @@ import (
 	// missing internal/search package. `go test ./internal/search` fails with
 	// "no required module provides package .../internal/search" until the
 	// searcher lands GREEN.
+	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 	"github.com/jjohnson83853/mcp-bridge/internal/search"
 	"github.com/jjohnson83853/mcp-bridge/internal/storage"
 )
@@ -1850,5 +1854,285 @@ func TestSessionAdjustmentJointBoostAndDemoteOracle(t *testing.T) {
 	}
 	if !full.Results[resultIndex(t, full, "alpha__comparableexposed")].AlreadyExposed {
 		t.Fatalf("comparableexposed must report already_exposed=true: %v", full.Results)
+	}
+}
+
+// searchModeCount reads one mode's observation count from a metrics
+// exposition; a missing count line means zero observations.
+func searchModeCount(t *testing.T, exp, mode string) float64 {
+	t.Helper()
+	prefix := `bridge_search_duration_seconds_count{mode="` + mode + `"} `
+	for _, line := range strings.Split(exp, "\n") {
+		if strings.HasPrefix(line, prefix) {
+			value, err := strconv.ParseFloat(strings.TrimPrefix(line, prefix), 64)
+			if err != nil {
+				t.Fatalf("unparsable count line %q: %v", line, err)
+			}
+			return value
+		}
+	}
+	return 0
+}
+
+func searchExposition(t *testing.T, metrics *observe.Metrics) string {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	metrics.Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	return recorder.Body.String()
+}
+
+// TestSearchDurationClassifiesPositiveContributionHybrid pins AC7: a
+// successful embed whose semantic ranked list is non-empty and actually fused
+// records exactly one hybrid observation.
+func TestSearchDurationClassifiesPositiveContributionHybrid(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	cfg := testConfig()
+	cfg.Metrics = metrics
+	provider := &fixedProvider{vectors: [][]float64{vector(dimensions, 1)}}
+	searcher := newSearcher(t, corpus(), provider, cfg)
+	response, err := searcher.Search(context.Background(), search.Request{Query: "containers", TopK: 3})
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if response.Mode != search.ModeHybrid {
+		t.Fatalf("Mode = %q; want hybrid", response.Mode)
+	}
+	count := searchModeCount(t, searchExposition(t, metrics), observe.SearchModeHybrid)
+	if count != 1 {
+		t.Fatalf("hybrid count = %v; want exactly 1", count)
+	}
+	if other := searchModeCount(t, searchExposition(t, metrics), observe.SearchModeBM25Fallback) + searchModeCount(t, searchExposition(t, metrics), observe.SearchModeCacheHit); other != 0 {
+		t.Fatalf("unexpected non-hybrid observations: %v", other)
+	}
+}
+
+// TestSearchDurationEmbedFailureRecordsBM25Fallback pins AC7/AC10: a forced
+// embedding-provider failure classifies lexical-only, never hybrid.
+func TestSearchDurationEmbedFailureRecordsBM25Fallback(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	cfg := testConfig()
+	cfg.Metrics = metrics
+	provider := &countingProvider{fail: true}
+	searcher := newSearcher(t, corpus(), provider, cfg)
+	response, err := searcher.Search(context.Background(), search.Request{Query: "containers", TopK: 3})
+	if err != nil {
+		t.Fatalf("Search with failed embed must degrade, not fail: %v", err)
+	}
+	if response.Mode != search.ModeKeyword {
+		t.Fatalf("Mode = %q; want keyword", response.Mode)
+	}
+	if count := searchModeCount(t, searchExposition(t, metrics), observe.SearchModeBM25Fallback); count != 1 {
+		t.Fatalf("bm25_fallback count = %v; want exactly 1", count)
+	}
+	if count := searchModeCount(t, searchExposition(t, metrics), observe.SearchModeHybrid); count != 0 {
+		t.Fatalf("provider failure must never record hybrid, got %v", count)
+	}
+}
+
+// TestSearchDurationNonpositiveSimilarityRecordsBM25Fallback pins AC10's
+// deterministic nonpositive-similarity fixture: a successful embedding whose
+// every cosine similarity is discarded (<= 0) leaves an empty semantic list
+// despite the internal hybrid_partial mode, and must classify bm25_fallback.
+func TestSearchDurationNonpositiveSimilarityRecordsBM25Fallback(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	cfg := testConfig()
+	cfg.Metrics = metrics
+	opposite := make([]float64, dimensions)
+	for i := range opposite {
+		opposite[i] = -(1 + float64(i)/1000)
+	}
+	provider := &fixedProvider{vectors: [][]float64{opposite}}
+	snapshot := corpus()
+	// One vector-less document makes vectorizable < len(eligible), so the
+	// internal input mode is hybrid_partial while the opposite query vector
+	// makes every cosine similarity <= 0 and the semantic list empty.
+	snapshot.Documents[2].Vector = nil
+	searcher := newSearcher(t, snapshot, provider, cfg)
+	response, err := searcher.Search(context.Background(), search.Request{Query: "containers", TopK: 3})
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if response.Mode != search.ModeHybridPartial {
+		t.Fatalf("Mode = %q; want hybrid_partial (internal input mode)", response.Mode)
+	}
+	if count := searchModeCount(t, searchExposition(t, metrics), observe.SearchModeBM25Fallback); count != 1 {
+		t.Fatalf("bm25_fallback count = %v; want exactly 1 despite successful embed", count)
+	}
+	if count := searchModeCount(t, searchExposition(t, metrics), observe.SearchModeHybrid); count != 0 {
+		t.Fatalf("empty semantic list must never record hybrid, got %v", count)
+	}
+}
+
+// TestSearchDurationCacheHitPrecedence pins AC8: the second identical query is
+// served from the vector cache and classifies cache_hit, overriding the
+// participation classification; the cache-populating first call is hybrid,
+// never cache_hit.
+func TestSearchDurationCacheHitPrecedence(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	cfg := testConfig()
+	cfg.Metrics = metrics
+	provider := &fixedProvider{vectors: [][]float64{vector(dimensions, 1)}}
+	searcher := newSearcher(t, corpus(), provider, cfg)
+	request := search.Request{Query: "containers", TopK: 3}
+	if _, err := searcher.Search(context.Background(), request); err != nil {
+		t.Fatalf("first Search: %v", err)
+	}
+	if _, err := searcher.Search(context.Background(), request); err != nil {
+		t.Fatalf("second Search: %v", err)
+	}
+	exp := searchExposition(t, metrics)
+	if count := searchModeCount(t, exp, observe.SearchModeCacheHit); count != 1 {
+		t.Fatalf("cache_hit count = %v; want exactly 1", count)
+	}
+	if count := searchModeCount(t, exp, observe.SearchModeHybrid); count != 1 {
+		t.Fatalf("hybrid count = %v; want exactly 1 (cache-populating call is never cache_hit)", count)
+	}
+	if count := searchModeCount(t, exp, observe.SearchModeBM25Fallback); count != 0 {
+		t.Fatalf("unexpected bm25_fallback count %v", count)
+	}
+}
+
+// TestSearchDurationNoObservationBeforeSearch pins AC9's pre-search boundary
+// inside the searcher: a query refused at admission records nothing.
+func TestSearchDurationNoObservationBeforeSearch(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	cfg := testConfig()
+	cfg.Metrics = metrics
+	searcher := newSearcher(t, corpus(), &fixedProvider{vectors: [][]float64{vector(dimensions, 1)}}, cfg)
+	if _, err := searcher.Search(context.Background(), search.Request{Query: "", TopK: 3}); err == nil {
+		t.Fatal("expected admission refusal for an empty query")
+	}
+	exp := searchExposition(t, metrics)
+	for _, mode := range []string{observe.SearchModeHybrid, observe.SearchModeBM25Fallback, observe.SearchModeCacheHit} {
+		if count := searchModeCount(t, exp, mode); count != 0 {
+			t.Fatalf("pre-search refusal recorded %s=%v; want none", mode, count)
+		}
+	}
+}
+
+// embeddingOutcomeCount reads one bridge_embedding_requests_total series
+// count from the exposition; a missing line means zero observations.
+func embeddingOutcomeCount(t *testing.T, exp, server, kind, outcome string) float64 {
+	t.Helper()
+	prefix := `bridge_embedding_requests_total{kind="` + kind + `",outcome="` + outcome + `",server="` + server + `"} `
+	for _, line := range strings.Split(exp, "\n") {
+		if strings.HasPrefix(line, prefix) {
+			value, err := strconv.ParseFloat(strings.TrimPrefix(line, prefix), 64)
+			if err != nil {
+				t.Fatalf("unparsable count line %q: %v", line, err)
+			}
+			return value
+		}
+	}
+	return 0
+}
+
+// coverageRatio reads one bridge_embedding_coverage_ratio value; -1 marks an
+// absent series.
+func coverageRatio(t *testing.T, exp, server string) float64 {
+	t.Helper()
+	prefix := `bridge_embedding_coverage_ratio{server="` + server + `"} `
+	for _, line := range strings.Split(exp, "\n") {
+		if strings.HasPrefix(line, prefix) {
+			value, err := strconv.ParseFloat(strings.TrimPrefix(line, prefix), 64)
+			if err != nil {
+				t.Fatalf("unparsable gauge line %q: %v", line, err)
+			}
+			return value
+		}
+	}
+	return -1
+}
+
+// TestQueryEmbeddingRecordsQueryOutcomes pins R8/AC36+AC39 at the query seam:
+// the cache-populating provider call records exactly one query success, the
+// cache-served repeat records ONLY query cache_hit, search never records a
+// document observation, and the coverage gauge is untouched by search.
+func TestQueryEmbeddingRecordsQueryOutcomes(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	if !metrics.SetEmbeddingCoverage("_bridge", 0.5) {
+		t.Fatal("seed coverage gauge")
+	}
+	cfg := testConfig()
+	cfg.Metrics = metrics
+	provider := &fixedProvider{vectors: [][]float64{vector(dimensions, 1)}}
+	searcher := newSearcher(t, corpus(), provider, cfg)
+	request := search.Request{Query: "containers", TopK: 3}
+	if _, err := searcher.Search(context.Background(), request); err != nil {
+		t.Fatalf("first Search: %v", err)
+	}
+	exp := searchExposition(t, metrics)
+	if count := embeddingOutcomeCount(t, exp, "_bridge", observe.EmbeddingKindQuery, observe.EmbeddingOutcomeSuccess); count != 1 {
+		t.Fatalf("query success count = %v; want exactly 1", count)
+	}
+	if count := embeddingOutcomeCount(t, exp, "_bridge", observe.EmbeddingKindQuery, observe.EmbeddingOutcomeCacheHit); count != 0 {
+		t.Fatalf("cache-populating call must never be cache_hit, got %v", count)
+	}
+	if count := embeddingOutcomeCount(t, exp, "_bridge", observe.EmbeddingKindDocument, observe.EmbeddingOutcomeSuccess); count != 0 {
+		t.Fatalf("search must never record document observations, got %v", count)
+	}
+	if got := coverageRatio(t, exp, "_bridge"); got != 0.5 {
+		t.Fatalf("coverage after query success = %v; want unchanged 0.5", got)
+	}
+	if _, err := searcher.Search(context.Background(), request); err != nil {
+		t.Fatalf("second Search: %v", err)
+	}
+	exp = searchExposition(t, metrics)
+	if count := embeddingOutcomeCount(t, exp, "_bridge", observe.EmbeddingKindQuery, observe.EmbeddingOutcomeCacheHit); count != 1 {
+		t.Fatalf("cache_hit count = %v; want exactly 1", count)
+	}
+	if count := embeddingOutcomeCount(t, exp, "_bridge", observe.EmbeddingKindQuery, observe.EmbeddingOutcomeSuccess); count != 1 {
+		t.Fatalf("cache hit must not add a success observation, success = %v", count)
+	}
+	if got := coverageRatio(t, exp, "_bridge"); got != 0.5 {
+		t.Fatalf("coverage after cache hit = %v; want unchanged 0.5 (CR7-5)", got)
+	}
+}
+
+// TestQueryEmbeddingAttributesSingleServerQuery pins AD1's query attribution:
+// a query targeting exactly one server records that server; the aggregate is
+// used only when the search is not attributable to one server.
+func TestQueryEmbeddingAttributesSingleServerQuery(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	cfg := testConfig()
+	cfg.Metrics = metrics
+	provider := &fixedProvider{vectors: [][]float64{vector(dimensions, 1)}}
+	searcher := newSearcher(t, corpus(), provider, cfg)
+	request := search.Request{Query: "containers", TopK: 3, Servers: []string{"portainer"}}
+	if _, err := searcher.Search(context.Background(), request); err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	exp := searchExposition(t, metrics)
+	if count := embeddingOutcomeCount(t, exp, "portainer", observe.EmbeddingKindQuery, observe.EmbeddingOutcomeSuccess); count != 1 {
+		t.Fatalf("single-server query success count = %v; want exactly 1 under server=portainer", count)
+	}
+	if count := embeddingOutcomeCount(t, exp, "_bridge", observe.EmbeddingKindQuery, observe.EmbeddingOutcomeSuccess); count != 0 {
+		t.Fatalf("single-server query must not use the aggregate, got %v", count)
+	}
+}
+
+// TestQueryEmbeddingFailureRecordsQueryFailure pins R8/AC36+AC39: a failed
+// query-vector provider call records exactly one query failure and no
+// success or cache_hit observation.
+func TestQueryEmbeddingFailureRecordsQueryFailure(t *testing.T) {
+	metrics := observe.NewMetrics(nil)
+	cfg := testConfig()
+	cfg.Metrics = metrics
+	searcher := newSearcher(t, corpus(), &countingProvider{fail: true}, cfg)
+	response, err := searcher.Search(context.Background(), search.Request{Query: "containers", TopK: 3})
+	if err != nil {
+		t.Fatalf("Search with failed embed must degrade, not fail: %v", err)
+	}
+	if response.Mode != search.ModeKeyword {
+		t.Fatalf("Mode = %q; want keyword after provider failure", response.Mode)
+	}
+	exp := searchExposition(t, metrics)
+	if count := embeddingOutcomeCount(t, exp, "_bridge", observe.EmbeddingKindQuery, observe.EmbeddingOutcomeFailure); count != 1 {
+		t.Fatalf("query failure count = %v; want exactly 1", count)
+	}
+	for _, outcome := range []string{observe.EmbeddingOutcomeSuccess, observe.EmbeddingOutcomeCacheHit} {
+		if count := embeddingOutcomeCount(t, exp, "_bridge", observe.EmbeddingKindQuery, outcome); count != 0 {
+			t.Fatalf("unexpected query %s count %v", outcome, count)
+		}
 	}
 }

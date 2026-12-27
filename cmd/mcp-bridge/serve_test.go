@@ -1017,3 +1017,84 @@ func TestServeCatalogErgonomicsLiveWire(t *testing.T) {
 		})
 	}
 }
+
+// startBridgeForTest runs one bridge process from a config document and waits
+// for readiness; it returns the http and operations URLs plus a cancel that
+// stops the process.
+func startBridgeForTest(t *testing.T) (httpURL, operationsURL string, cancel func()) {
+	t.Helper()
+	readSchema := `{"type":"object","properties":{"limit":{"type":"integer"}},"additionalProperties":true}`
+	alpha := fakeUpstream(t, "read", readSchema)
+	embeddings := fakeEmbeddings(t)
+
+	httpAddress := freeAddress(t)
+	operationsAddress := freeAddress(t)
+	directory := t.TempDir()
+	configPath := filepath.Join(directory, "bridge.yaml")
+	writeBridgeConfig(t, configPath, httpAddress, operationsAddress, filepath.Join(directory, "state"), embeddings.URL, []bridgeServerSpec{{id: "alpha", endpoint: alpha.URL}})
+
+	ctx, cancelCtx := context.WithCancel(context.Background())
+	stdout, stderr := &syncWriter{}, &syncWriter{}
+	done := make(chan int, 1)
+	go func() { done <- runContext(ctx, []string{"--config", configPath}, stdout, stderr) }()
+	cancel = func() {
+		cancelCtx()
+		<-done
+	}
+	operationsURL = "http://" + operationsAddress
+	httpURL = "http://" + httpAddress
+	waitFor(t, "readiness of the configured server", func() bool {
+		status, body, ok := probeBody(t, operationsURL+"/readyz")
+		return ok && status == http.StatusOK && strings.Contains(body, `"status":"ready"`)
+	})
+	return httpURL, operationsURL, cancel
+}
+
+// TestServeActiveSessionsModeSource pins R6/AC27: MCP_STATELESS is evaluated
+// once at the composition root and the same decision drives the streamable
+// options and the inbound handler's explicit mode, so bridge_active_sessions
+// carries exactly the configured mode series.
+func TestServeActiveSessionsModeSource(t *testing.T) {
+	t.Setenv("SERVE_CLIENT_TOKEN", serveClientToken)
+	t.Setenv("SERVE_EMBEDDING_KEY", serveEmbeddingKey)
+
+	t.Run("stateful_default", func(t *testing.T) {
+		httpURL, operationsURL, cancel := startBridgeForTest(t)
+		defer cancel()
+		session := connectBridge(t, context.Background(), httpURL+"/mcp", serveClientToken)
+		defer session.Close()
+		waitFor(t, "stateful active sessions gauge", func() bool {
+			status, body, ok := probeBody(t, operationsURL+"/metrics")
+			return ok && status == http.StatusOK && strings.Contains(body, `bridge_active_sessions{mode="stateful"} 1`)
+		})
+		if status, body, ok := probeBody(t, operationsURL+"/metrics"); !ok || strings.Contains(body, `bridge_active_sessions{mode="stateless"}`) {
+			t.Fatalf("stateful run exposed stateless series (status=%d):\n%s", status, body)
+		}
+	})
+
+	t.Run("stateless_env", func(t *testing.T) {
+		t.Setenv("MCP_STATELESS", "true")
+		httpURL, operationsURL, cancel := startBridgeForTest(t)
+		defer cancel()
+		// A supplied unknown-session DELETE mutates the store and publishes
+		// the stateless-mode series.
+		request, err := http.NewRequest(http.MethodDelete, httpURL+"/mcp", nil)
+		if err != nil {
+			t.Fatalf("build delete: %v", err)
+		}
+		request.Header.Set("Authorization", "Bearer "+serveClientToken)
+		request.Header.Set("Mcp-Session-Id", "unknown-session")
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatalf("delete request: %v", err)
+		}
+		response.Body.Close()
+		waitFor(t, "stateless active sessions gauge", func() bool {
+			status, body, ok := probeBody(t, operationsURL+"/metrics")
+			return ok && status == http.StatusOK && strings.Contains(body, `bridge_active_sessions{mode="stateless"} 0`)
+		})
+		if status, body, ok := probeBody(t, operationsURL+"/metrics"); !ok || strings.Contains(body, `bridge_active_sessions{mode="stateful"}`) {
+			t.Fatalf("stateless run exposed stateful series (status=%d):\n%s", status, body)
+		}
+	})
+}

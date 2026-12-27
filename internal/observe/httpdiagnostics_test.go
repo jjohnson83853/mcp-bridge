@@ -806,3 +806,50 @@ func TestHTTPDiagnosticSlotKeysMatchAD2(t *testing.T) {
 		}
 	}
 }
+
+// TestHTTPDiagnosticRetainsHostOriginRejectionReasons pins that the live
+// host/origin gate diagnostic reasons are retained by the typed encoder
+// instead of being dropped as out-of-vocabulary values (R5/AD3).
+func TestHTTPDiagnosticRetainsHostOriginRejectionReasons(t *testing.T) {
+	for _, tc := range []struct{ stage, reason string }{
+		{"host", "host_rejected"},
+		{"origin", "origin_rejected"},
+	} {
+		t.Run(tc.reason, func(t *testing.T) {
+			status := 403
+			var sink bytes.Buffer
+			NewLogger(&sink, &sink).Log(Entry{
+				Level: "warn", Event: "http_complete", RequestID: testID, Operation: "request",
+				Duration: 5 * time.Millisecond, Outcome: "failure",
+				HTTP: &HTTPDiagnostic{
+					LegacyStage: "client_auth", Operation: "request", ClientFamily: "openai",
+					HTTPBytes: 0, HTTPStatus: &status, HTTPMethod: "POST", Route: "mcp",
+					HTTPOutcome: "failure", HTTPBytesBucket: "le_1k", StatusState: "observed",
+					CorrelationState: CorrelationAvailable, RequestID: testID, DiagSchema: "oauth_diag_v1",
+					BuildState: "unavailable", ProcessState: "available", ProcessID: testID,
+					OperationRelation: "single",
+					OperationIDState:  "available", OperationID: testID, PathClass: "mcp",
+					RouteOutcome: "other", DiagDurationMS: 5,
+					FailureStage: tc.stage, FailureReason: tc.reason,
+					AuthMode: "none", CredentialState: "not_evaluated",
+					ScopeState: "not_evaluated", SessionHeader: "absent",
+					SessionState: "not_evaluated", BindingRelation: "not_evaluated",
+					SessionRefState: "available", SessionRef: testID, ChallengeKind: "none",
+					ChallengeTarget: "none", MetadataTargetRegistered: "not_applicable",
+					DiagnosticPolicyRevision:     "oauth-diag-policy-v1",
+					EffectivePolicyRevisionState: "unavailable", PolicySource: "unavailable",
+					ResourcePathMode: "unavailable", SessionBinding: "unavailable",
+					UpstreamState: "not_attempted", ErrorDetailState: "included",
+					ErrorDetail: &HTTPDiagnosticErrorDetail{Class: "validation", Code: tc.reason, Retry: "not_attempted"},
+				},
+			})
+			var record map[string]json.RawMessage
+			if err := json.Unmarshal(sink.Bytes(), &record); err != nil {
+				t.Fatalf("decode diagnostic record: %v: %q", err, sink.String())
+			}
+			if got := string(record["failure_reason"]); got != `"`+tc.reason+`"` {
+				t.Fatalf("failure_reason = %s; want %q retained", got, tc.reason)
+			}
+		})
+	}
+}

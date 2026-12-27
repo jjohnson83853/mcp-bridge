@@ -158,11 +158,11 @@ func TestServeReloadDepsIndexedTextMaxCharsV2(t *testing.T) {
 }
 
 func TestSearchSettingsPropagatesIndexedTextMaxChars(t *testing.T) {
-	got := searchSettings(config.SearchSettings{IndexedTextMaxChars: 777})
+	got := searchSettings(config.SearchSettings{IndexedTextMaxChars: 777}, nil)
 	if got.IndexedTextMaxChars != 777 {
 		t.Fatalf("searchSettings IndexedTextMaxChars = %d, want raw 777", got.IndexedTextMaxChars)
 	}
-	gotZero := searchSettings(config.SearchSettings{IndexedTextMaxChars: 0})
+	gotZero := searchSettings(config.SearchSettings{IndexedTextMaxChars: 0}, nil)
 	if gotZero.IndexedTextMaxChars != 0 {
 		t.Fatalf("searchSettings zero = %d, want raw 0 (no effective-value interpretation in cmd)", gotZero.IndexedTextMaxChars)
 	}

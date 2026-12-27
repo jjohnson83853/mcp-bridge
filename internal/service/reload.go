@@ -57,6 +57,10 @@ type ReloadDeps struct {
 	// system scope (serve.go env read). It seeds the frozen startup
 	// Policy and digest; later builds ignore candidate scope changes.
 	SystemScope string
+	// Metrics is the optional observability surface receiving the embedding
+	// request counters and the per-server coverage gauge (R8/AD7). Nil-safe:
+	// a nil Metrics records nothing.
+	Metrics *observe.Metrics
 }
 
 // ServerRuntime is one server of a published generation: its identity and the
@@ -1020,6 +1024,16 @@ func (r *Runtime) build(in buildInput) (*Assembly, error) {
 		snapshot = in.fillVectors(snapshot)
 		next.promptEmbeddings = in.fillPromptVectors(next.prompts, next.promptEmbeddings)
 	}
+	// Recompute the per-server tool-row coverage gauge at the build's
+	// index-change/catalog-refresh/model-identity-change hook (R8/AC38): the
+	// ratio covers exactly the rows valid for the live digest, so a model
+	// change drops stale coverage and a failed pass never raises it. A cache
+	// hit never reaches this path (CR7-5).
+	if in.deps.Metrics != nil {
+		for server, ratio := range embeddingCoverage(snapshot, in.deps.ModelIdentityDigest) {
+			in.deps.Metrics.SetEmbeddingCoverage(server, ratio)
+		}
+	}
 	// Keep slow persistence outside the serving barrier, but serialize it with
 	// admission so a candidate that lost the expected-generation race is never
 	// persisted.
@@ -1174,6 +1188,7 @@ func (in buildInput) fillPromptVectors(prompts []storage.Prompt, embeddings []st
 		return embeddings
 	}
 	embedded, err := in.deps.Embed(documents)
+	in.recordDocumentEmbedding(documents, err, embedded)
 	if err != nil || len(embedded) == 0 {
 		return embeddings
 	}

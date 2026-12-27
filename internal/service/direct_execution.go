@@ -37,6 +37,7 @@ func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*
 	if len(e.inputSchema) > 0 {
 		if err := catalog.ValidateSchemaDocument(string(e.inputSchema)); err != nil {
 			e.surface.logAdmissionFailureWithAttribution(ctx, e.requestID, e.operationID, e.correlation, e.requestStart, "call_tool", "invalid_arguments", attribution)
+			recordDirectSchemaReject(e.surface.cfg.Metrics, e.binding.ServerID)
 			return errorResultWithAttribution(search.CodeInvalidArguments, "arguments do not satisfy the tool's stored input schema", core.ExecutionNotStarted, attribution), nil
 		}
 		if err := catalog.ValidateSchema(string(e.inputSchema), string(args)); err != nil {
@@ -45,6 +46,7 @@ func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*
 				attribution.propertyPath = path
 			}
 			e.surface.logAdmissionFailureWithAttribution(ctx, e.requestID, e.operationID, e.correlation, e.requestStart, "call_tool", "invalid_arguments", attribution)
+			recordDirectSchemaReject(e.surface.cfg.Metrics, e.binding.ServerID)
 			return errorResultWithAttribution(search.CodeInvalidArguments, "arguments do not satisfy the tool's stored input schema", core.ExecutionNotStarted, attribution), nil
 		}
 	}
@@ -54,6 +56,7 @@ func (e boundDirectExecution) call(ctx context.Context, args json.RawMessage) (*
 	envelope, dispatchErr := e.assembly.catalog.Dispatch(ctx, core.PublicName(e.binding.ServerID, e.binding.RawName), e.assembly.CatalogRevision(), args, e.lease.Server().Client)
 	if dispatchErr != nil {
 		e.logDispatchFailure(backendCallID, backendStart, dispatchErr)
+		recordDispatchError(e.surface.cfg.Metrics, e.binding.ServerID, dispatchErr)
 		return errorResultWithAttribution(dispatchErr.Code, dispatchMessage(dispatchErr.Code), dispatchErr.ExecutionState, attribution), nil
 	}
 
@@ -249,4 +252,17 @@ func (e boundDirectExecution) logDispatchSuccess(backendCallID string, backendSt
 			"mcp_message_kind":  "request",
 		},
 	})
+}
+
+// recordDirectSchemaReject records one direct-path stored-schema rejection as
+// schema_validation/invalid_configuration (R4/AD4), exactly once at its
+// return site, attributed to the tool's upstream server.
+func recordDirectSchemaReject(metrics *observe.Metrics, server string) {
+	if metrics == nil {
+		return
+	}
+	if server == "" {
+		server = observe.BridgeServerID
+	}
+	metrics.RecordError(server, observe.ErrorStageSchemaValidation, observe.ErrorReasonInvalidConfiguration)
 }

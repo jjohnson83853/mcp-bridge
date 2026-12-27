@@ -58,6 +58,31 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 		return errorResultWithAttribution(codeInternalError, "the bridge could not encode the tool result", core.ExecutionUnknown, attribution)
 	}
 	bounds := store.bounds
+	// One shared finalization helper guards every return path below: the
+	// tool_is_error/storage stage of bridge_errors_total is recorded exactly
+	// once per delivery (R4/AD4, CR7-2). The marshal-error return above the
+	// guard records nothing regardless of the input IsError — the bridge-local
+	// encode failure replaces the upstream result and no closed stage fits.
+	errorServer := attribution.server
+	if errorServer == "" {
+		errorServer = observe.BridgeServerID
+	}
+	finalized := false
+	recordDelivery := func(retention string) {
+		if finalized || store.metrics == nil {
+			return
+		}
+		finalized = true
+		if retention != "" {
+			// Retention refusal takes precedence over tool_is_error: exactly
+			// one increment with the exact result_* code under storage.
+			store.metrics.RecordError(errorServer, observe.ErrorStageStorage, retention)
+			return
+		}
+		if result.IsError {
+			store.metrics.RecordError(errorServer, observe.ErrorStageToolIsError, observe.ErrorReasonNone)
+		}
+	}
 	var disclosure *projectionDecision
 	if len(projection) > 0 {
 		decision := projection[0]
@@ -71,6 +96,7 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 	identityForEntry := resultIdentityForDelivery(identity, owner, projection)
 	if uint64(len(payload)) <= bounds.DeliveryCeilingBytes {
 		if identity == nil || owner.sessionID == "" || owner.publisher {
+			recordDelivery("")
 			return result
 		}
 		if identityForEntry != nil {
@@ -81,6 +107,7 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 				if store.logger != nil {
 					logPagingEvent(store.logger, "info", "result_reused", "call_tool", "success", map[string]any{"total_bytes": len(entry.payload)})
 				}
+				recordDelivery("")
 				return renderDuplicateReferenceWithSubstitutionLog(entry, attribution, store.logger, store.metrics)
 			}
 			if store.metrics != nil {
@@ -91,6 +118,7 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 		if store.metrics != nil && commit.retention == "" {
 			store.metrics.RecordSmallResultRetained()
 		}
+		recordDelivery(commit.retention)
 		return result
 	}
 
@@ -100,6 +128,7 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 			if owner.epoch == "" {
 				retention = "result_epoch_unresolved"
 			}
+			recordDelivery(retention)
 			return renderResultTerminalWithSubstitutionLog(payload, result.IsError, upstreamCode, retention, bounds, disclosure, reference, attribution, contract, store.logger, store.metrics)
 		}
 	}
@@ -111,6 +140,7 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 			if store.logger != nil {
 				logPagingEvent(store.logger, "info", "result_reused", "call_tool", "success", map[string]any{"total_bytes": len(entry.payload)})
 			}
+			recordDelivery("")
 			return renderDuplicateReferenceWithSubstitutionLog(entry, attribution, store.logger, store.metrics)
 		}
 		if store.metrics != nil {
@@ -119,6 +149,9 @@ func deliverBoundedResultWithIdentity(store *resultStore, result *mcp.CallToolRe
 	}
 
 	commit := store.commitWithIdentity(owner, resolve, payload, upstreamCode, result.IsError, identityForEntry, reference, contract, identityCommitProjection(identityForEntry, projection)...)
+	// Post-commit finalization covers every downstream return of this path
+	// (retained-result unavailable, preview frame, final terminal) exactly once.
+	recordDelivery(commit.retention)
 	if commit.handle != "" {
 		lookup := store.lookup(commit.handle, owner, resolve, 1)
 		if lookup.entry == nil {
@@ -679,6 +712,16 @@ func (t *ToolSurface) boundedCallToolResult(request mcp.Request, result *mcp.Cal
 
 func (t *ToolSurface) boundedCallToolResultWithIdentity(request mcp.Request, result *mcp.CallToolResult, upstreamCode string, identity *resultInvocationIdentity, attribution errorAttribution, contract structuredContentContract, projection ...projectionDecision) *mcp.CallToolResult {
 	if t.cfg.RetainedResults == nil {
+		// The no-retained-store wrapper return records tool_is_error exactly
+		// once on its own early return; the delegated bounded-delivery path
+		// records inside finalization — never both (R4/AD4).
+		if result.IsError && t.cfg.Metrics != nil {
+			server := attribution.server
+			if server == "" {
+				server = observe.BridgeServerID
+			}
+			t.cfg.Metrics.RecordError(server, observe.ErrorStageToolIsError, observe.ErrorReasonNone)
+		}
 		return result
 	}
 	t.resultMu.Lock()

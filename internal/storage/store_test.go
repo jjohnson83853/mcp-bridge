@@ -3,7 +3,9 @@ package storage_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -16,6 +18,7 @@ import (
 	// private 0700/0600 layout, snapshot.json schema 1, canonical checksum,
 	// atomic temp+fsync+rename publication, corrupt snapshots ignored without
 	// destructive overwrite, and bounded, identity-validated load.
+	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 	"github.com/jjohnson83853/mcp-bridge/internal/storage"
 )
 
@@ -739,5 +742,150 @@ func TestSnapshotValidateEdges(t *testing.T) {
 	snap.Embeddings[0].FormatVersion = ""
 	if err := snap.Validate(); err == nil {
 		t.Fatal("expected error on embedding missing format version")
+	}
+}
+
+func observeExposition(t *testing.T, m *observe.Metrics) string {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	m.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/metrics", nil))
+	if rec.Code != 200 {
+		t.Fatalf("metrics handler status = %d", rec.Code)
+	}
+	return rec.Body.String()
+}
+
+// R9/AC42+AC43+AC46: one successful catalog Snapshot publish counts writes{success}
+// once and publishes the file size to bridge_storage_snapshot_bytes.
+func TestSnapshotSaveMetricsSuccess(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "state")
+	store := openStore(t, directory)
+	metrics := observe.NewMetrics(nil)
+	store.SetMetrics(metrics)
+	if err := store.Save(validSnapshot()); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	info, err := os.Stat(filepath.Join(directory, "snapshot.json"))
+	if err != nil {
+		t.Fatalf("stat snapshot: %v", err)
+	}
+	exp := observeExposition(t, metrics)
+	for _, want := range []string{
+		`bridge_storage_snapshot_writes_total{outcome="success"} 1`,
+		fmt.Sprintf("bridge_storage_snapshot_bytes %d", info.Size()),
+	} {
+		if !strings.Contains(exp, want) {
+			t.Fatalf("exposition missing %q in:\n%s", want, exp)
+		}
+	}
+	if strings.Contains(exp, `bridge_storage_snapshot_writes_total{outcome="failure"}`) {
+		t.Fatalf("failed writes must not be counted on a clean save in:\n%s", exp)
+	}
+	if strings.Contains(exp, `bridge_errors_total{reason="none",server="_bridge",stage="storage"}`) {
+		t.Fatalf("a successful save must not record a storage error in:\n%s", exp)
+	}
+}
+
+// R9/AC42: a returned-error catalog Snapshot publish (partial write/sync/rename)
+// counts writes{failure}, leaves bytes unchanged, and increments R4
+// bridge_errors_total{storage,none} exactly once.
+func TestSnapshotSaveMetricsReturnedError(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "state")
+	store := openStore(t, directory)
+	metrics := observe.NewMetrics(nil)
+	store.SetMetrics(metrics)
+	if err := store.Save(validSnapshot()); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	path := filepath.Join(directory, "snapshot.json")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read snapshot: %v", err)
+	}
+	// Deterministic publish-path returned error: pre-occupy the next temp name
+	// so the O_EXCL temp creation inside publishFile fails.
+	if err := os.WriteFile(filepath.Join(directory, ".snapshot.json.2.tmp"), []byte("x"), 0o600); err != nil {
+		t.Fatalf("occupy temp name: %v", err)
+	}
+	blocked := validSnapshot()
+	blocked.Envelope.GenerationSequence = 8
+	if err := store.Save(blocked); err == nil {
+		t.Fatal("Save expected a returned error from the blocked temp creation")
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read snapshot after failed save: %v", err)
+	}
+	if string(before) != string(after) {
+		t.Fatal("failed save modified the published snapshot")
+	}
+	exp := observeExposition(t, metrics)
+	for _, want := range []string{
+		`bridge_storage_snapshot_writes_total{outcome="failure"} 1`,
+		`bridge_storage_snapshot_writes_total{outcome="success"} 1`,
+		`bridge_errors_total{reason="none",server="_bridge",stage="storage"} 1`,
+	} {
+		if !strings.Contains(exp, want) {
+			t.Fatalf("exposition missing %q in:\n%s", want, exp)
+		}
+	}
+	if strings.Contains(exp, "bridge_storage_snapshot_bytes 0") || strings.Count(exp, "bridge_storage_snapshot_bytes 1") != 0 {
+		t.Fatalf("bytes gauge must stay at the last successful publish size in:\n%s", exp)
+	}
+}
+
+// R9/AC42+AC43+AC46: prompt publishes (SavePrompts) and pre-publish
+// validation/encode failures count nothing and leave the bytes gauge untouched.
+func TestSnapshotSaveMetricsExcludesPromptsAndPrePublish(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "state")
+	store := openStore(t, directory)
+	metrics := observe.NewMetrics(nil)
+	store.SetMetrics(metrics)
+
+	// Pre-publish failure: nil snapshot refused before any publish attempt.
+	if err := store.Save(nil); err == nil {
+		t.Fatal("expected nil snapshot refusal")
+	}
+	// Pre-publish failure: validation refusal (duplicate public name).
+	invalid := validSnapshot()
+	invalid.Tools = append(invalid.Tools, invalid.Tools[0])
+	if err := store.Save(invalid); err == nil {
+		t.Fatal("expected invalid snapshot refusal")
+	}
+	// Prompt publish via the shared publishFile path must not count.
+	prompts := &storage.PromptSnapshot{
+		SchemaVersion: storage.PromptSchemaVersion,
+		Prompts: []storage.Prompt{
+			{ServerID: "alpha", RawName: "r", PublicName: "p", Arguments: json.RawMessage(`{"type":"object"}`)},
+		},
+	}
+	if err := store.SavePrompts(prompts); err != nil {
+		t.Fatalf("SavePrompts: %v", err)
+	}
+	exp := observeExposition(t, metrics)
+	if strings.Contains(exp, "bridge_storage_snapshot_writes_total{outcome=") {
+		t.Fatalf("prompt publishes and pre-publish failures must not touch the writes counter in:\n%s", exp)
+	}
+	if strings.Contains(exp, "bridge_storage_snapshot_bytes\n") {
+		t.Fatalf("prompt publishes and pre-publish failures must not touch the bytes gauge in:\n%s", exp)
+	}
+	if strings.Contains(exp, `bridge_errors_total{reason="none",server="_bridge",stage="storage"}`) {
+		t.Fatalf("pre-publish failures must not record a storage error in:\n%s", exp)
+	}
+}
+
+// R9/AC44: an uninstrumented (nil-recorder) store behaves unchanged — a failed
+// save still returns its error and no counter call panics.
+func TestSnapshotSaveNilRecorderUnchanged(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "state")
+	store := openStore(t, directory)
+	if err := store.Save(validSnapshot()); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	invalid := validSnapshot()
+	invalid.Envelope.GenerationSequence = 9
+	invalid.Tools = append(invalid.Tools, invalid.Tools[0])
+	if err := store.Save(invalid); err == nil {
+		t.Fatal("expected validation refusal")
 	}
 }

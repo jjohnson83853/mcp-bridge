@@ -46,6 +46,7 @@ type serveReloadDepsInput struct {
 	systemScope    string
 	logger         *observe.Logger
 	settings       config.Command
+	metrics        *observe.Metrics
 }
 
 // newServeReloadDeps is the sole production service.ReloadDeps construction
@@ -67,6 +68,7 @@ func newServeReloadDeps(input serveReloadDepsInput) service.ReloadDeps {
 		IndexedTextMaxChars: input.settings.Search.IndexedTextMaxChars,
 		SystemScope:         input.systemScope,
 		Logger:              input.logger,
+		Metrics:             input.metrics,
 	}
 }
 
@@ -180,6 +182,9 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 	if err != nil {
 		return stateDirectoryFailure(settings.StorageDirectory)
 	}
+	// R9/AC42: bind the observability recorder so every catalog snapshot
+	// publish is counted; prompt publishes stay excluded by construction.
+	store.SetMetrics(metrics)
 	storeClosed := false
 	closeStore := func() {
 		if storeClosed {
@@ -221,7 +226,7 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 	resolverCell := &principalResolverCell{}
 	denialRecorder := observe.NewAuthorizationDenialRecorder(logger, metrics)
 	surface, err := service.NewToolSurface(runtime, service.ToolSurfaceConfig{
-		Search:          searchSettings(settings.Search),
+		Search:          searchSettings(settings.Search, metrics),
 		Provider:        provider,
 		Model:           model,
 		PageSize:        pageSize,
@@ -262,9 +267,18 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 		checks.storage(true)
 		return nil
 	}
-	streamableOpts := &mcp.StreamableHTTPOptions{Stateless: strings.EqualFold(os.Getenv("MCP_STATELESS"), "true")}
+	// R6/AC27: MCP_STATELESS is evaluated exactly once and the same boolean
+	// decision feeds the streamable options and the inbound handler's
+	// explicit session mode.
+	stateless := strings.EqualFold(os.Getenv("MCP_STATELESS"), "true")
+	sessionMode := observe.SessionModeStateful
+	if stateless {
+		sessionMode = observe.SessionModeStateless
+	}
+	streamableOpts := &mcp.StreamableHTTPOptions{Stateless: stateless}
 	inbound := service.NewInboundHandler(service.NewStreamableHandler(server, streamableOpts), candidate.ClientTokenHashes(), service.InboundOptions{
 		Logger:          logger,
+		Mode:            sessionMode,
 		Now:             testServeNow,
 		Metrics:         metrics,
 		ToolSurface:     surface,
@@ -346,6 +360,7 @@ func serveWithToolPageSize(ctx context.Context, path string, stdout, stderr io.W
 				systemScope:    authCfg.SystemScope,
 				logger:         logger,
 				settings:       settings,
+				metrics:        metrics,
 			})},
 		Interval:      settings.RefreshInterval,
 		Signals:       reloads,

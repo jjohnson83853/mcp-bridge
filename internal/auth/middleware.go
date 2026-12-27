@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -271,7 +272,18 @@ func NewAuthMiddleware(cfg Config, keys KeySetProvider, opts ...Option) func(htt
 
 			// Typed rejection evidence: first decisive rejection is immutable,
 			// contributions are no-ops without an owner in the context.
-			contribute := func(d observe.HTTPDecision) { observe.ContributeHTTP(r.Context(), d) }
+			contribute := func(d observe.HTTPDecision) {
+				observe.ContributeHTTP(r.Context(), d)
+				// R4/AD4 stage recording for classified HTTP-level failures
+				// before dispatch (auth/session). The recorder is bound
+				// process-scoped by the bridge wiring, keeping this package
+				// free of metric dependencies; unmapped failures record
+				// nothing and rejection behavior is unchanged.
+				observe.RecordHTTPFailureStage(d.FailureStage, d.FailureReason)
+				// R5/AD3 auth rejection counting for the same classified
+				// HTTP-level rejections; excluded inputs record nothing.
+				observe.RecordAuthRejectionFrom(d.FailureReason)
+			}
 
 			emit401 := func() {
 				metaURL := challengeMetadataURL(cfg.MCPResourceURL)
@@ -455,8 +467,19 @@ func NewAuthMiddleware(cfg Config, keys KeySetProvider, opts ...Option) func(htt
 				parseOptions...,
 			)
 			if err != nil {
+				// R5/AD3 parse-expiry classification: when the pinned jwx v2
+				// validation error is the expiration validation kind (exp
+				// elapsed beyond the acceptable skew), the presented bearer's
+				// failure is an expiry, not a generic invalid token.
+				// Non-expiry parse failures keep jwt_invalid_other. The kind
+				// is typed (errors.Is against the pinned jwx sentinel), the
+				// error text is never parsed.
+				parseFailureReason := "jwt_invalid_other"
+				if errors.Is(err, jwt.ErrTokenExpired()) {
+					parseFailureReason = "jwt_expired"
+				}
 				contribute(observe.HTTPDecision{
-					FailureStage: "outer_oauth", FailureReason: "jwt_invalid_other",
+					FailureStage: "outer_oauth", FailureReason: parseFailureReason,
 					AuthMode: "oauth", CredentialState: "rejected",
 					ChallengeKind: "resource_metadata", ChallengeTarget: challengeTarget,
 					MetadataTargetRegistered: metadataRegistered,

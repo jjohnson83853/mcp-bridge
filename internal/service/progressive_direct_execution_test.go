@@ -1272,3 +1272,61 @@ func TestLive185SelectDisclosureOmitsFields(t *testing.T) {
 		t.Fatalf("disclosure=%#v", disclosure)
 	}
 }
+
+// TestDirectPathSchemaRejectRecordsSchemaValidation proves the direct-path
+// stored-schema rejections record schema_validation/invalid_configuration
+// exactly once at each return site, attributed to the tool's upstream server,
+// with zero upstream dispatches.
+func TestDirectPathSchemaRejectRecordsSchemaValidation(t *testing.T) {
+	metrics := observe.NewMetrics([]string{"alpha"})
+	upstream := &directExecutionUpstream{calls: make(chan directExecutionCall, 1)}
+	harness, _, _, _, projected, assembly := newDirectExecutionFixture(t, upstream)
+	harness.surface.cfg.Metrics = metrics
+	schemaValidation := []string{`server="alpha"`, `stage="schema_validation"`}
+	before := errorExposition(t, metrics, schemaValidation...)
+
+	schema := json.RawMessage(`{"type":"object","properties":{"x":{"$ref":"#/$defs/missing"}}}`)
+	execution := directAdapterForTest(t, harness.surface, assembly, projected, schema)
+	result, err := execution.call(context.Background(), json.RawMessage(`{}`))
+	if err != nil || result == nil || !result.IsError {
+		t.Fatalf("schema reject result: result=%#v err=%v", result, err)
+	}
+	if got := errorExposition(t, metrics, schemaValidation...) - before; got != 1 {
+		t.Fatalf("direct schema reject recorded %v schema_validation series, want exactly 1", got)
+	}
+	if got := len(upstream.calls); got != 0 {
+		t.Fatalf("schema reject dispatched %d upstream calls, want 0", got)
+	}
+}
+
+// TestDirectPathDispatchErrorRecordsClassifierTuple proves the direct path
+// records one classified failure at its dispatch-error return through the
+// identical shared classifier — mutually exclusive with the catalog path.
+func TestDirectPathDispatchErrorRecordsClassifierTuple(t *testing.T) {
+	metrics := observe.NewMetrics([]string{"alpha"})
+	upstream := &directExecutionUpstream{
+		calls: make(chan directExecutionCall, 1),
+		outcome: &core.UpstreamOutcome{Failure: &core.UpstreamFailure{
+			Code: "backend_unavailable", ExecutionState: core.ExecutionNotStarted,
+			Origin: core.OriginAdmissionRefusal,
+		}},
+	}
+	harness, _, _, _, projected, assembly := newDirectExecutionFixture(t, upstream)
+	harness.surface.cfg.Metrics = metrics
+	admission := []string{`stage="admission"`, `reason="admission_failed"`}
+	transport := []string{`stage="upstream_transport"`}
+	beforeAdmission := errorExposition(t, metrics, admission...)
+	beforeTransport := errorExposition(t, metrics, transport...)
+
+	execution := directAdapterForTest(t, harness.surface, assembly, projected, nil)
+	result, err := execution.call(context.Background(), json.RawMessage(`{}`))
+	if err != nil || result == nil || !result.IsError {
+		t.Fatalf("dispatch failure result: result=%#v err=%v", result, err)
+	}
+	if got := errorExposition(t, metrics, admission...) - beforeAdmission; got != 1 {
+		t.Fatalf("direct dispatch refusal recorded %v admission series, want exactly 1", got)
+	}
+	if got := errorExposition(t, metrics, transport...) - beforeTransport; got != 0 {
+		t.Fatalf("direct dispatch refusal leaked %v into transport, want 0", got)
+	}
+}

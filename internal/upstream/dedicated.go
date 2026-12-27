@@ -203,16 +203,68 @@ func hasHeaderAnnotation(schema json.RawMessage) bool {
 	return walk(root, false)
 }
 
+// warmPreparePhase distinguishes the internal warm-preparation subclasses of
+// AD4. beforeWork is an internal carrier/classifier-only subclass (never
+// produced on the production warm path, which unconditionally invokes
+// ListTools); duringListTools covers deadlines and other failures observed
+// from the invoked upstream ListTools; cancelled covers warm-prepare
+// cancellation, where ListTools may have been invoked but CallTool never was.
+type warmPreparePhase string
+
+const (
+	warmPrepareBeforeWork     warmPreparePhase = "before_work"
+	warmPrepareDuringList     warmPreparePhase = "during_list_tools"
+	warmPrepareCancelledPhase warmPreparePhase = "cancelled"
+)
+
+// warmPrepareError is the internal typed carrier for warm-preparation
+// failures. It preserves the preparation origin through the opaque prepare
+// error return at runtime.go while Unwrap keeps errors.Is resolution of
+// deadline/canceled intact, so every public Code/ExecutionState mapping stays
+// byte-identical. It never changes whether ListTools or CallTool is invoked.
+type warmPrepareError struct {
+	phase warmPreparePhase
+	cause error
+}
+
+func (e *warmPrepareError) Error() string {
+	return fmt.Sprintf("upstream: warm prepare %s: %v", e.phase, e.cause)
+}
+
+func (e *warmPrepareError) Unwrap() error { return e.cause }
+
+// originDetail maps the carrier phase plus its cause to the closed core
+// origin-detail vocabulary used by the service-side failure classifier.
+func (e *warmPrepareError) originDetail() string {
+	switch e.phase {
+	case warmPrepareBeforeWork:
+		return core.OriginDetailBeforeWork
+	case warmPrepareCancelledPhase:
+		return core.OriginDetailCancelled
+	case warmPrepareDuringList:
+		if errors.Is(e.cause, context.DeadlineExceeded) {
+			return core.OriginDetailListToolsDeadline
+		}
+		return core.OriginDetailListToolsFailure
+	default:
+		return ""
+	}
+}
+
 func warmDefinitionCache(ctx context.Context, session *mcp.ClientSession, rawName string) error {
 	cursor := ""
 	seenCursors := map[string]struct{}{cursor: {}}
 	for {
 		page, err := session.ListTools(ctx, &mcp.ListToolsParams{Cursor: cursor})
 		if err != nil {
-			return err
+			phase := warmPrepareDuringList
+			if errors.Is(err, context.Canceled) {
+				phase = warmPrepareCancelledPhase
+			}
+			return &warmPrepareError{phase: phase, cause: err}
 		}
 		if page == nil {
-			return errors.New("empty tools page")
+			return &warmPrepareError{phase: warmPrepareDuringList, cause: errors.New("empty tools page")}
 		}
 		for _, tool := range page.Tools {
 			if tool != nil && tool.Name == rawName {
@@ -378,14 +430,14 @@ func (d *Dedicated) sessionFor(ctx context.Context) (*mcp.ClientSession, error) 
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.closed {
-		return nil, errUnavailable
+		return nil, &originTaggedError{err: errUnavailable, origin: core.OriginAdmissionRefusal}
 	}
 	if d.session != nil {
 		return d.session, nil
 	}
 	session, err := d.client.Connect(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("upstream: connect %s: %w", d.client.ID, err)
+		return nil, &originTaggedError{err: fmt.Errorf("upstream: connect %s: %w", d.client.ID, err), origin: core.OriginConnectionHandshake}
 	}
 	d.session = session
 	return session, nil
@@ -442,7 +494,7 @@ func discoverPromptPages(ctx context.Context, serverID string, list func(context
 func (d *Dedicated) CallTool(ctx context.Context, pub, serverID, rawName string, args json.RawMessage) (json.RawMessage, *core.UpstreamOutcome) {
 	_ = pub
 	if serverID != "" && serverID != d.client.ID {
-		return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "unknown_tool", ExecutionState: core.ExecutionNotStarted}}
+		return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "unknown_tool", ExecutionState: core.ExecutionNotStarted, Origin: core.OriginAdmissionRefusal}}
 	}
 	var session *mcp.ClientSession
 	var err error
@@ -450,13 +502,13 @@ func (d *Dedicated) CallTool(ctx context.Context, pub, serverID, rawName string,
 		d.mu.Lock()
 		if d.closed {
 			d.mu.Unlock()
-			return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "backend_unavailable", ExecutionState: core.ExecutionNotStarted}}
+			return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "backend_unavailable", ExecutionState: core.ExecutionNotStarted, Origin: core.OriginAdmissionRefusal}}
 		}
 		d.mu.Unlock()
 		start := time.Now()
 		session, err = d.client.Connect(ctx, nil)
 		if err != nil {
-			return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "backend_unavailable", ExecutionState: core.ExecutionNotStarted}}
+			return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "backend_unavailable", ExecutionState: core.ExecutionNotStarted, Origin: core.OriginConnectionHandshake}}
 		}
 		defer session.Close()
 
@@ -474,12 +526,13 @@ func (d *Dedicated) CallTool(ctx context.Context, pub, serverID, rawName string,
 	} else {
 		session, err = d.sessionFor(ctx)
 		if err != nil {
-			return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "backend_unavailable", ExecutionState: core.ExecutionNotStarted}}
+			origin, detail := failureOriginOf(err)
+			return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "backend_unavailable", ExecutionState: core.ExecutionNotStarted, Origin: origin, OriginDetail: detail}}
 		}
 	}
 	arguments, err := decodeArguments(args)
 	if err != nil {
-		return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "invalid_arguments", ExecutionState: core.ExecutionNotStarted}}
+		return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "invalid_arguments", ExecutionState: core.ExecutionNotStarted, Origin: core.OriginPreparation}}
 	}
 	d.mu.Lock()
 	_, headerBound := d.headerAnnotations[rawName]
@@ -490,6 +543,7 @@ func (d *Dedicated) CallTool(ctx context.Context, pub, serverID, rawName string,
 		if initialized == nil || initialized.ProtocolVersion == "" || initialized.ProtocolVersion < "2026-07-28" {
 			return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{
 				Code: "parameter_header_unsupported", ExecutionState: core.ExecutionNotStarted,
+				Origin: core.OriginPreparation,
 			}}
 		}
 		prepare = func(callCtx context.Context) error {
@@ -501,11 +555,11 @@ func (d *Dedicated) CallTool(ctx context.Context, pub, serverID, rawName string,
 		return nil, &core.UpstreamOutcome{Failure: failureOutcome(err)}
 	}
 	if result == nil {
-		return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "upstream_protocol_error", ExecutionState: core.ExecutionUnknown}}
+		return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "upstream_protocol_error", ExecutionState: core.ExecutionUnknown, Origin: core.OriginCallToolExecution}}
 	}
 	encoded, err := json.Marshal(result)
 	if err != nil {
-		return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "upstream_protocol_error", ExecutionState: core.ExecutionUnknown}}
+		return nil, &core.UpstreamOutcome{Failure: &core.UpstreamFailure{Code: "upstream_protocol_error", ExecutionState: core.ExecutionUnknown, Origin: core.OriginCallToolExecution}}
 	}
 	return encoded, nil
 }
@@ -526,28 +580,52 @@ func (d *Dedicated) Close() error {
 
 // failureOutcome maps an execution error to the §4.4 safe code set. Codes are
 // never retryable; the execution state is not_started only before admission.
+// On every branch — including the fallback return — the bounded failure-origin
+// metadata is copied verbatim from the CallError/origin-wrapped error; it is
+// never derived from the code or execution state.
 func failureOutcome(err error) *core.UpstreamFailure {
+	origin, detail := failureOriginOf(err)
 	var callError *CallError
 	if errors.As(err, &callError) {
 		state := callError.ExecutionState
 		if state != core.ExecutionNotStarted {
 			state = core.ExecutionUnknown
 		}
-		return &core.UpstreamFailure{Code: callError.Code, ExecutionState: state}
+		return &core.UpstreamFailure{Code: callError.Code, ExecutionState: state, Origin: origin, OriginDetail: detail}
 	}
 	if IsBusy(err) {
-		return &core.UpstreamFailure{Code: "backend_busy", ExecutionState: core.ExecutionNotStarted}
+		return &core.UpstreamFailure{Code: "backend_busy", ExecutionState: core.ExecutionNotStarted, Origin: origin, OriginDetail: detail}
 	}
 	if IsUnavailable(err) {
-		return &core.UpstreamFailure{Code: "backend_unavailable", ExecutionState: core.ExecutionNotStarted}
+		return &core.UpstreamFailure{Code: "backend_unavailable", ExecutionState: core.ExecutionNotStarted, Origin: origin, OriginDetail: detail}
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return &core.UpstreamFailure{Code: "deadline_exceeded", ExecutionState: core.ExecutionUnknown}
+		return &core.UpstreamFailure{Code: "deadline_exceeded", ExecutionState: core.ExecutionUnknown, Origin: origin, OriginDetail: detail}
 	}
 	if errors.Is(err, context.Canceled) {
-		return &core.UpstreamFailure{Code: "internal_error", ExecutionState: core.ExecutionUnknown}
+		return &core.UpstreamFailure{Code: "internal_error", ExecutionState: core.ExecutionUnknown, Origin: origin, OriginDetail: detail}
 	}
-	return &core.UpstreamFailure{Code: "backend_unavailable", ExecutionState: core.ExecutionNotStarted}
+	return &core.UpstreamFailure{Code: "backend_unavailable", ExecutionState: core.ExecutionNotStarted, Origin: origin, OriginDetail: detail}
+}
+
+// failureOriginOf extracts the bounded failure-origin metadata of AD4 from a
+// warm-prepare carrier, an explicit origin tag, or a CallError. It returns
+// empty values for untagged raw errors — the classifier records no series for
+// those (inventoried BLOCKED sub-case), it never guesses.
+func failureOriginOf(err error) (core.FailureOrigin, string) {
+	var warm *warmPrepareError
+	if errors.As(err, &warm) {
+		return core.OriginPreparation, warm.originDetail()
+	}
+	var tagged *originTaggedError
+	if errors.As(err, &tagged) {
+		return tagged.origin, tagged.detail
+	}
+	var callError *CallError
+	if errors.As(err, &callError) {
+		return callError.Origin, callError.OriginDetail
+	}
+	return "", ""
 }
 
 // decodeArguments re-materialises the exact client args for the SDK call while

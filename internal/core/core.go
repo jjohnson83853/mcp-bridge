@@ -34,6 +34,36 @@ type ToolDefinition struct {
 	Metadata ToolMetadata
 }
 
+// FailureOrigin is the bounded internal origin vocabulary (AD4, closed 6-value
+// set) that records WHERE a dispatch failure occurred. It is failure metadata
+// only: it is never a metric label, never reaches a client, and never changes
+// the public Code/Retryable/ExecutionState semantics. Empty/unknown origin is
+// a valid value meaning "unclassified" — producers that refuse to guess
+// record no bridge_errors_total series for such failures.
+type FailureOrigin string
+
+const (
+	OriginAdmissionRefusal           FailureOrigin = "admission_refusal"
+	OriginPreAdmissionCancellation   FailureOrigin = "pre_admission_cancellation"
+	OriginConnectionHandshake        FailureOrigin = "connection_handshake"
+	OriginPreparation                FailureOrigin = "preparation"
+	OriginCallToolExecution          FailureOrigin = "calltool_execution"
+	OriginDuringCallToolCancellation FailureOrigin = "during_calltool_cancellation"
+)
+
+// Closed origin-detail subclasses within the preparation origin. They encode
+// the warm-prepare precedence distinctions of AD4: before-work is an internal
+// carrier/classifier-only subclass (never produced on the production warm
+// path), cancelled is production-reachable warm-prepare cancellation, and the
+// list-tools details distinguish a deadline that expired during an invoked
+// upstream ListTools from other warm-prepare failures.
+const (
+	OriginDetailBeforeWork        = "before_work"
+	OriginDetailCancelled         = "cancelled"
+	OriginDetailListToolsDeadline = "list_tools_deadline"
+	OriginDetailListToolsFailure  = "list_tools_failure"
+)
+
 // UpstreamOutcome reports upstream-execution shape beyond a raw result.
 // Exactly one of the two signals is set: InputRequired for an interaction
 // request, or Failure for a safe bridge-shaped upstream failure.
@@ -48,6 +78,10 @@ type UpstreamOutcome struct {
 type UpstreamFailure struct {
 	Code           string
 	ExecutionState string
+	// Origin/OriginDetail carry the bounded failure-origin metadata of AD4.
+	// They never alter the public failure semantics above.
+	Origin       FailureOrigin
+	OriginDetail string
 }
 
 // Upstream is the upstream-execution facade the bridge forwards through.
@@ -78,6 +112,12 @@ type DispatchError struct {
 	Code           string // catalog_changed | unknown_tool | unsupported_capability
 	Retryable      bool
 	ExecutionState string // ExecutionNotStarted | ExecutionUnknown
+	// Origin/OriginDetail carry the bounded failure-origin metadata of AD4
+	// from the producing boundary (local producers or the upstream failure)
+	// through to the service-side classifier. They never alter the public
+	// dispatch semantics above.
+	Origin       FailureOrigin
+	OriginDetail string
 }
 
 // PinnedTool names an exact tool on a specific server.
@@ -268,27 +308,28 @@ func canonicalSchema(raw json.RawMessage) json.RawMessage {
 // the exact raw bytes the client supplied (number precision preserved).
 func (b *Bridge) Dispatch(ctx context.Context, pub, revision string, args json.RawMessage, up Upstream) (*Envelope, *DispatchError) {
 	if up == nil {
-		return nil, &DispatchError{Code: "unknown_tool", Retryable: false, ExecutionState: ExecutionNotStarted}
+		return nil, &DispatchError{Code: "unknown_tool", Retryable: false, ExecutionState: ExecutionNotStarted, Origin: OriginAdmissionRefusal}
 	}
 	if revision != b.Revision() {
-		return nil, &DispatchError{Code: "catalog_changed", Retryable: false, ExecutionState: ExecutionNotStarted}
+		return nil, &DispatchError{Code: "catalog_changed", Retryable: false, ExecutionState: ExecutionNotStarted, Origin: OriginAdmissionRefusal}
 	}
 	bind, ok := b.Binding(pub)
 	if !ok {
-		return nil, &DispatchError{Code: "unknown_tool", Retryable: false, ExecutionState: ExecutionNotStarted}
+		return nil, &DispatchError{Code: "unknown_tool", Retryable: false, ExecutionState: ExecutionNotStarted, Origin: OriginAdmissionRefusal}
 	}
 	result, outcome := up.CallTool(ctx, pub, bind.ServerID, bind.RawName, args)
 	if outcome != nil && outcome.InputRequired {
 		// One original tools/call already ran: a partial effect is possible,
 		// so the execution state is unknown and a retry is not offered.
-		return nil, &DispatchError{Code: "unsupported_capability", Retryable: false, ExecutionState: ExecutionUnknown}
+		return nil, &DispatchError{Code: "unsupported_capability", Retryable: false, ExecutionState: ExecutionUnknown, Origin: OriginCallToolExecution}
 	}
 	if outcome != nil && outcome.Failure != nil {
 		state := outcome.Failure.ExecutionState
 		if state != ExecutionNotStarted {
 			state = ExecutionUnknown
 		}
-		return nil, &DispatchError{Code: outcome.Failure.Code, Retryable: false, ExecutionState: state}
+		return nil, &DispatchError{Code: outcome.Failure.Code, Retryable: false, ExecutionState: state,
+			Origin: outcome.Failure.Origin, OriginDetail: outcome.Failure.OriginDetail}
 	}
 	return &Envelope{
 		UpstreamResult:  result,

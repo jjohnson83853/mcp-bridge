@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/jjohnson83853/mcp-bridge/internal/observe"
 )
 
 // Bounds and defaults pinned by the plan (§4.2, §4.8). The embedding width is
@@ -129,6 +131,10 @@ type Config struct {
 	MaxQueryLength int
 	// IndexedTextMaxChars is the raw indexed-text budget; 0 means default.
 	IndexedTextMaxChars int
+	// Metrics is the optional observe surface receiving one truthful
+	// bridge_search_duration_seconds observation per admitted search call
+	// (R2/AD2). Nil-safe: a nil Metrics records nothing.
+	Metrics *observe.Metrics
 }
 
 func (c Config) withDefaults() Config {
@@ -776,6 +782,26 @@ func (s *Searcher) Search(ctx context.Context, request Request, opts ...SearchOp
 	if err := s.admit(&request); err != nil {
 		return Response{}, err
 	}
+	// Timing begins after admission succeeds: requests rejected before search
+	// begins record nothing (AC9). One observation is recorded on every exit
+	// past this point, including degraded embed failures.
+	started := time.Now()
+	cacheHit := false
+	semanticFused := false
+	defer func() {
+		if s.cfg.Metrics == nil {
+			return
+		}
+		mode := observe.SearchModeBM25Fallback
+		switch {
+		case cacheHit:
+			mode = observe.SearchModeCacheHit
+		case semanticFused:
+			mode = observe.SearchModeHybrid
+		}
+		s.cfg.Metrics.RecordSearchDuration(mode, time.Since(started).Seconds())
+	}()
+
 	var call searchCallOptions
 	for _, opt := range opts {
 		if opt != nil {
@@ -820,7 +846,8 @@ func (s *Searcher) Search(ctx context.Context, request Request, opts ...SearchOp
 		response.Mode = ModeKeyword
 		response.DegradedReasons = append(response.DegradedReasons, reasonVectorsAbsent)
 	default:
-		queryVector, err := s.queryVector(ctx, request)
+		queryVector, cached, err := s.queryVector(ctx, request)
+		cacheHit = cached
 		if err != nil {
 			response.Mode = ModeKeyword
 			response.DegradedReasons = append(response.DegradedReasons, reasonEmbedUnavailable)
@@ -833,6 +860,7 @@ func (s *Searcher) Search(ctx context.Context, request Request, opts ...SearchOp
 		if len(semantic) > 0 {
 			lists = append(lists, semantic)
 			weights = append(weights, s.cfg.VectorWeight)
+			semanticFused = true
 		}
 	}
 
@@ -1040,8 +1068,19 @@ func (s *Searcher) eligible(request Request, allow func(serverID, rawName, kind 
 	return documents, backends, globalToEligible
 }
 
-func (s *Searcher) queryVector(ctx context.Context, request Request) ([]float64, error) {
+func (s *Searcher) queryVector(ctx context.Context, request Request) ([]float64, bool, error) {
 	servers := normalizeServers(request.Servers)
+	// Query attribution follows AD1: a search targeting exactly one server is
+	// attributable to it; anything else records the aggregate.
+	server := observe.BridgeServerID
+	if len(servers) == 1 {
+		server = servers[0]
+	}
+	record := func(outcome string) {
+		if s.cfg.Metrics != nil {
+			s.cfg.Metrics.RecordEmbeddingRequest(server, observe.EmbeddingKindQuery, outcome)
+		}
+	}
 	key := cacheKey{
 		query:    request.Query,
 		servers:  strings.Join(servers, ","),
@@ -1049,20 +1088,26 @@ func (s *Searcher) queryVector(ctx context.Context, request Request) ([]float64,
 		model:    s.snapshot.Model.Digest(),
 	}
 	if vector, ok := s.cache.get(key, s.clock()); ok {
-		return vector, nil
+		// A cache-served query makes no provider call: it records ONLY the
+		// cache_hit outcome and never recomputes or moves coverage (CR7-5).
+		record(observe.EmbeddingOutcomeCacheHit)
+		return vector, true, nil
 	}
 	embedCtx, cancel := context.WithTimeout(ctx, s.cfg.EmbedTimeout)
 	defer cancel()
 	vectors, err := s.provider.Embed(embedCtx, []string{request.Query})
 	if err != nil {
-		return nil, err
+		record(observe.EmbeddingOutcomeFailure)
+		return nil, false, err
 	}
 	if len(vectors) != 1 || !validVector(vectors[0], s.snapshot.Model.Dimensions) {
-		return nil, errors.New("search: provider returned an unusable query embedding")
+		record(observe.EmbeddingOutcomeFailure)
+		return nil, false, errors.New("search: provider returned an unusable query embedding")
 	}
+	record(observe.EmbeddingOutcomeSuccess)
 	vector := append([]float64(nil), vectors[0]...)
 	s.cache.put(key, vector, s.clock())
-	return vector, nil
+	return vector, false, nil
 }
 
 func (s *Searcher) rankVectors(query []float64, documents []Document, candidates []int) []int {

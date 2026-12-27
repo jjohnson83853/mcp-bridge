@@ -543,3 +543,166 @@ func TestDedicatedToolsListTimeoutReportsClassValueAndScheduledRetry(t *testing.
 		t.Errorf("next_attempt_ms = %v; want scheduled one-minute retry", record["next_attempt_ms"])
 	}
 }
+
+func failureOf(t *testing.T, outcome *core.UpstreamOutcome) *core.UpstreamFailure {
+	t.Helper()
+	if outcome == nil || outcome.Failure == nil {
+		t.Fatalf("outcome %+v carries no failure", outcome)
+	}
+	return outcome.Failure
+}
+
+// (e) A stateful Connect failure is an upstream connection handshake failure:
+// the same public backend_unavailable+not_started pair a breaker refusal
+// reports, but the explicit connection_handshake origin — not admission — is
+// the only phase proof.
+func TestStatefulConnectFailureCarriesConnectionHandshakeOrigin(t *testing.T) {
+	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	closedURL := closed.URL
+	closed.Close()
+	dedicated := newDedicated(t, closedURL)
+
+	_, outcome := dedicated.CallTool(context.Background(), "t_x", "alpha", "read", json.RawMessage(`{}`))
+	failure := failureOf(t, outcome)
+	if failure.Code != "backend_unavailable" || failure.ExecutionState != core.ExecutionNotStarted {
+		t.Fatalf("connect failure = %+v, want backend_unavailable+not_started", failure)
+	}
+	if failure.Origin != core.OriginConnectionHandshake {
+		t.Fatalf("connect failure origin = %q, want connection_handshake", failure.Origin)
+	}
+}
+
+// (e-stateless) The stateless Connect failure carries the same
+// connection_handshake origin.
+func TestStatelessConnectFailureCarriesConnectionHandshakeOrigin(t *testing.T) {
+	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	closedURL := closed.URL
+	closed.Close()
+	dedicated := newDedicatedWithStateless(t, closedURL, true)
+
+	_, outcome := dedicated.CallTool(context.Background(), "t_x", "alpha", "read", json.RawMessage(`{}`))
+	failure := failureOf(t, outcome)
+	if failure.Origin != core.OriginConnectionHandshake {
+		t.Fatalf("stateless connect failure origin = %q, want connection_handshake (%+v)", failure.Origin, failure)
+	}
+}
+
+// newFastDedicated builds a dedicated runtime with aggressive timeouts and a
+// single transport attempt so failure fixtures return promptly.
+func newFastDedicated(t *testing.T, endpoint string, callTimeout time.Duration, stateless bool) *upstream.Dedicated {
+	t.Helper()
+	dedicated, err := upstream.NewDedicated(upstream.DedicatedOptions{Stateless: stateless, Logger: observe.NewLogger(io.Discard, io.Discard), Server: upstream.ServerOptions{
+		ID: "alpha", Endpoint: endpoint, CallTimeout: callTimeout, ConnectTimeout: 2 * time.Second, TransportMaxRetries: 1,
+	}})
+	if err != nil {
+		t.Fatalf("NewDedicated: %v", err)
+	}
+	t.Cleanup(func() { _ = dedicated.Close() })
+	return dedicated
+}
+
+// (d) An actual post-CallTool transport failure carries calltool_execution
+// origin and upstream-unknown execution state — opposite stage provenance from
+// the identically-coded breaker refusal of fixture (a).
+func TestPostCallToolTransportFailureCarriesCallToolExecutionOrigin(t *testing.T) {
+	httpServer, state := newPeer(t, nil, func(server *mcp.Server, state *peerState) {
+		server.AddTool(&mcp.Tool{Name: "read", InputSchema: json.RawMessage(`{"type":"object"}`)},
+			func(_ context.Context, _ *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				state.executions.Add(1)
+				return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "ok"}}}, nil
+			})
+	})
+	dedicated := newFastDedicated(t, httpServer.URL, 2*time.Second, false)
+
+	// First success caches the stateful session.
+	if _, outcome := dedicated.CallTool(context.Background(), "t_x", "alpha", "read", json.RawMessage(`{}`)); outcome != nil {
+		t.Fatalf("first call outcome=%+v, want nil", outcome)
+	}
+	httpServer.CloseClientConnections()
+	httpServer.Close()
+	state.executions.Store(0)
+
+	_, outcome := dedicated.CallTool(context.Background(), "t_x", "alpha", "read", json.RawMessage(`{}`))
+	failure := failureOf(t, outcome)
+	if failure.Code != "backend_unavailable" || failure.ExecutionState != core.ExecutionUnknown {
+		t.Fatalf("post-CallTool transport failure = %+v, want backend_unavailable+unknown", failure)
+	}
+	if failure.Origin != core.OriginCallToolExecution {
+		t.Fatalf("post-CallTool transport origin = %q, want calltool_execution", failure.Origin)
+	}
+}
+
+// (g) Cancellation during session.CallTool — the upstream was invoked —
+// carries during_calltool_cancellation origin: the same public
+// internal_error+unknown pair as pre-admission cancellation, opposite phase
+// proven by origin alone.
+func TestDuringCallToolCancellationCarriesDuringCallToolOrigin(t *testing.T) {
+	started := make(chan struct{})
+	httpServer, _ := newPeer(t, nil, func(server *mcp.Server, _ *peerState) {
+		server.AddTool(&mcp.Tool{Name: "read", InputSchema: json.RawMessage(`{"type":"object"}`)},
+			func(ctx context.Context, _ *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				close(started)
+				<-ctx.Done()
+				return nil, ctx.Err()
+			})
+	})
+	dedicated := newFastDedicated(t, httpServer.URL, 10*time.Second, false)
+	t.Cleanup(httpServer.CloseClientConnections)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan *core.UpstreamOutcome, 1)
+	go func() {
+		_, outcome := dedicated.CallTool(ctx, "t_x", "alpha", "read", json.RawMessage(`{}`))
+		done <- outcome
+	}()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("upstream tool was never invoked")
+	}
+	cancel()
+	select {
+	case outcome := <-done:
+		failure := failureOf(t, outcome)
+		if failure.Code != "internal_error" || failure.ExecutionState != core.ExecutionUnknown {
+			t.Fatalf("during-CallTool cancellation = %+v, want internal_error+unknown", failure)
+		}
+		if failure.Origin != core.OriginDuringCallToolCancellation {
+			t.Fatalf("during-CallTool cancellation origin = %q, want during_calltool_cancellation", failure.Origin)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("call did not return after cancellation")
+	}
+	cancel()
+}
+
+// (f) Pre-admission cancellation — the context is already done at admission —
+// never attempts CallTool and carries pre_admission_cancellation origin after
+// the failureOutcome conversion to internal_error+unknown.
+func TestPreAdmissionCancellationCarriesPreAdmissionOrigin(t *testing.T) {
+	httpServer, _ := newPeer(t, nil, func(server *mcp.Server, state *peerState) {
+		server.AddTool(&mcp.Tool{Name: "read", InputSchema: json.RawMessage(`{"type":"object"}`)},
+			func(_ context.Context, _ *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+				state.executions.Add(1)
+				return &mcp.CallToolResult{}, nil
+			})
+	})
+	dedicated := newFastDedicated(t, httpServer.URL, 2*time.Second, false)
+
+	// Establish and cache the stateful session so the canceled context is
+	// observed at AdmitCall entry (a canceled Connect would correctly be
+	// connection_handshake — its phase is the Connect call site).
+	if _, outcome := dedicated.CallTool(context.Background(), "t_x", "alpha", "read", json.RawMessage(`{}`)); outcome != nil {
+		t.Fatalf("warmup call outcome=%+v, want nil", outcome)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, outcome := dedicated.CallTool(ctx, "t_x", "alpha", "read", json.RawMessage(`{}`))
+	failure := failureOf(t, outcome)
+	if failure.Code != "internal_error" || failure.ExecutionState != core.ExecutionUnknown {
+		t.Fatalf("pre-admission cancellation = %+v, want internal_error+unknown", failure)
+	}
+	if failure.Origin != core.OriginPreAdmissionCancellation {
+		t.Fatalf("pre-admission cancellation origin = %q, want pre_admission_cancellation", failure.Origin)
+	}
+}
